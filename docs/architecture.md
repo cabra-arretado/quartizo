@@ -29,12 +29,13 @@ backend (stdlib HTTP, vendored ruamel.yaml, optional native file events)
 plain .md files in registered folders
 ```
 
-The views check index status while visible and load results as needed. Tasks,
-Notes, and TODOs stay mounted across tab switches so drafts, searches, and
-in-flight writes survive navigation.
+The views check index status while visible and load results as needed. Chat (once
+visited), Tasks, Notes, and TODOs stay mounted across tab switches so drafts,
+searches, and in-flight writes survive navigation.
 
 > **History.** Quartizo started as a notes editor with a database task board,
-> a chat tab, a Git view and an agent monitor (M1-M5). The sections below
+> a chat tab, a Git view and an agent monitor (M1-M5); that chat tab was later
+> removed and a new one came back (see [Chat](#chat)). The sections below
 > from "Editor" to "Agents" describe that original design. The current Notes
 > tab uses the Markdown-ticket data model and shared index described below.
 
@@ -43,8 +44,62 @@ in-flight writes survive navigation.
 `app.json` keeps its single `ui.pages` entry (`/apps/quartizo`). Every
 builtin app in 0.10.0rc4 declares exactly one page. Extra pages would each
 add a sidebar entry, and the host's handling of sub-routes was not verified.
-Tasks, TODOs, Notes and Settings are **in-page tabs** (`role="tablist"`, arrow
-keys switch). The only grant is `/apps/quartizo/api`, the app's own backend.
+Chat, Tasks, TODOs, Notes and Settings are **in-page tabs** (`role="tablist"`,
+arrow keys switch). The grants are `/apps/quartizo/api`, the app's own backend,
+and `/api/chat`, used only by the Chat tab (see [Chat](#chat)).
+
+## Chat
+
+The Chat tab is the default tab. It talks to the Notes agent (`quartizo-notes`)
+in one Workspace, using KiroCrew's `ChatEmbed` for the transcript, approvals and
+composer. The backend has no part in it: the page calls `/api/chat` directly
+through the SDK. The decision is recorded in
+[ADR 0001](adr/0001-embed-kirocrew-chat-per-workspace.md); terms are in the
+[glossary](../GLOSSARY.md).
+
+**Data flow.** Each Workspace has at most one current Conversation, stored by
+Workspace `uid` in the `conversations` preference as `{key, path, context}`:
+the KiroCrew slot key (`quartizo-w<uid>-<time>-<rand>`), the folder path it was
+created for, and a digest of the context it last received. An empty `key` means
+none. A Workspace with no Conversation, or whose folder changed, shows the start
+screen. The first message then runs, in order:
+
+1. `POST /api/chat/slots` creates the Conversation (`agent_kind: "template"`,
+   so KiroCrew refuses a missing Notes agent) and the key is stored at once.
+2. `GET /api/chat/slots/{key}?limit=1` confirms it exists. `POST /api/chat`
+   would silently recreate a missing slot, so this check comes first.
+3. `POST /api/chat/slots/{key}/context` queues the **hidden context**: the
+   folder path, Workspace name, board column IDs and a request to write note
+   paths as absolute paths (only absolute paths reach `onFileOpen`). A note
+   handed off from Notes adds a second, shorter entry naming that note, which
+   KiroCrew drops after a day if no message consumes it.
+4. `POST /api/chat?ws=1` sends the message. The next message consumes the
+   queued context; the transcript does not show it.
+
+Once a Conversation has a message, the embed shows it and later sends go
+through `ChatEmbed`'s `onSend`, which runs steps 2 to 4. If any step before the
+send fails, nothing is sent: without the context the agent would work in its
+default folder. Step 3 sends the Workspace context only until a message carrying it goes out, and
+again when its digest changes. A failed attempt queues it again, because a
+restarted gateway forgets what an earlier one queued. A repeat is harmless. The note entry is queued only with the message it
+was handed off for, and the chip is cleared once that message is delivered.
+
+The page polls `GET /api/chat/slots/{key}?limit=1` every 5 s while Chat is
+visible. A Conversation that is running, stopping or waiting for approval
+disables **New chat**. A 404 clears the stored key and the next message starts
+a new Conversation. A 403 shows the permission message and the other tabs keep
+working. A failure to read status allows **New chat** with a warning.
+
+**Links.** `onFileOpen` receives an absolute path from a reply. Quartizo opens it
+in Notes only if it is a `.md` file inside a connected Workspace (the longest
+matching root wins); otherwise it shows a message.
+
+**Start on.** `startOn` now defaults to `chat`. The backend moves an owner's
+stored `startOn` once: `last` (or absent) becomes `chat`, an explicit tab is
+kept, and the server then sets `chatStartMigrated` so the move never repeats.
+Choosing **Last used tab** afterwards is respected. The browser cache carries the
+same marker, so an old cached `last` cannot undo the move. Removing a Workspace
+also drops its `conversations` entry.
 
 ## Editor: plain `<textarea>` (not CodeMirror 6)
 

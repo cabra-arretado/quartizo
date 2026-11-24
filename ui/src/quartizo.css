@@ -473,8 +473,11 @@
   .qz-note-block .qz-note-edit-block { opacity: 1; }
 }
 
-@container qz-app (max-width: 360px) {
+@container qz-app (max-width: 440px) {
   .qz-tabs .qz-icon { display: none; }
+}
+@container qz-app (max-width: 360px) {
+  .qz-tabs button { padding-inline: 2px; }
   .qz-workspace .qz-input { max-width: min(140px, 40vw); }
 }
 

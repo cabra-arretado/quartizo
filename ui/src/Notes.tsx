@@ -7,6 +7,7 @@ import {
   type BacklinksData,
   type CompanionWorkspace,
   type NoteEntry,
+  type Workspace,
   companionStatus,
   createNote,
   indexWarning,
@@ -99,7 +100,7 @@ function useCatalog(api: AppApi, active: boolean, workspaceId: number | null) {
   }
 }
 
-export default function NotesView({ api, active, workspaceId, request, preferences, onPreferencesChange, onSettings }: {
+export default function NotesView({ api, active, workspaceId, request, preferences, onPreferencesChange, onSettings, onAskChat, onUnsavedChange }: {
   api: AppApi
   active: boolean
   workspaceId: number | null
@@ -107,6 +108,9 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
   preferences: Preferences
   onPreferencesChange: (patch: Partial<Preferences>) => void
   onSettings: () => void
+  onAskChat: (workspace: Workspace, note: string | null) => void
+  /** Keys (see noteKey) of notes whose text is not on disk yet. */
+  onUnsavedChange: (keys: ReadonlySet<string>) => void
 }) {
   const [newNoteKey, setNewNoteKey] = useState<string | null>(null)
   const [search, setSearch] = useState('')
@@ -117,6 +121,8 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
   const createPending = useRef(false)
   const { workspaces, current, notes, failure, refresh, visible } = useCatalog(api, active, workspaceId)
   const { edits, edit, loaded, save } = useNoteEdits(api, refresh)
+  const unsaved = [...edits].filter(([, edit]) => edit.draft || edit.saving).map(([key]) => key).join('\n')
+  useEffect(() => onUnsavedChange(new Set(unsaved ? unsaved.split('\n') : [])), [onUnsavedChange, unsaved])
   const viewRoot = useRef<HTMLElement>(null)
   const createField = useRef<HTMLInputElement>(null)
   const searchField = useRef<HTMLInputElement>(null)
@@ -261,7 +267,7 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
       <div className="qz-view-heading">
         <h2 className="qz-section-title">Notes</h2>
         <div className="qz-actions">
-          {current && <AskAgentButton workspace={current.workspace} variant="quiet" />}
+          <AskAgentButton workspace={current.workspace} variant="quiet" onAsk={() => onAskChat(current.workspace, location?.path ?? null)} />
           <button type="button" className="qz-button" data-variant="primary" aria-expanded={adding}
             aria-keyshortcuts="Meta+N Control+N" title="New note (Cmd/Ctrl+N)" onClick={() => { setAdding(value => !value); setCreateFailure(null) }}
             disabled={creating || !!writeBlocked}><Icon name="plus" />New note</button>

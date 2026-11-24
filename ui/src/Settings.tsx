@@ -20,7 +20,6 @@ import {
   type Workspace,
 } from './companionApi'
 import { agentPrompt } from './agentPrompt'
-import { AskAgentButton } from './AskAgent'
 import { BoardViewSettings } from './Companion'
 import { DEFAULT_NOTE_APPEARANCE, headingColor, headingColorCss, headingLines } from './noteAppearance'
 import { DEFAULT_FOLDER_APPEARANCE, folderEmoji, NOTE_WIDTHS, type Preferences } from './preferences'
@@ -71,7 +70,7 @@ const STATUS: Record<PreferenceStatus, string> = {
   unavailable: 'Preferences couldn’t be saved.',
 }
 
-const TABS = { tasks: 'Tasks', todos: 'TODOs', notes: 'Notes', settings: 'Settings' } as const
+const TABS = { chat: 'Chat', tasks: 'Tasks', todos: 'TODOs', notes: 'Notes', settings: 'Settings' } as const
 
 export default function Settings({
   api, preferences, onPreferencesChange, status, section, onSectionChange, workspaceId, onWorkspaceChange, onWorkspacesChanged,
@@ -178,7 +177,10 @@ export default function Settings({
           {enabled.map(w => <section key={w.id} aria-label={w.name} className="qz-settings-board-folder">
             <h4>{w.name}</h4>
             <BoardSettings api={api} workspace={w}
-              onSaved={saved => setWorkspaces(items => items?.map(item => item.id === saved.id ? { ...item, ...saved } : item) ?? null)} />
+              onSaved={saved => {
+                setWorkspaces(items => items?.map(item => item.id === saved.id ? { ...item, ...saved } : item) ?? null)
+                onWorkspacesChanged()
+              }} />
           </section>)}
         </SettingsPanel>
       </div>
@@ -567,8 +569,8 @@ function BotSetup({ defaultFolder }: { defaultFolder: string | null }) {
     }
   }
   return <div className="qz-stack">
-    <p>Quartizo installs the <strong>quartizo-notes</strong> agent. Use it from <strong>Ask a Bot or agent</strong>, the
-      KiroCrew Command Bar, or the chat agent picker.</p>
+    <p>Quartizo installs the <strong>quartizo-notes</strong> agent. Use it from the <strong>Chat</strong> tab,{' '}
+      <strong>Ask in Chat</strong> on Tasks and Notes, the KiroCrew Command Bar, or the chat agent picker.</p>
     <p className="qz-muted">{defaultFolder
       ? <>When you don’t name a folder, it works in your default workspace, now <strong>{defaultFolder}</strong>. Change it under Defaults.</>
       : 'Connect a folder under Folders so the agent has somewhere to work.'}{' '}
@@ -600,9 +602,6 @@ function AgentPrompt({ workspace }: { workspace: Workspace }) {
     }
   }
   return <div className="qz-stack">
-    <div className="qz-settings-actions">
-      <AskAgentButton workspace={workspace} variant="primary" />
-    </div>
     {workspace.companion ? <details className="qz-settings-disclosure">
       <summary>Agent instructions</summary>
       <div className="qz-stack">

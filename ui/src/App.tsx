@@ -1,5 +1,6 @@
 import { useAppApi } from '@kirocrew/app-sdk'
 import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import ChatView from './Chat'
 import { TasksView, TodoView } from './Companion'
 import NotesView from './Notes'
 import Settings, { type SettingsSection } from './Settings'
@@ -10,11 +11,13 @@ import type { Tab } from './preferences'
 import { usePreferences } from './usePreferences'
 import { Icon, type IconName } from './ui'
 import styles from './quartizo.css?inline'
+import chatStyles from './chat.css?inline'
 import companionStyles from './companion.css?inline'
 import notesStyles from './notes.css?inline'
 import settingsStyles from './settings.css?inline'
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: 'chat', label: 'Chat', icon: 'chat' },
   { id: 'tasks', label: 'Tasks', icon: 'board' },
   { id: 'todos', label: 'TODOs', icon: 'checklist' },
   { id: 'notes', label: 'Notes', icon: 'note' },
@@ -24,8 +27,10 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
 const textSize = { small: '14px', medium: '16px', large: '19px' }
 const lineHeight = { compact: 1.45, normal: 1.65, relaxed: 1.9 }
 
+const returnLabel = { chat: 'Back to Chat', tasks: 'Back to board', todos: 'Back to TODOs' }
+
 interface ReturnLocation {
-  tab: 'tasks' | 'todos'
+  tab: 'chat' | 'tasks' | 'todos'
   workspaceId: number | null
 }
 
@@ -39,6 +44,9 @@ export default function Quartizo() {
   const [returnLocation, setReturnLocation] = useState<ReturnLocation | null>(null)
   const [workspaces, setWorkspaces] = useState<Workspace[] | null>(null)
   const [workspaceReload, setWorkspaceReload] = useState(0)
+  const [chatNotes, setChatNotes] = useState<Readonly<Record<string, string>>>({})
+  const [unsavedNotes, setUnsavedNotes] = useState<ReadonlySet<string>>(new Set())
+  const chatVisited = useRef(false)
   const tabs = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -68,6 +76,7 @@ export default function Quartizo() {
   }, [api, workspaceReload])
 
   const tab = activeTab ?? (preferences.startOn === 'last' ? preferences.lastTab : preferences.startOn)
+  if (tab === 'chat') chatVisited.current = true
   const enabled = workspaces?.filter(w => w.companion) ?? []
   const current = enabled.find(w => w.id === preferences.workspaceId) ?? enabled[0]
   // Deep links can target a note in another folder without replacing the user's usual folder.
@@ -114,7 +123,7 @@ export default function Quartizo() {
     focusTab('settings')
   }
   const openNote = (note: NoteLocation) => {
-    if (tab === 'tasks' || tab === 'todos') setReturnLocation({ tab, workspaceId: preferences.workspaceId })
+    if (tab === 'chat' || tab === 'tasks' || tab === 'todos') setReturnLocation({ tab, workspaceId: preferences.workspaceId })
     setNoteRequest(note)
     selectTab('notes')
     focusTab('notes')
@@ -129,6 +138,18 @@ export default function Quartizo() {
     setNoteRequest(null)
     update({ workspaceId: id })
   }
+  const askInChat = (target: Workspace, note: string | null = null) => {
+    changeWorkspace(target.id)
+    if (note !== null) setChatNotes(notes => ({ ...notes, [target.uid]: note }))
+    selectTab('chat')
+    focusTab('chat')
+  }
+  // Only the note that was sent or removed: another may have been handed off in the meantime.
+  const clearChatNote = (uid: string, path: string) => setChatNotes(notes => {
+    if (notes[uid] !== path) return notes
+    const { [uid]: _, ...rest } = notes
+    return rest
+  })
   const openFolders = () => openSettings('folders')
 
   return (
@@ -137,6 +158,7 @@ export default function Quartizo() {
       data-interface-text={preferences.largerInterfaceText ? 'large' : undefined}
       data-accent={preferences.accent !== 'theme' ? 'custom' : undefined}>
       <style>{styles}</style>
+      <style>{chatStyles}</style>
       <style>{companionStyles}</style>
       <style>{notesStyles}</style>
       <style>{settingsStyles}</style>
@@ -176,9 +198,14 @@ export default function Quartizo() {
         {/* Render from the local cache or defaults right away. A slow backend must not blank the app. */}
         <>
           {/* Inactive views pause polling and keep drafts and in-flight writes mounted. */}
+          {chatVisited.current && <div hidden={tab !== 'chat'}>
+            <ChatView api={api} active={tab === 'chat'} ready={ready} workspaces={workspaces && enabled} workspaceId={current?.id ?? null}
+              conversations={preferences.conversations} onPreferencesChange={update} notes={chatNotes} onNoteDone={clearChatNote}
+              unsavedNotes={unsavedNotes} onOpenNote={openNote} onSettings={openFolders} />
+          </div>}
           <div hidden={tab !== 'tasks'}>
             <TasksView api={api} active={tab === 'tasks'} workspaceId={current?.id ?? null} preferences={preferences}
-              onPreferencesChange={update} onSettings={openFolders} onBoardSettings={() => openSettings('board')} onOpenNote={openNote} />
+              onPreferencesChange={update} onSettings={openFolders} onBoardSettings={() => openSettings('board')} onOpenNote={openNote} onAskChat={askInChat} />
           </div>
           <div hidden={tab !== 'todos'}>
             <TodoView api={api} active={tab === 'todos'} workspaceId={current?.id ?? null} preferences={preferences}
@@ -186,10 +213,11 @@ export default function Quartizo() {
           </div>
           <div className="qz-notes-tab" hidden={tab !== 'notes'}>
             {returnLocation && <button className="qz-button qz-return" type="button" data-variant="quiet" onClick={goBack}>
-              <Icon name="back" />{returnLocation.tab === 'tasks' ? 'Back to board' : 'Back to TODOs'}
+              <Icon name="back" />{returnLabel[returnLocation.tab]}
             </button>}
             <NotesView api={api} active={tab === 'notes'} workspaceId={workspaceId} request={noteRequest}
-              preferences={preferences} onPreferencesChange={update} onSettings={openFolders} />
+              preferences={preferences} onPreferencesChange={update} onSettings={openFolders}
+              onAskChat={askInChat} onUnsavedChange={setUnsavedNotes} />
           </div>
           {tab === 'settings' && <Settings api={api} preferences={preferences} onPreferencesChange={update}
             status={status} section={section} onSectionChange={setSection} workspaceId={workspaceId}

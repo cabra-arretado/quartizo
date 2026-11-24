@@ -29,16 +29,3 @@ order: "7fffffffffffffffffffffffffffffff"
 - Add TODOs to the relevant note as \`- [ ] text\` lines outside tables and code fences. Use lowercase \`- [x] text\` for completed items. To complete or reopen an existing TODO, change only that item's checkbox marker. Keep checklist completion independent of ticket status. If an existing note uses CRLF, explain that its TODOs need LF and ask before converting the note.
 - Verify the resulting Markdown and report the note paths you changed. Quartizo picks up edits from the connected folder.`
 }
-
-/**
- * The chat draft for the quartizo-notes agent, which already carries the full instructions in
- * its skill. It names the folder and its column IDs, then ends on "My request:", where
- * KiroCrew's composer leaves the cursor.
- */
-export function agentChatMessage(path: string, columns: readonly { id: string; label: string }[]): string {
-  const ids = columns.map(c => `${c.id} (${JSON.stringify(c.label)})`).join(', ')
-  return `Folder: ${path}
-Board columns, in order: ${ids}
-
-My request: `
-}

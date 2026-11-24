@@ -4,7 +4,8 @@
  * map), so this is the ONE place Quartizo asserts the SDK's shape.
  *
  * Transcribed from kirodotdev/KiroCrew@f62ab4fd and rechecked against the
- * kirocrew 0.10.0rc4 bundled host assets:
+ * kirocrew 0.10.0rc4 bundled host assets, and the ChatEmbed props and
+ * ChatEmbedSendMeta rechecked against 0.13.1:
  *   website/src/app-sdk/scopedApi.ts   (AppApi, AppApiError)
  *   website/public/vendor/kirocrew-ui.mjs + website/src/components/AppHost.tsx
  *                                      (PageHeader, Btn usage)
@@ -13,6 +14,8 @@
  * from upstream call sites, not from a published type: UNVERIFIED.
  */
 declare module '@kirocrew/app-sdk' {
+  import type { ReactNode, ReactElement } from 'react'
+
   export interface AppApi {
     raw(path: string, init?: RequestInit): Promise<Response>
     request<T = unknown>(path: string, init?: RequestInit): Promise<T>
@@ -31,11 +34,28 @@ declare module '@kirocrew/app-sdk' {
 
   export function useAppApi(): AppApi
 
-  export function useNavigate(): (path: string) => void
-
-  export function useChatLauncher(): {
-    openChat: (options: { message: string; autoSend: false; agent?: string }) => void
+  export interface ChatEmbedSendMeta {
+    /** Added by the embed. The sent message carries it back, which is how the embed recognises its own sends. */
+    sendId?: string
+    files?: string[]
+    pastes?: unknown
   }
+
+  export interface ChatEmbedProps {
+    slotKey: string
+    agent?: string
+    placeholder?: string
+    frameless?: boolean
+    startAtBottom?: boolean
+    onSend?: (message: string, meta?: ChatEmbedSendMeta) => Promise<unknown> | void
+    aboveComposer?: ReactNode
+    composerMaxHeight?: number
+    onFileOpen?: (path: string, opts?: { line?: number; endLine?: number }) => void
+  }
+
+  export function ChatEmbed(props: ChatEmbedProps): ReactElement | null
+
+  export function useNavigate(): (path: string) => void
 }
 
 declare module '@kirocrew/app-sdk/ui' {

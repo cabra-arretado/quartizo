@@ -1,8 +1,8 @@
 # Threat model
 
-The summary, residual risks and section 10 describe the shared index and
-current file writes. Section 3 describes the Notes preview. Sections 4–6,
-8 and 9 cover removed features and are kept for the record. Historical note
+The summary, residual risks and sections 10 and 11 describe the shared index,
+current file writes and the Chat tab. Section 3 describes the Notes preview.
+Sections 4–6, 8 and 9 cover removed features and are kept for the record. Historical note
 write details in section 2 are background, not a substitute for the current
 companion mutation implementation.
 
@@ -27,6 +27,7 @@ companion mutation implementation.
 6. **Other writers.** Quartizo serializes its own writes, but another application can change a file between the final freshness check and atomic replacement. A native content-hash guard prevents the reproduced stale Notes save; it does not provide a filesystem transaction shared by all applications ([§10](#10-kiro-notes-companion)).
 7. **Index freshness.** Filesystem events are batched. Views can show older data until a queued update or reconciliation finishes ([§10](#10-kiro-notes-companion)).
 8. **Line-rule drift.** The TODO rules copy Kiro Notes 0.10.0rc4; if a later Kiro Notes renders checkboxes differently, the lists can disagree until Quartizo follows.
+9. **Chat shares workspace details and relies on KiroCrew.** The Chat tab holds the `/api/chat` grant and shares a Workspace's folder path and board columns with the agent and its model provider. Approvals are KiroCrew's, and some commands run without asking ([§11](#11-chat-tab)).
 
 ## Assets and actors
 
@@ -507,3 +508,43 @@ vault; the old browser result does not establish current installed behavior.
   names in `companion.py`.
 - Removing a folder that still has tasks from the removed database board is
   refused (409 `has_old_tasks`) unless the owner confirmed deleting them.
+
+## 11. Chat tab
+
+The Chat tab talks to the Notes agent through KiroCrew's chat. Quartizo's
+backend takes no part: the page calls `/api/chat` with the app's `/api/chat`
+grant, so Quartizo holds no model credentials and makes no network call of its
+own for chat. Design: [ADR 0001](adr/0001-embed-kirocrew-chat-per-workspace.md).
+
+- **What is shared.** The first message of a Conversation, and the next one after
+  the folder's columns change, carries hidden context with the Workspace's folder
+  path, name and board columns. When a note is handed off with **Ask in Chat**, its absolute path is
+  shared with the next message. Messages and the agent's replies go through
+  KiroCrew to the agent and its model provider. The agent can read and edit the
+  Workspace's files with the access KiroCrew gives it. Quartizo does not limit
+  that, and a model may follow instructions inside a hostile note. The grant also
+  lets the page use any other `/api/chat` route KiroCrew exposes to apps.
+- **Nothing is sent without a click.** **Ask in Chat** and the suggestions only
+  fill the Chat tab. Messages go out when the owner presses Send. Moves and
+  other tab actions send nothing.
+- **A failed context blocks the send.** If the context cannot be queued, the
+  message is not sent and its text stays, because without it the agent would
+  work in its default Workspace, not the selected one. A failed
+  attempt queues the context again on retry, so it can be duplicated. That is harmless.
+- **Approvals are KiroCrew's.** Quartizo does not request `sessionApproval`, so
+  it cannot approve or deny tool calls itself. The embed's approval card does
+  that for the owner. KiroCrew decides what needs approval: in our check it ran
+  a harmless shell command (`echo`) without asking, and the approval card has a
+  **Trust** choice that lasts beyond the one request. Quartizo cannot prevent an
+  owner trusting a command, or an agent running one KiroCrew does not hold back.
+- **Paths in links.** A path in a reply opens in Notes only if it is a `.md` file
+  inside a connected Workspace after `.` and `..` are resolved. Anything else
+  shows a message. Notes then applies the usual confinement (§1–2).
+- **Conversation names.** Quartizo only uses keys it created for that Workspace
+  (`quartizo-w<uid>-…`) and refuses others.
+- **Permission.** Without the approved grant, KiroCrew answers 403 and the tab
+  says so. The other tabs do not use `/api/chat` and keep working.
+
+**Residual.** Quartizo shares what it says it shares, but cannot control what
+the agent does with it or which commands KiroCrew lets run. Treat a Conversation
+as giving the agent the access you gave it in KiroCrew.

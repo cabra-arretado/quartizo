@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- New **Chat** tab, now the first tab and where Quartizo opens. Chat with the
+  Notes agent in the selected Workspace. Each Workspace keeps its own
+  Conversation and unsent text, and the Conversation is remembered across
+  reloads. **New chat** starts a fresh one.
+- **Ask in Chat** replaces **Ask a Bot or agent** in the Tasks **More actions**
+  menu and the Notes header, and Settings no longer has an Ask button. It opens
+  Chat and sends nothing. From Notes it adds the open note to your next message,
+  and warns if that note has unsaved edits.
+- Links to Markdown notes in replies open in Notes, with **Back to Chat**.
+- Quartizo now requires KiroCrew 0.13.1 and asks for the `/api/chat`
+  permission. After updating, make sure the gateway runs 0.13.1 (restart it if
+  not), then choose **Approve new permissions** on KiroCrew's Apps page.
+- **Start on** offers Chat. If you had **Last used tab** (or no choice), it
+  moves once to Chat; a tab you picked is kept.
+
 ## 0.12.8 - 2026-11-20
 
 - Fix an intermittent CI failure in the Notes browser regression when opening

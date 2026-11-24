@@ -3,13 +3,14 @@
 Quartizo is a [KiroCrew](https://github.com/kirodotdev/KiroCrew) App Kit app for
 Markdown notes and tasks in local folders.
 
+- **Chat** talks to the Notes agent about the notes, tickets and TODOs in one Workspace, using KiroCrew's chat.
 - **Notes** browses folders, searches by title or path, and edits Markdown with a preview.
 - **Tasks** organizes ticket notes on a Kanban board. Moving a card updates its note.
 - **TODOs** groups checkboxes by note and saves completion in the source file.
-- **Settings** manages connected folders and board columns and opens notes requests in KiroCrew chat.
+- **Settings** manages connected folders, board columns and defaults, including which tab Quartizo opens on.
 
 Click a card title or the arrow beside a TODO to open that file in Quartizo's
-Notes tab. All three tabs use the same Markdown files and share a rebuildable
+Notes tab. Tasks, TODOs and Notes use the same Markdown files and share a rebuildable
 SQLite index. The backend verifies signed gateway requests and confines file
 access to the registered roots. Native Kiro Notes can attach the same folder.
 See the [compatibility results](docs/compatibility.md) for tested host versions.
@@ -52,8 +53,10 @@ Makefile, ruff.toml, .github/workflows/ci.yml        quality gates
 - Python 3.10+ (CI tests 3.12 and 3.13). KiroCrew provisions the native file
   watcher and Markdown parser for backlinks from `requirements.txt`.
 - macOS or Linux. Windows is unsupported.
-- KiroCrew **0.12.0 stable or newer**, with the Notes content-hash save guard
-  (not needed for repository tests). The manifest declares `minKiroCrewVersion`.
+- KiroCrew **0.13.1 or newer** (the Chat tab needs its chat API; the manifest
+  declares it as `minKiroCrewVersion`). After updating Quartizo, make sure the
+  gateway is running 0.13.1: restart it if it still runs an older version.
+  KiroCrew is not needed for repository tests.
   Reload native Notes after upgrading so its editor sends the new hash token.
   The backend separately checks its installed KiroCrew package version,
   including prereleases: `0.12.0rc6` and unknown versions keep browsing
@@ -147,12 +150,18 @@ while deleting the data directory also loses registrations and audit state.
 
 ## Permissions
 
-`app.json` requests one API grant: `/apps/quartizo/api`, so the page can call
-its own backend through the gateway proxy. `backend.signedPrincipal: true` makes
+`app.json` requests two API grants: `/apps/quartizo/api`, so the page can call
+its own backend through the gateway proxy, and `/api/chat`, which the Chat tab
+uses to create and send to Conversations. `backend.signedPrincipal: true` makes
 the gateway send a signed claim naming the caller, and the backend refuses
-requests without one. Nothing else is requested (no chat, events, storage,
-network, sessionApproval or uploads). Earlier versions also asked for
-`/api/chat`; updating from one drops that grant.
+requests without one. Nothing else is requested (no events, storage, network,
+sessionApproval or uploads).
+
+KiroCrew asks you to approve new permissions when an app update adds one.
+After updating Quartizo, open it on KiroCrew's Apps page and choose
+**Approve new permissions**. Until then the Chat tab says it has no permission
+and the other tabs keep working. See the [threat model](docs/threat-model.md)
+for what the chat grant shares.
 
 ## Using it
 
@@ -242,15 +251,34 @@ with the same status ID to restore them to the board. Custom status IDs start
 with a lowercase letter, use lowercase letters, digits, and underscores, and
 are at most 32 characters. Quote them in Markdown frontmatter.
 
-Quartizo installs a KiroCrew agent, **quartizo-notes**, with a skill that
-explains notes, tickets, card order, TODOs and safe edits. Choose **Ask a Bot
-or agent** in the Notes header, the Tasks **More actions** menu, or
-**Settings → Folders → Advanced**. A new chat opens with that agent selected
-and a short draft naming the folder and its column IDs. Type your request after
-"My request:" and send it. You can also start from the Command Bar with **Ask
-the Quartizo notes agent**. The agent needs read and write access to the
-connected folder through KiroCrew. If the chat needs a project directory,
-choose the connected folder in the composer’s project picker.
+### Chat
+
+The **Chat** tab is where Quartizo opens by default. It talks to the **Notes
+agent**, **quartizo-notes**, a KiroCrew agent Quartizo installs with a skill
+that explains notes, tickets, card order, TODOs and safe edits. Each Workspace
+has one current **Conversation**; switching the **Workspace** selector switches
+Conversations and keeps each one's unsent text. The first message creates the
+Conversation. The transcript, approvals and composer are KiroCrew's.
+
+With the first message, and again when the folder's columns change, Quartizo gives
+the agent the Workspace's folder path and board columns as hidden context, so it
+works in the right folder. If that cannot be queued, the message is not sent: your text stays and you can
+retry. The Conversation is remembered across reloads. **New chat** starts a
+fresh one after you confirm, and the old one stays in KiroCrew's chat list. It is
+unavailable while the agent is working or waiting for an approval. If KiroCrew deleted the Conversation,
+the next message starts a new one.
+
+**Ask in Chat** in the Notes header and the Tasks **More actions** menu opens
+the Chat tab for that Workspace and sends nothing. From Notes it adds the open
+note as a removable chip, and the agent is told about it with your next
+message only. Quartizo warns when that note has unsaved edits, because the
+agent reads only what is saved on disk. Links in replies to Markdown notes
+inside a connected Workspace open in Notes, with **Back to Chat**.
+
+The agent needs read and write access to the connected folder through
+KiroCrew. KiroCrew, not Quartizo, decides which commands need your approval.
+You can also reach the same agent from the KiroCrew Command Bar (**Ask the
+Quartizo notes agent**) or the chat agent picker.
 
 To tell the agent how a particular vault works, add an `AGENTS.md` at the
 folder root: what lives where, naming habits, what each column means, and what
@@ -282,13 +310,14 @@ parser, to find the default folder, pick ticket IDs and card order, and check
 its edits. It never writes files.
 
 Use **Copy agent prompt** to take self-contained instructions to another tool
-or an existing conversation.
+or an existing chat.
 
 ### Personalization
 
 Use **Settings → Appearance** to change the accent color, increase contrast
 or interface text size, and reduce motion. **Defaults** controls the opening
-tab and remembered workspace. Changes save automatically to the Quartizo
+tab (any tab, or the last used one) and remembered workspace. Existing choices of
+**Last used tab** moved once to Chat; a tab you picked explicitly is kept. Changes save automatically to the Quartizo
 backend and follow your owner session in browsers connected to that backend.
 If the backend is unavailable, Quartizo keeps changes in this browser and
 syncs them when it can connect again.

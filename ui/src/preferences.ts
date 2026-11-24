@@ -2,7 +2,7 @@ import type { TodoState } from './companionApi'
 import { DEFAULT_NOTE_APPEARANCE, type HeadingColor, type NoteAppearance, headingColor, headingLines } from './noteAppearance'
 import { storage } from './ui'
 
-export type Tab = 'tasks' | 'todos' | 'notes' | 'settings'
+export type Tab = 'chat' | 'tasks' | 'todos' | 'notes' | 'settings'
 export type NoteWidth = 'narrow' | 'standard' | 'wide' | 'full'
 export type TextSize = 'small' | 'medium' | 'large'
 
@@ -23,6 +23,15 @@ export interface TodoFilter {
   scope: Preferences['todoScope']
   state: TodoState
   search: string
+}
+
+/** The current conversation of one workspace. `key` is '' when it has none. */
+export interface ConversationPreference {
+  key: string
+  /** The workspace's folder when the conversation started. */
+  path: string
+  /** Digest of the context the conversation was given, or ''. */
+  context: string
 }
 
 export interface Preferences {
@@ -49,6 +58,8 @@ export interface Preferences {
   todoScope: 'all' | 'workspace'
   todoState: TodoState
   todoFilters: TodoFilter[]
+  /** By workspace uid. */
+  conversations: Record<string, ConversationPreference>
 }
 
 export const DEFAULT_NOTE_FOLDER: NoteFolderPreferences = { lastNote: null, expanded: [], limit: 500, pinned: [] }
@@ -60,7 +71,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   highContrast: false,
   largerInterfaceText: false,
   motion: 'system',
-  startOn: 'last',
+  startOn: 'chat',
   lastTab: 'tasks',
   workspaceId: null,
   noteView: 'rendered',
@@ -78,6 +89,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   todoScope: 'all',
   todoState: 'open',
   todoFilters: [],
+  conversations: {},
 }
 
 export const NOTE_WIDTHS: Record<NoteWidth, string> = {
@@ -87,7 +99,7 @@ export const NOTE_WIDTHS: Record<NoteWidth, string> = {
   full: 'Full width',
 }
 
-export const TABS = ['tasks', 'todos', 'notes', 'settings'] as const
+export const TABS = ['chat', 'tasks', 'todos', 'notes', 'settings'] as const
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
@@ -126,6 +138,16 @@ export function folderEmoji(value: string): string {
   return Array.from(value.replace(/[\u0000-\u001f\u007f]/g, '').trim()).slice(0, 8).join('')
 }
 
+function conversations(value: unknown): Record<string, ConversationPreference> {
+  return Object.fromEntries(Object.entries(record(value)).flatMap(([uid, value]) => {
+    const { key, path, context } = record(value)
+    if (!/^[0-9a-f]{32}$/.test(uid) || typeof key !== 'string' || typeof path !== 'string'
+      || typeof context !== 'string' || context.length > 64) return []
+    if (key !== '' && !(new RegExp(`^quartizo-w${uid}-[0-9a-z]+-[0-9a-z]{6}$`).test(key) && path !== '')) return []
+    return [[uid, { key, path, context }]]
+  }))
+}
+
 export function normalizePreferences(value: unknown): Preferences {
   const fields = record(value)
   const board = record(fields.boardFields)
@@ -136,7 +158,7 @@ export function normalizePreferences(value: unknown): Preferences {
     highContrast: fields.highContrast === true,
     largerInterfaceText: fields.largerInterfaceText === true,
     motion: oneOf(fields.motion, ['system', 'reduced'], 'system'),
-    startOn: oneOf(fields.startOn, ['last', ...TABS], 'last'),
+    startOn: oneOf(fields.startOn, ['last', ...TABS], 'chat'),
     lastTab: oneOf(fields.lastTab, TABS, 'tasks'),
     workspaceId: workspaceId(fields.workspaceId),
     noteView: oneOf(fields.noteView, ['rendered', 'raw'], 'rendered'),
@@ -174,6 +196,7 @@ export function normalizePreferences(value: unknown): Preferences {
         search: typeof entry.search === 'string' ? entry.search.slice(0, 200) : '',
       }]
     }).slice(0, 20) : [],
+    conversations: conversations(fields.conversations),
   }
 }
 
@@ -201,10 +224,18 @@ function readJson(key: string): unknown {
   try { return JSON.parse(readItem(key) ?? 'null') } catch { return null }
 }
 
+/** A cache from before Chat may still say 'last'. The backend moves that choice to Chat, so it must not come back. */
+function withoutOldStart(value: unknown): Record<string, unknown> {
+  const { startOn, ...fields } = record(value)
+  return startOn === undefined || startOn === 'last' ? fields : { ...fields, startOn }
+}
+
 export function loadPreferenceCache(): PreferenceCache {
   const cached = readJson(CACHE_KEY)
   if (cached && typeof cached === 'object') {
-    const { values, pending, legacy } = record(cached)
+    const { chatStartMigrated, ...fields } = record(cached)
+    const { values, pending, legacy } = chatStartMigrated === true ? fields
+      : { values: withoutOldStart(fields.values), pending: withoutOldStart(fields.pending), legacy: withoutOldStart(fields.legacy) }
     return { values: normalizePreferences(values), pending: readPatch(pending), legacy: readPatch(legacy) }
   }
   const legacy: PreferencePatch = {}
@@ -223,7 +254,7 @@ export function savePreferenceCache(cache: PreferenceCache): boolean {
   try {
     const store = storage()
     if (!store) return false
-    store.setItem(CACHE_KEY, JSON.stringify(cache))
+    store.setItem(CACHE_KEY, JSON.stringify({ ...cache, chatStartMigrated: true }))
     return true
   } catch {
     return false

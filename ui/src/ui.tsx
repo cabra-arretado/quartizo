@@ -4,6 +4,8 @@ import type { ApiFailure } from './companionApi'
 
 const icons = {
   gem: <path d="M8 4h8l4.5 5L12 21 3.5 9 8 4Zm-4.5 5h17M8 4l1 5 3 12 3-12 1-5" />,
+  chat: <path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
   board: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16m6-16v16M6 8h.1M12 8h.1m6 0h.1" /></>,
   checklist: <path d="m3 6 2 2 3-4m3 3h10M3 13l2 2 3-4m3 3h10M3 20h5m3 0h10" />,
   settings: <><path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h11m4 0h1" /><circle cx="13" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="18" r="2" /></>,

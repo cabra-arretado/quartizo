@@ -1,5 +1,31 @@
 # Compatibility
 
+## Chat tab on KiroCrew 0.13.1 (checked with a scripted agent)
+
+The Chat tab needs KiroCrew **0.13.1 or newer** (`minKiroCrewVersion`) and the
+approved `/api/chat` permission. The findings in
+[ADR 0001](adr/0001-embed-kirocrew-chat-per-workspace.md) come from a spike on
+an **isolated 0.13.1 gateway with a scripted agent, not a real model**:
+
+| Check | Result |
+|---|---|
+| Owner approvals without `sessionApproval` | Confirmed. Quartizo does not request that grant. |
+| Hidden context | Delivered on the first turn. |
+| Approval behavior | The scripted agent ran a harmless shell command (`echo`) without asking. The embed's approval card has a lasting **Trust** choice. |
+| Embed | It polls rather than streams and its composer cannot be prefilled. Only absolute paths in replies reach `onFileOpen`. |
+
+The finished Chat tab was then run in Chromium on the same kind of isolated
+0.13.1 gateway with a fresh install and the scripted agent. These worked:
+connecting a folder, the first message with hidden context, approving a command,
+a second message without repeated context, opening an absolute note link and
+returning, handing off a note, reload, and **New chat**.
+
+**Not yet verified.** No real model has answered through it. The permission
+prompt when updating an existing install, and failures or a restart of a real
+gateway mid-conversation, were not tried. The browser regressions
+(`npm run test:browser`) use the production bundle and the real signed Quartizo
+backend, but mock the chat API and `ChatEmbed`.
+
 ## Integrated Notes upgrade (2026-11-13)
 
 Updated the disposable Quartizo installation in place using the same KiroCrew
@@ -68,7 +94,8 @@ minimum or imply that the removed editor/chat/Git/Agents features returned.
 > Measured while Quartizo still had its notes editor, chat, Git and agent
 > views. Rows about those features are history; the gateway, proxy-signing,
 > backend, install/trust and Kiro Notes rows still apply. Since then the app
-> requests only `/apps/quartizo/api` and vendors only ruamel.yaml.
+> vendors only ruamel.yaml. It requests `/apps/quartizo/api` and, for the new
+> Chat tab, `/api/chat`; the Chat tab is covered at the top of this page.
 
 
 ## Compatibility matrix (0.0.1)

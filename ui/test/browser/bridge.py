@@ -24,7 +24,7 @@ from workspace import Registry  # noqa: E402
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--bundle", type=Path, required=True)
-    parser.add_argument("--host-version", default="0.12.0")
+    parser.add_argument("--host-version", default="0.13.1")
     parser.add_argument("--empty", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="quartizo-browser-") as temporary:

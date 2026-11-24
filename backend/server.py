@@ -347,6 +347,12 @@ class Handler(BaseHTTPRequestHandler):
                         uid = registry.get(ws_id).uid
                         registry.unregister(ws_id, delete_old_tasks=_q(query, "deleteOldTasks") == "1")
                         self.server.companion.cancel(uid)  # type: ignore[attr-defined]
+                        try:
+                            preferences.drop_workspace(registry.db_path, uid)
+                        except sqlite3.Error as err:
+                            # The folder is already removed. A leftover entry is harmless, and
+                            # the owner's next conversation change drops it.
+                            sys.stderr.write(f"{APP_NAME}: conversation cleanup failed: {type(err).__name__}\n")
                     return 200, {"ok": True}
                 return None
             index: companion.CompanionIndex = self.server.companion  # type: ignore[attr-defined]

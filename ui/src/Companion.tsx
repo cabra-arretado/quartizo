@@ -262,7 +262,7 @@ type CompanionViewProps = PreferenceControls & {
   onOpenNote: (note: NoteLocation) => void
 }
 
-export function TasksView(props: CompanionViewProps & { onBoardSettings?: () => void }) {
+export function TasksView(props: CompanionViewProps & { onBoardSettings?: () => void; onAskChat: (workspace: Workspace) => void }) {
   const active = props.active ?? true
   const { companions, failure } = useCompanions(props.api, active, props.workspaceId)
   const current = companions?.find(c => c.workspace.id === props.workspaceId)?.workspace
@@ -283,7 +283,7 @@ export function TasksView(props: CompanionViewProps & { onBoardSettings?: () => 
       {companions.map(({ workspace }) => <div key={workspace.uid} hidden={workspace.id !== current?.id}>
         <TicketBoard api={props.api} workspace={workspace} active={active && workspace.id === current?.id}
           preferences={props.preferences} onPreferencesChange={props.onPreferencesChange}
-          onSettings={props.onBoardSettings ?? props.onSettings} onOpenNote={props.onOpenNote} />
+          onSettings={props.onBoardSettings ?? props.onSettings} onOpenNote={props.onOpenNote} onAskChat={props.onAskChat} />
       </div>)}
     </div>
   )
@@ -383,7 +383,11 @@ function FolderLabel({ name, appearance }: { name: string; appearance?: Preferen
   </span>
 }
 
-function TicketBoard(props: Omit<CompanionViewProps, 'workspaceId' | 'active'> & { workspace: Workspace; active: boolean }) {
+function TicketBoard(props: Omit<CompanionViewProps, 'workspaceId' | 'active'> & {
+  workspace: Workspace
+  active: boolean
+  onAskChat: (workspace: Workspace) => void
+}) {
   const { api, workspace, active, preferences } = props
   const wsId = workspace.id
   const navigate = useNavigate()
@@ -535,7 +539,7 @@ function TicketBoard(props: Omit<CompanionViewProps, 'workspaceId' | 'active'> &
             <button type="button" className="qz-button" data-variant="quiet" disabled={blocked}
               onClick={() => { close(); setShowMaintenance(true) }}>Rebalance…</button>
             <button type="button" className="qz-button" data-variant="quiet" onClick={() => { close(); navigate(KIRO_NOTES_ROUTE) }}><Icon name="external" />Open Kiro Notes</button>
-            <AskAgentButton workspace={data?.workspace ?? workspace} variant="quiet" onOpen={close} />
+            <AskAgentButton workspace={data?.workspace ?? workspace} variant="quiet" onAsk={() => { close(); props.onAskChat(data?.workspace ?? workspace) }} />
           </>}</Menu>
         </div>
       </div>

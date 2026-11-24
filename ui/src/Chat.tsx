@@ -1,0 +1,342 @@
+import { type AppApi, ChatEmbed, type ChatEmbedSendMeta } from '@kirocrew/app-sdk'
+import { type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { classifyChatError, needsFreshConversation, NOTES_AGENT, resolveNotePath, type StoredConversation } from './chatSession'
+import {
+  absoluteNotePath, conversationGone, type ConversationStatus, conversationView, deliver, describeFailure,
+  PERMISSION_MESSAGE, readStatus, type SendFailure, SUGGESTIONS, withSuggestion,
+} from './chatView'
+import type { Workspace } from './companionApi'
+import type { NoteLocation } from './noteNav'
+import type { Preferences } from './preferences'
+import { Dialog, Icon, usePageVisible } from './ui'
+
+const POLL_MS = 5000
+const GONE = 'That Conversation was deleted in KiroCrew. Your next message starts a new one.'
+
+interface ChatProps {
+  api: AppApi
+  active: boolean
+  /** Preferences have synced, so an existing Conversation is known. */
+  ready: boolean
+  /** Connected workspaces, or null while they load. */
+  workspaces: Workspace[] | null
+  workspaceId: number | null
+  conversations: Preferences['conversations']
+  onPreferencesChange: (patch: Partial<Preferences>) => void
+  /** The note handed off to each workspace's next message, by uid. */
+  notes: Readonly<Record<string, string>>
+  onNoteDone: (uid: string, path: string) => void
+  unsavedNotes: ReadonlySet<string>
+  onOpenNote: (note: NoteLocation) => void
+  onSettings: () => void
+}
+
+/** One pane per visited workspace. Keeping them mounted preserves drafts and keeps each one's state apart. */
+export default function ChatView({ workspaces, workspaceId, active, ready, onSettings, ...props }: ChatProps) {
+  const visited = useRef(new Set<string>())
+  const current = workspaces?.find(w => w.id === workspaceId)
+  if (active && ready && current) visited.current.add(current.uid)
+
+  if (!workspaces || !ready) return <p className="qz-muted qz-loading" role="status">
+    {workspaces ? 'Loading preferences…' : 'Loading folders…'}
+  </p>
+  if (!current) return <div className="qz-empty">
+    <span className="qz-empty-icon"><Icon name="folder" /></span>
+    <h2>Connect a notes folder</h2>
+    <p>The Notes agent works in one Workspace at a time. Connect a folder of Markdown files to start.</p>
+    <button type="button" className="qz-button" data-variant="primary" onClick={onSettings}>Connect a folder</button>
+  </div>
+  return <>
+    {workspaces.filter(w => visited.current.has(w.uid)).map(w => <div key={w.uid} hidden={w !== current}>
+      <ConversationPane {...props} workspace={w} workspaces={workspaces} active={active && w === current} />
+    </div>)}
+  </>
+}
+
+interface FailedMessage {
+  message: string
+  meta?: ChatEmbedSendMeta
+  failure: SendFailure
+}
+
+function ConversationPane({
+  api, active, workspace, workspaces, conversations, onPreferencesChange, notes, onNoteDone, unsavedNotes, onOpenNote,
+}: Omit<ChatProps, 'ready' | 'workspaceId' | 'onSettings' | 'workspaces'> & { workspace: Workspace; workspaces: Workspace[] }) {
+  const { uid } = workspace
+  const visible = usePageVisible()
+  const stored = conversations[uid]
+  const note = notes[uid]
+  const [draft, setDraft] = useState('')
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState<FailedMessage | null>(null)
+  const [status, setStatus] = useState<ConversationStatus | null>(null)
+  const [notice, setNotice] = useState('')
+  const [poll, setPoll] = useState(0)
+  const [confirming, setConfirming] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const box = useRef<HTMLTextAreaElement>(null)
+  const region = useRef<HTMLDivElement>(null)
+  const moveFocus = useRef(false)
+  const inFlight = useRef(0)
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  // A message handed back from a deleted Conversation keeps its attachments if it is sent unchanged.
+  const recovered = useRef<{ message: string; meta?: ChatEmbedSendMeta } | null>(null)
+  const latest = useRef({ workspace, stored, note })
+  useLayoutEffect(() => { latest.current = { workspace, stored, note } })
+
+  const view = conversationView(stored, workspace, status)
+  const key = stored && !needsFreshConversation(stored, workspace) ? stored.key : null
+  const known = status?.key === key ? status : null
+
+  const persist = useCallback((conversation: StoredConversation) => {
+    // Visible to the next queued send before the preference change renders.
+    latest.current = { ...latest.current, stored: conversation }
+    onPreferencesChange({ conversations: { [uid]: conversation } })
+  }, [onPreferencesChange, uid])
+
+  const forget = useCallback((target: string) => {
+    if (latest.current.stored?.key !== target) return
+    setStatus(null)
+    setConfirming(false)
+    persist({ key: '', path: latest.current.workspace.path, context: '' })
+  }, [persist])
+
+  useEffect(() => {
+    if (!active || !visible || !key) return
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const tick = async () => {
+      // A send reports its own outcome; a status read during it would be out of date.
+      if (!inFlight.current) {
+        try {
+          const next = await readStatus(api, key)
+          if (cancelled) return
+          if (!inFlight.current) setStatus(next)
+        } catch (err) {
+          if (cancelled) return
+          const error = classifyChatError(err)
+          if (!inFlight.current) {
+            if (error.kind === 'not_found') {
+              forget(key)
+              setNotice(GONE)
+              return
+            }
+            setStatus(previous => ({ key, running: null, hasMessages: previous?.key === key && previous.hasMessages, error }))
+          }
+        }
+      }
+      if (!cancelled) timer = setTimeout(() => void tick(), POLL_MS)
+    }
+    void tick()
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [active, api, forget, key, poll, visible])
+
+  useEffect(() => {
+    if (!moveFocus.current) return
+    moveFocus.current = false
+    if (active) (view === 'embed' ? region.current : box.current)?.focus()
+  }, [active, view, key])
+
+  const attempt = async (message: string, meta: ChatEmbedSendMeta | undefined, expected: string | null) => {
+    const { workspace: target, stored: conversation, note: path } = latest.current
+    // A newer attempt that carries the failed text replaces it, so it cannot also be retried.
+    setFailed(previous => previous && message.includes(previous.message) ? null : previous)
+    setNotice('')
+    let usedKey = conversation?.key ?? ''
+    try {
+      if (expected && (conversation?.key !== expected || needsFreshConversation(conversation, target))) throw conversationGone()
+      const delivered = await deliver(api, {
+        workspace: target, stored: conversation, message, meta,
+        note: path === undefined ? undefined : absoluteNotePath(target.path, path),
+        onConversation: value => {
+          // Once its message went out, only update the Conversation if it is still the current one.
+          if (value.context && latest.current.stored?.key !== value.key) return
+          usedKey = value.key
+          persist(value)
+        },
+      })
+      setStatus({ key: delivered.key, running: true, hasMessages: true, error: null })
+      setFailed(previous => previous && message.includes(previous.message) ? null : previous)
+      // An unconfirmed first message can be retried from the transcript.
+      setDraft(value => value.trim() === message ? '' : value)
+      if (path !== undefined) onNoteDone(uid, path)
+    } catch (error) {
+      const failure = describeFailure(error)
+      if (failure.kind === 'not_found') {
+        forget(expected ?? usedKey)
+        recovered.current = { message, meta }
+        setDraft(message)
+        setNotice(GONE)
+      } else {
+        setFailed({ message, meta, failure })
+      }
+      throw error
+    }
+  }
+
+  const send = (message: string, meta?: ChatEmbedSendMeta, expected: string | null = null): Promise<void> => {
+    inFlight.current += 1
+    setSending(true)
+    const run = queue.current.then(() => attempt(message, meta, expected)).finally(() => {
+      inFlight.current -= 1
+      if (!inFlight.current) setSending(false)
+      setPoll(value => value + 1)
+    })
+    queue.current = run.catch(() => {})
+    return run
+  }
+
+  const sendDraft = () => {
+    const message = draft.trim()
+    if (!message || inFlight.current) return
+    const meta = recovered.current?.message === message ? recovered.current.meta : undefined
+    void send(message, meta).then(() => {
+      recovered.current = null
+      setDraft('')
+      moveFocus.current = true
+    }, () => {})
+  }
+
+  // The same meta goes out again: its send id lets the embed recognise the message and take back its copy.
+  const retry = () => {
+    if (!failed || inFlight.current) return
+    if (view === 'embed') void send(failed.message, failed.meta, key).catch(() => {})
+    else sendDraft()
+  }
+
+  const onBoxKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // Some browsers end a composition before the Enter that commits it; keyCode 229 still marks that key.
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return
+    event.preventDefault()
+    sendDraft()
+  }
+
+  const startNew = async () => {
+    if (!key || checking || inFlight.current) return
+    setChecking(true)
+    try {
+      const next = await readStatus(api, key)
+      if (next.running) {
+        setStatus(next)
+        setConfirming(false)
+        setNotice('The agent is still working. Wait for it to finish, then start a new chat.')
+        return
+      }
+    } catch (err) {
+      const error = classifyChatError(err)
+      // Say so first; a second confirmation goes ahead without the check.
+      if (error.kind !== 'not_found' && known?.running !== null) {
+        setStatus({ key, running: null, hasMessages: known?.hasMessages ?? false, error })
+        return
+      }
+    } finally {
+      setChecking(false)
+    }
+    if (inFlight.current || latest.current.stored?.key !== key) return
+    moveFocus.current = true
+    setFailed(null)
+    setNotice('')
+    setDraft('')
+    recovered.current = null
+    forget(key)
+  }
+
+  const openFile = (path: string) => {
+    const target = resolveNotePath(path, workspaces.map(w => ({ id: w.id, path: w.path, companion: !!w.companion })))
+    if (!target) {
+      setNotice('Quartizo can only open Markdown notes inside a connected Workspace.')
+      return
+    }
+    setNotice('')
+    onOpenNote(target)
+  }
+
+  const permission = known?.error?.kind === 'permission'
+  const unknown = !!known && known.running === null
+  const busy = sending || known?.running === true
+  const unsaved = note !== undefined && unsavedNotes.has(`${workspace.id}:${note}`)
+  const tooltip = `The Notes agent is given this folder’s path, ${workspace.path}, and its board columns.`
+
+  const above = <div className="qz-chat-above">
+    {notice && <div className="qz-notice qz-chat-message" role="status">
+      <span>{notice}</span>
+      <button type="button" className="qz-button qz-icon-button" data-variant="quiet" aria-label="Dismiss message"
+        onClick={() => setNotice('')}><Icon name="close" /></button>
+    </div>}
+    {failed && <div className="qz-notice qz-error qz-stack" role="alert" data-code={failed.failure.kind}>
+      <p>{failed.failure.message}</p>
+      {view === 'embed' && <blockquote className="qz-chat-failed" aria-label="Unconfirmed message">{failed.message}</blockquote>}
+      <div className="qz-actions">
+        <button type="button" className="qz-button" disabled={sending || (view !== 'embed' && !draft.trim())} onClick={retry}>Retry</button>
+        <button type="button" className="qz-button" data-variant="quiet" disabled={sending} onClick={() => setFailed(null)}>Dismiss</button>
+      </div>
+    </div>}
+    {note !== undefined && <div className="qz-stack qz-chat-note">
+      <div className="qz-chat-chip">
+        <Icon name="note" />
+        <span className="qz-mono qz-path" title={note}>{note}</span>
+        <button type="button" className="qz-button qz-icon-button" data-variant="quiet" disabled={sending}
+          aria-label={`Remove ${note} from the next message`} title="Remove note"
+          onClick={() => onNoteDone(uid, note)}><Icon name="close" /></button>
+      </div>
+      {unsaved && <p className="qz-notice" role="status">This note has unsaved changes. The agent sees only what is saved on disk.</p>}
+    </div>}
+  </div>
+
+  return <section className="qz-chat qz-stack" aria-label={`Chat in ${workspace.name}`}>
+    <div className="qz-view-heading">
+      <p className="qz-chat-workspace" title={tooltip}>
+        Working in <strong>{workspace.name}</strong><span className="qz-visually-hidden">. {tooltip}</span>
+      </p>
+      {key && <button type="button" className="qz-button" data-variant="quiet" disabled={busy || checking || confirming}
+        title={busy ? 'Wait for the agent to finish before starting a new chat' : 'Start a new Conversation in this Workspace'}
+        onClick={() => setConfirming(true)}><Icon name="plus" />New chat</button>}
+    </div>
+    {confirming && key && <Dialog label="Start a new Conversation" onCancel={() => setConfirming(false)}>
+      <p>Start a new Conversation in {workspace.name}? The current one stays in KiroCrew’s chat list.</p>
+      {unknown && <p role="status">Quartizo can’t check whether the agent is still working. If it is, it keeps working in the old Conversation.</p>}
+      <div className="qz-actions">
+        <button type="button" className="qz-button" data-variant="primary" disabled={busy || checking}
+          onClick={() => void startNew()}>Start new chat</button>
+        <button type="button" className="qz-button" data-variant="quiet" disabled={checking} onClick={() => setConfirming(false)}>Cancel</button>
+      </div>
+    </Dialog>}
+    {permission ? <div className="qz-notice qz-error qz-stack" role="alert" data-code="permission">
+      <p>{PERMISSION_MESSAGE}</p>
+      <div><button type="button" className="qz-button" onClick={() => setPoll(value => value + 1)}>Check again</button></div>
+    </div> : unknown && <p className="qz-notice" role="status">
+      Quartizo can’t check whether the agent is still working. You can start a new chat, but a running reply would continue in the old Conversation.
+    </p>}
+    {view === 'checking' && <p className="qz-muted qz-loading" role="status">Loading Conversation…</p>}
+    {view === 'embed' && key && !permission && <div ref={region} className="qz-chat-embed qz-panel-surface" role="region"
+      aria-label={`Conversation in ${workspace.name}`} tabIndex={-1}>
+      <ChatEmbed key={key} slotKey={key} agent={NOTES_AGENT} frameless startAtBottom onFileOpen={openFile} aboveComposer={above}
+        placeholder={`Message the Notes agent in ${workspace.name}`}
+        onSend={(message, meta) => send(message, meta, key)} />
+    </div>}
+    {view === 'start' && <div className="qz-chat-start">
+      <div className="qz-empty">
+        <span className="qz-empty-icon"><Icon name="chat" /></span>
+        <h2>Chat with the Notes agent</h2>
+        <p>Ask about the notes, tickets and TODOs in this Workspace.</p>
+        <div className="qz-actions qz-chat-suggestions" role="group" aria-label="Suggestions">
+          {SUGGESTIONS.map(text => <button key={text} type="button" className="qz-button" disabled={sending} onClick={() => {
+            setDraft(value => withSuggestion(value, text))
+            box.current?.focus()
+          }}>{text.replace(/: $/, '…')}</button>)}
+        </div>
+      </div>
+      {above}
+      <form className="qz-chat-composer qz-panel-surface" onSubmit={event => { event.preventDefault(); sendDraft() }}>
+        <textarea ref={box} className="qz-input" rows={3} value={draft} readOnly={sending}
+          aria-label={`Message the Notes agent in ${workspace.name}`}
+          placeholder="Ask the Notes agent… (Shift+Enter for a new line)"
+          onChange={event => setDraft(event.target.value)} onKeyDown={onBoxKey} />
+        <div className="qz-actions">
+          <span className="qz-muted qz-note-message" role="status">{sending ? 'Sending…' : ''}</span>
+          <button type="submit" className="qz-button" data-variant="primary" disabled={sending || !draft.trim()}>Send</button>
+        </div>
+      </form>
+    </div>}
+  </section>
+}

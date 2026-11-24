@@ -1,0 +1,35 @@
+.qz-chat { width: 100%; max-width: 1100px; margin-inline: auto; }
+.qz-chat-workspace { min-width: 0; overflow-wrap: anywhere; }
+/* The embed scrolls inside its own box, so it needs a height that leaves room for the header and tabs. */
+.qz-chat-embed { height: max(380px, calc(100dvh - 220px)); overflow: hidden; }
+.qz-chat-start { display: grid; gap: 12px; min-width: 0; }
+.qz-chat-suggestions { justify-content: center; }
+.qz-chat-above { display: grid; gap: 8px; min-width: 0; max-height: 40dvh; overflow-y: auto; }
+.qz-chat-above:empty { display: none; }
+.qz-chat-embed .qz-chat-above { padding: 8px 12px; }
+.qz-chat-embed .qz-chat-above:empty { padding: 0; }
+.qz-chat-message { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.qz-chat-failed {
+  max-height: 120px;
+  margin: 0;
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--qz-border);
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+.qz-chat-chip {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: 7px;
+  max-width: 100%;
+  padding-inline-start: 10px;
+  border: 1px solid var(--qz-border);
+  border-radius: 8px;
+  background: var(--qz-accent-soft);
+}
+.qz-chat-chip .qz-icon-button { flex: none; }
+.qz-chat-note { gap: 6px; }
+.qz-chat-composer { display: grid; gap: 8px; padding: 10px; }
+.qz-chat-composer textarea { width: 100%; min-height: 76px; resize: vertical; }
+.qz-chat-composer .qz-actions { justify-content: flex-end; }

@@ -11,13 +11,14 @@ const retryDelay = 30000
 
 type ServerResponse = { preferences: unknown }
 
-function mergeChanges<T extends Partial<Preferences>>(base: T, patch: Partial<Preferences>): T {
+export function mergeChanges<T extends Partial<Preferences>>(base: T, patch: Partial<Preferences>): T {
   return {
     ...base,
     ...patch,
     ...(patch.noteFolders && { noteFolders: { ...base.noteFolders, ...patch.noteFolders } }),
     ...(patch.folderAppearance && { folderAppearance: { ...base.folderAppearance, ...patch.folderAppearance } }),
     ...(patch.laneSort && { laneSort: { ...base.laneSort, ...patch.laneSort } }),
+    ...(patch.conversations && { conversations: { ...base.conversations, ...patch.conversations } }),
   }
 }
 
@@ -26,21 +27,23 @@ function changedEntries<T>(previous: Record<string, T> | undefined, next: Record
   return entries.length ? Object.fromEntries(entries) : undefined
 }
 
-function changedFields(previous: Partial<Preferences>, patch: Partial<Preferences>): Partial<Preferences> {
-  const { noteFolders, folderAppearance, laneSort, ...fields } = patch
+export function changedFields(previous: Partial<Preferences>, patch: Partial<Preferences>): Partial<Preferences> {
+  const { noteFolders, folderAppearance, laneSort, conversations, ...fields } = patch
   const changes: Partial<Preferences> = Object.fromEntries(Object.entries(fields)
     .filter(([key, value]) => previous[key as keyof Preferences] !== value))
   const notes = noteFolders && changedEntries(previous.noteFolders, noteFolders)
   const folders = folderAppearance && changedEntries(previous.folderAppearance, folderAppearance)
   const lanes = laneSort && changedEntries(previous.laneSort, laneSort)
+  const chats = conversations && changedEntries(previous.conversations, conversations)
   if (notes) changes.noteFolders = notes
   if (folders) changes.folderAppearance = folders
   if (lanes) changes.laneSort = lanes
+  if (chats) changes.conversations = chats
   return changes
 }
 
-/** Remembered as a side effect of navigating, not a setting the user changed: saving it shows no status. */
-const quietFields: ReadonlySet<string> = new Set<keyof Preferences>(['lastTab'])
+/** Remembered as a side effect of navigating or chatting, not a setting the user changed: saving it shows no status. */
+export const quietFields: ReadonlySet<string> = new Set<keyof Preferences>(['lastTab', 'conversations'])
 
 export function usePreferences(api: AppApi) {
   const [cache, setCache] = useState(loadPreferenceCache)

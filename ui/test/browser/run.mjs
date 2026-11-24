@@ -33,7 +33,7 @@ const select = (page, name) => page.getByRole('combobox', { name, exact: true })
 const settingsSection = (page, name) => button(page.getByRole('navigation', { name: 'Settings sections' }), name)
 const noteView = (page, name) => page.getByRole('radio', { name, exact: true })
 
-async function startFixture(hostVersion = '0.12.0', flags = []) {
+async function startFixture(hostVersion = '0.13.1', flags = []) {
   const process = spawn(python, [path.join(here, 'bridge.py'), '--bundle', bundle, '--host-version', hostVersion, ...flags], {
     cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -63,6 +63,7 @@ async function ready(page, name = 'First') {
 
 async function draftAndRequestRegression(page, fixture) {
   await page.goto(fixture.origin)
+  await tab(page, 'Tasks').click()
   await ready(page)
   await button(page, 'New ticket').click()
   await textbox(page, /^Note path in /).fill('draft.md')
@@ -124,6 +125,7 @@ async function selfDropRegression(page, fixture) {
 
 async function cancelledPreviewRegression(page, fixture) {
   await page.goto(fixture.origin)
+  await tab(page, 'Tasks').click()
   await ready(page)
   let release
   let intercepted
@@ -246,13 +248,8 @@ async function customColumnsRegression(page, fixture) {
   await button(folder, 'Copy agent prompt').click()
   await folder.getByText('Agent prompt copied.', { exact: true }).waitFor()
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), prompt)
-  assert.equal(await page.evaluate(() => window.testChatLaunch), undefined)
-  await button(folder, 'Ask a Bot or agent about Browser vault').click()
-  const launch = await page.evaluate(() => window.testChatLaunch)
-  assert.equal(launch.autoSend, false)
-  assert.equal(launch.agent, 'quartizo-notes')
-  assert.ok(launch.message.startsWith('Folder: /'))
-  assert.ok(launch.message.endsWith('My request: '))
+  // The agent is reached from the Chat tab and Ask in Chat; Settings keeps no Ask button.
+  assert.equal(await page.getByRole('button', { name: /^Ask / }).count(), 0, 'Settings still offers an Ask button')
 
   await settingsSection(page, 'Bots & agents').click()
   const agents = page.getByRole('region', { name: 'Bots & agents', exact: true })
@@ -296,11 +293,12 @@ async function customColumnsRegression(page, fixture) {
   assert.match(readFileSync(file, 'utf8'), /status: "ready"/)
 
   await page.reload()
+  await tab(page, 'Tasks').click()
   await lane('Up next').waitFor()
   assert.equal(await lane('On hold').count(), 0)
   await select(page, 'Workspace').selectOption({ label: 'Other vault' })
   await page.getByRole('group', { name: 'Board of Other vault' }).getByRole('region', { name: 'Ready', exact: true }).waitFor()
-  console.log('PASS custom columns persist per folder, keep notes recoverable, and reach the clipboard and unsent chat draft')
+  console.log('PASS custom columns persist per folder, keep notes recoverable, and reach the clipboard')
 }
 
 async function notesRegression(page, fixture) {
@@ -467,6 +465,7 @@ async function prerequisiteRegression(browser) {
   const page = await browser.newPage()
   try {
     await page.goto(fixture.origin)
+    await tab(page, 'Tasks').click()
     await page.getByRole('button', { name: 'Open note: First', exact: true }).waitFor()
     assert.equal(await select(page, 'Move First to column').isDisabled(), true)
     await button(page, 'New ticket').click()
@@ -604,10 +603,15 @@ async function personalizationRegression(browser) {
       localStorage.setItem('quartizo-notes-full-width', 'true')
     })
     await page.goto(fixture.origin)
+    await tab(page, 'Tasks').click()
     await ready(page)
     await synced({ noteView: 'raw', noteWidth: 'full' })
 
     await tab(page, 'Settings').click()
+    // Chat is the default start tab; this scenario restores the last used tab in a second browser below.
+    await settingsSection(page, 'Defaults').click()
+    await select(page, 'Start on').selectOption('last')
+    await synced({ startOn: 'last' })
     await settingsSection(page, 'Folders').click()
     await textbox(page, 'Folder path').fill(`${fixture.vault}-missing`)
     await page.getByRole('status').filter({ hasText: 'workspace path does not exist' }).waitFor()
@@ -722,6 +726,11 @@ async function onboardingRegression(browser) {
   const page = await browser.newPage()
   try {
     await page.goto(fixture.origin)
+    assert.equal(await tab(page, 'Chat').getAttribute('aria-selected'), 'true')
+    await page.getByRole('heading', { name: 'Connect a notes folder', exact: true }).waitFor()
+    await button(page, 'Connect a folder').click()
+    await page.getByRole('form', { name: 'Add a folder' }).waitFor()
+    await tab(page, 'Tasks').click()
     await button(page, 'Open Settings').click()
     const add = page.getByRole('form', { name: 'Add a folder' })
     await add.waitFor()
@@ -741,6 +750,493 @@ async function onboardingRegression(browser) {
     await page.close()
     await fixture.stop()
   }
+}
+
+
+/** A stand-in for KiroCrew's chat API, answered from Node so it survives reloads and records every call. */
+class ChatMock {
+  constructor() {
+    this.calls = []
+    this.slots = new Map()
+    this.failures = []
+    this.runAfterSend = false
+  }
+  async install(page) {
+    await page.route(url => new URL(url).pathname.startsWith('/api/chat'), route => this.handle(route))
+  }
+  /** Fail the next `times` requests of this kind with an HTTP status, or abort them when status is 0. */
+  fail(kind, status, times = 1, body = '') { this.failures.push({ kind, status, times, body }) }
+  clearFailures() { this.failures = [] }
+  kinds(from = 0) { return this.calls.slice(from).map(call => call.kind) }
+  of(kind) { return this.calls.filter(call => call.kind === kind) }
+  slot(key) { return this.slots.get(key) }
+  get keys() { return [...this.slots.keys()] }
+  async handle(route) {
+    const request = route.request()
+    const url = new URL(request.url())
+    const parts = url.pathname.split('/').filter(Boolean)
+    const method = request.method()
+    const key = parts[3] ? decodeURIComponent(parts[3]) : undefined
+    const kind = parts.length === 2 ? 'send' : parts[3] === undefined ? 'create' : parts[4] === 'context' ? 'context' : 'check'
+    const body = method === 'POST' ? request.postDataJSON() : undefined
+    this.calls.push({ kind, key: key ?? body?.slot, body, limit: url.searchParams.get('limit') })
+    const failure = this.failures.find(item => item.kind === kind && item.times > 0)
+    if (failure) {
+      failure.times -= 1
+      if (failure.status === 0) return route.abort()
+      return route.fulfill({ status: failure.status, contentType: 'application/json', body: failure.body || JSON.stringify({ code: 'mock_failure' }) })
+    }
+    const json = (status, value) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(value) })
+    if (kind === 'create') {
+      this.slots.set(body.name, { messages: [], running: this.runAfterSend, stopping: false, pending_approval: false })
+      return json(200, { key: body.name })
+    }
+    const slot = this.slots.get(key)
+    if (kind === 'check') {
+      if (!slot) return json(404, { code: 'slot_not_found' })
+      const limit = Number(url.searchParams.get('limit') ?? 50)
+      return json(200, {
+        key, messages: slot.messages.slice(-limit), has_more: slot.messages.length > limit,
+        running: slot.running, stopping: slot.stopping, pending_approval: slot.pending_approval,
+      })
+    }
+    if (kind === 'context') {
+      if (!slot) return json(404, { code: 'slot_not_found' })
+      return json(200, { ok: true, queued: 1 })
+    }
+    // Like the real endpoint, a send to a missing slot recreates it.
+    const target = slot ?? { messages: [], running: false, stopping: false, pending_approval: false }
+    this.slots.set(body.slot, target)
+    target.messages.push({ role: 'user', content: body.message })
+    if (this.runAfterSend) target.running = true
+    return json(200, { ok: true })
+  }
+}
+
+const CHAT_VIEWPORT = { width: 1280, height: 900 }
+const embed = page => page.locator('[data-testid=chat-embed]:visible')
+const startHeading = page => page.getByRole('heading', { name: 'Chat with the Notes agent', exact: true })
+const startBox = (page, workspace = 'Browser vault') => textbox(page, `Message the Notes agent in ${workspace}`)
+const sendCount = mock => mock.of('send').length
+const alertdialog = (page, name) => page.getByRole('alertdialog', { name, exact: true })
+
+/** A disposable backend and page with the chat API mocked. `run` receives helpers for one scenario. */
+async function withChat(browser, options, run) {
+  const { viewport = CHAT_VIEWPORT, flags = [], colorScheme, paths } = options
+  const fixture = await startFixture('0.13.1', flags)
+  const page = await browser.newPage({ viewport, ...(colorScheme ? { colorScheme } : {}) })
+  const mock = new ChatMock()
+  const errors = []
+  page.on('pageerror', error => errors.push(String(error)))
+  try {
+    await mock.install(page)
+    if (paths) await page.addInitScript(list => { window.testFilePaths = list }, paths(fixture))
+    await page.goto(fixture.origin)
+    await run({ page, fixture, mock })
+    assert.deepEqual(errors, [])
+  } catch (error) {
+    await page.screenshot({ path: path.join(artifacts, 'chat-failure.png'), fullPage: true }).catch(() => {})
+    throw error
+  } finally {
+    await page.close()
+    await fixture.stop()
+  }
+}
+
+const conversations = async (fixture, page) => {
+  const response = await page.request.get(`${fixture.origin}/apps/quartizo/api/preferences`)
+  return (await response.json()).preferences.conversations ?? {}
+}
+
+async function chatFlowRegression(browser) {
+  await withChat(browser, {}, async ({ page, fixture, mock }) => {
+    const names = await page.getByRole('tab').allTextContents()
+    assert.deepEqual(names.map(name => name.trim()), ['Chat', 'Tasks', 'TODOs', 'Notes', 'Settings'])
+    assert.equal(await tab(page, 'Chat').getAttribute('aria-selected'), 'true')
+    await startHeading(page).waitFor()
+    const box = startBox(page)
+
+    // A suggestion fills the box and sends nothing.
+    await button(page, 'What on the board needs my attention next?').click()
+    assert.equal(await box.inputValue(), 'What on the board needs my attention next?')
+    await delay(300)
+    assert.equal(mock.calls.length, 0, 'A suggestion reached KiroCrew')
+
+    // The first message creates one Conversation, then checks it, queues context and sends.
+    await box.fill('Summarize my board')
+    await button(page, 'Send').click()
+    await embed(page).waitFor()
+    assert.deepEqual(mock.kinds().slice(0, 4), ['create', 'check', 'context', 'send'])
+    const [created] = mock.of('create')
+    assert.equal(created.body.agent, 'quartizo-notes')
+    assert.equal(created.body.agent_kind, 'template')
+    assert.equal(created.body.app_agent_owner, 'quartizo')
+    const key = created.body.name
+    assert.match(key, /^quartizo-w[0-9a-z]+-[0-9a-z]+-[0-9a-z]{6}$/)
+    assert.equal(await embed(page).getAttribute('data-slot'), key)
+    assert.equal(await embed(page).getAttribute('data-agent'), 'quartizo-notes')
+    const [context] = mock.of('context')
+    assert.equal(context.key, key)
+    assert.equal(context.body.source, 'quartizo')
+    assert.ok(context.body.content.includes(`Folder: ${JSON.stringify(fixture.vault)}`), context.body.content)
+    assert.match(context.body.content, /Board columns, in order: /)
+    assert.deepEqual(mock.of('send')[0].body, { message: 'Summarize my board', slot: key, agent: 'quartizo-notes' })
+
+    // A second message does not queue the same context again.
+    const before = mock.calls.length
+    await embed(page).getByRole('textbox', { name: 'Embed message' }).fill('And the TODOs?')
+    await button(embed(page), 'Send').click()
+    await eventually(() => sendCount(mock) === 2, 'The second message was not sent')
+    assert.deepEqual(mock.kinds(before).slice(0, 2), ['check', 'send'])
+    assert.equal(mock.of('context').length, 1, 'Context was queued again')
+    assert.equal(mock.of('create').length, 1)
+
+    // The Conversation is remembered across a reload.
+    await eventually(async () => (await conversations(fixture, page))[Object.keys(await conversations(fixture, page))[0]]?.key === key, 'The Conversation did not reach preferences')
+    await page.reload()
+    await embed(page).waitFor()
+    assert.equal(await embed(page).getAttribute('data-slot'), key)
+    assert.equal(mock.of('create').length, 1, 'Reload created another Conversation')
+    assert.equal(await startHeading(page).count(), 0)
+    console.log('PASS Chat is the default first tab, suggestions only fill, first send is create/check/context/send, and the Conversation survives reload')
+  })
+}
+
+async function chatContextFailureRegression(browser) {
+  await withChat(browser, {}, async ({ page, mock }) => {
+    await startHeading(page).waitFor()
+    mock.fail('context', 500)
+    await startBox(page).fill('Please keep this text')
+    await button(page, 'Send').click()
+    const alert = page.getByRole('alert')
+    await alert.waitFor()
+    assert.deepEqual(mock.kinds().slice(0, 3), ['create', 'check', 'context'])
+    assert.equal(sendCount(mock), 0, 'The message was sent without its context')
+    assert.equal(await startBox(page).inputValue(), 'Please keep this text')
+    assert.equal(await embed(page).count(), 0)
+    const mark = mock.calls.length
+    await button(alert, 'Retry').click()
+    await embed(page).waitFor()
+    assert.equal(mock.of('create').length, 1, 'Retry created a second Conversation')
+    assert.equal(mock.of('context').length, 2, 'Retry did not queue the context again')
+    assert.equal(sendCount(mock), 1)
+    // Status polls may interleave; the delivery itself is check, context, send.
+    assert.deepEqual(mock.kinds(mark).filter((kind, index, all) => !(kind === 'check' && all[index - 1] === 'check')).slice(0, 3), ['check', 'context', 'send'])
+    assert.equal(mock.of('send')[0].body.message, 'Please keep this text')
+    console.log('PASS a failed context blocks the send, keeps the text, and Retry reuses the Conversation and requeues context')
+  })
+
+  // The embed's composer: a rejected send keeps its text and says delivery is unconfirmed.
+  await withChat(browser, {}, async ({ page, mock }) => {
+    await startBox(page).fill('First message')
+    await button(page, 'Send').click()
+    await embed(page).waitFor()
+    const input = embed(page).getByRole('textbox', { name: 'Embed message' })
+    mock.fail('send', 500)
+    await input.fill('Lost reply?')
+    await button(embed(page), 'Send').click()
+    await embed(page).getByText('delivery unconfirmed', { exact: true }).waitFor()
+    assert.equal(await input.inputValue(), 'Lost reply?')
+    assert.equal(await page.getByLabel('Unconfirmed message').textContent(), 'Lost reply?')
+    await button(page.getByRole('alert'), 'Retry').click()
+    await eventually(() => sendCount(mock) === 3, 'Retry did not send the unconfirmed message again')
+    assert.equal(mock.of('create').length, 1)
+    console.log('PASS an unconfirmed send in the embed keeps its text and can be retried')
+  })
+}
+
+async function chatNewConversationRegression(browser) {
+  await withChat(browser, {}, async ({ page, mock }) => {
+    mock.runAfterSend = true
+    await startBox(page).fill('Work on it')
+    await button(page, 'Send').click()
+    await embed(page).waitFor()
+    const newChat = button(page, 'New chat')
+    await eventually(() => newChat.isDisabled(), 'New chat stayed enabled while the agent was running')
+
+    const [key] = mock.keys
+    const slot = mock.slot(key)
+    slot.running = false
+    slot.pending_approval = true
+    assert.equal(await newChat.isDisabled(), true)
+    await delay(6000)
+    assert.equal(await newChat.isDisabled(), true, 'New chat was enabled while an approval was pending')
+    slot.pending_approval = false
+    await eventually(() => newChat.isEnabled(), 'New chat stayed disabled once the agent was idle')
+
+    // Idle: confirm first, and Cancel changes nothing.
+    await newChat.click()
+    const dialog = alertdialog(page, 'Start a new Conversation')
+    await dialog.waitFor()
+    await button(dialog, 'Cancel').click()
+    assert.equal(await embed(page).getAttribute('data-slot'), key)
+    await newChat.click()
+    await button(dialog, 'Start new chat').click()
+    await startHeading(page).waitFor()
+    assert.equal(await startBox(page).inputValue(), '')
+    await startBox(page).fill('A fresh topic')
+    await button(page, 'Send').click()
+    await embed(page).waitFor()
+    assert.equal(mock.of('create').length, 2)
+    assert.notEqual(await embed(page).getAttribute('data-slot'), key)
+
+    // When KiroCrew cannot say whether the agent runs, starting a new chat is allowed with a warning.
+    mock.runAfterSend = false
+    for (const item of mock.slots.values()) item.running = false
+    mock.fail('check', 500, Infinity)
+    await page.getByRole('status').filter({ hasText: 'can’t check whether the agent is still working' }).first().waitFor({ timeout: 15000 })
+    assert.equal(await newChat.isEnabled(), true)
+    await newChat.click()
+    await dialog.getByText('can’t check whether the agent is still working', { exact: false }).waitFor()
+    await button(dialog, 'Start new chat').click()
+    await startHeading(page).waitFor()
+    console.log('PASS New chat is disabled while running or awaiting approval, confirms when idle, and warns when status fails')
+  })
+}
+
+async function chatWorkspacesRegression(browser) {
+  await withChat(browser, {}, async ({ page, fixture, mock }) => {
+    await startHeading(page).waitFor()
+    await startBox(page).fill('draft A')
+    await select(page, 'Workspace').selectOption({ label: 'Other vault' })
+    await startBox(page, 'Other vault').waitFor()
+    assert.equal(await startBox(page, 'Other vault').inputValue(), '', 'A draft leaked into another Workspace')
+    await startBox(page, 'Other vault').fill('draft B')
+    await select(page, 'Workspace').selectOption({ label: 'Browser vault' })
+    assert.equal(await startBox(page).inputValue(), 'draft A')
+    await select(page, 'Workspace').selectOption({ label: 'Other vault' })
+    assert.equal(await startBox(page, 'Other vault').inputValue(), 'draft B')
+
+    await button(page, 'Send').click()
+    await embed(page).waitFor()
+    assert.equal(mock.of('create').length, 1)
+    const keyB = await embed(page).getAttribute('data-slot')
+    assert.ok(mock.of('context')[0].body.content.includes(JSON.stringify(fixture.vault.replace(/vault$/, 'other'))))
+
+    await select(page, 'Workspace').selectOption({ label: 'Browser vault' })
+    assert.equal(await embed(page).count(), 0, 'Another Workspace showed this one’s Conversation')
+    assert.equal(await startBox(page).inputValue(), 'draft A')
+    await button(page, 'Send').click()
+    await embed(page).waitFor()
+    const keyA = await embed(page).getAttribute('data-slot')
+    assert.notEqual(keyA, keyB)
+    assert.equal(mock.of('create').length, 2)
+    assert.ok(mock.of('context')[1].body.content.includes(JSON.stringify(fixture.vault)))
+
+    await page.reload()
+    await embed(page).waitFor()
+    assert.equal(await embed(page).getAttribute('data-slot'), keyA)
+    await select(page, 'Workspace').selectOption({ label: 'Other vault' })
+    await eventually(async () => await embed(page).getAttribute('data-slot') === keyB, 'The other Workspace lost its Conversation')
+    console.log('PASS each Workspace keeps its own Conversation and draft')
+  })
+}
+
+async function chatMissingConversationRegression(browser) {
+  await withChat(browser, {}, async ({ page, fixture, mock }) => {
+    await startBox(page).fill('Hello')
+    await button(page, 'Send').click()
+    await embed(page).waitFor()
+    const [key] = mock.keys
+    mock.slots.delete(key)
+    await page.getByText('That Conversation was deleted in KiroCrew. Your next message starts a new one.', { exact: true }).waitFor({ timeout: 15000 })
+    await startHeading(page).waitFor()
+    assert.equal(await embed(page).count(), 0)
+    await eventually(async () => Object.values(await conversations(fixture, page)).every(item => item.key === ''), 'The deleted Conversation stayed in preferences')
+    await startBox(page).fill('Start over')
+    await button(page, 'Send').click()
+    await embed(page).waitFor()
+    assert.equal(mock.of('create').length, 2)
+    assert.notEqual(await embed(page).getAttribute('data-slot'), key)
+    console.log('PASS a deleted Conversation gives a fresh start with a notice')
+  })
+}
+
+async function chatHandOffRegression(browser) {
+  await withChat(browser, {}, async ({ page, fixture, mock }) => {
+    const first = path.join(fixture.vault, 'first.md')
+    // From Notes, with an edit that is not on disk yet.
+    await tab(page, 'Tasks').click()
+    await ready(page)
+    await button(page, 'Open note: First').click()
+    const editor = textbox(page, 'Note Markdown')
+    if (await noteView(page, 'Raw').getAttribute('aria-checked') !== 'true') await noteView(page, 'Raw').click()
+    await editor.waitFor()
+    let release
+    const held = new Promise(resolve => { release = resolve })
+    await page.route('**/source', async route => {
+      if (route.request().method() === 'PUT') await held
+      await route.continue()
+    })
+    try {
+      await editor.fill(`${readFileSync(first, 'utf8')}\nEdited in Notes\n`)
+      await button(page, 'Ask in Chat about Browser vault').click()
+      assert.equal(await tab(page, 'Chat').getAttribute('aria-selected'), 'true')
+      const chip = page.getByRole('button', { name: 'Remove first.md from the next message', exact: true })
+      await chip.waitFor()
+      await page.getByText('This note has unsaved changes. The agent sees only what is saved on disk.', { exact: true }).waitFor()
+      assert.equal(mock.calls.length, 0, 'Ask in Chat sent something')
+      release()
+      await page.getByText('This note has unsaved changes.', { exact: false }).waitFor({ state: 'hidden' })
+    } finally {
+      release()
+      await page.unroute('**/source')
+    }
+
+    // Removing the chip keeps the note out of the message.
+    await button(page, 'Remove first.md from the next message').click()
+    await button(page, 'Remove first.md from the next message').waitFor({ state: 'hidden' })
+
+    // The chip goes with the next message, and only that one.
+    await tab(page, 'Notes').click()
+    await button(page, 'Ask in Chat about Browser vault').click()
+    await button(page, 'Remove first.md from the next message').waitFor()
+    await startBox(page).fill('What is in this note?')
+    await button(page, 'Send').click()
+    await embed(page).waitFor()
+    assert.deepEqual(mock.kinds().slice(0, 5), ['create', 'check', 'context', 'context', 'send'])
+    const [, note] = mock.of('context')
+    assert.equal(note.body.content, `The person is referring to this note: ${JSON.stringify(first)}`)
+    assert.equal(note.body.maxAge, 86400)
+    assert.equal(await button(page, 'Remove first.md from the next message').count(), 0, 'The chip stayed after sending')
+    const before = mock.of('context').length
+    await embed(page).getByRole('textbox', { name: 'Embed message' }).fill('Thanks')
+    await button(embed(page), 'Send').click()
+    await eventually(() => sendCount(mock) === 2, 'The second message was not sent')
+    assert.equal(mock.of('context').length, before, 'Later messages queued the note again')
+
+    // From Tasks there is no note to hand off.
+    await tab(page, 'Tasks').click()
+    await button(page, 'More actions').click()
+    await button(page, 'Ask in Chat about Browser vault').click()
+    assert.equal(await tab(page, 'Chat').getAttribute('aria-selected'), 'true')
+    assert.equal(await page.getByRole('button', { name: /^Remove .* from the next message$/ }).count(), 0)
+    console.log('PASS Ask in Chat hands a note to the next message once, warns about unsaved edits, and sends no note from Tasks')
+  })
+}
+
+async function chatNoteLinksRegression(browser) {
+  const paths = fixture => [`${fixture.vault}/first.md`, '/tmp/quartizo-outside/note.md', `${fixture.vault}/readme.txt`]
+  await withChat(browser, { paths }, async ({ page, fixture }) => {
+    await startBox(page).fill('Where is it?')
+    await button(page, 'Send').click()
+    await embed(page).waitFor()
+    await button(page, `Open file ${fixture.vault}/first.md`).click()
+    assert.equal(await tab(page, 'Notes').getAttribute('aria-selected'), 'true')
+    await page.locator('code[title="first.md"]').waitFor()
+    await button(page, 'Back to Chat').click()
+    assert.equal(await tab(page, 'Chat').getAttribute('aria-selected'), 'true')
+    await embed(page).waitFor()
+    assert.equal(await button(page, 'Back to Chat').count(), 0)
+
+    for (const outside of ['/tmp/quartizo-outside/note.md', `${fixture.vault}/readme.txt`]) {
+      await button(page, `Open file ${outside}`).click()
+      await page.getByText('Quartizo can only open Markdown notes inside a connected Workspace.', { exact: true }).waitFor()
+      assert.equal(await tab(page, 'Chat').getAttribute('aria-selected'), 'true')
+      await button(page, 'Dismiss message').click()
+    }
+    console.log('PASS .md links open Notes with Back to Chat, and paths outside a Workspace only show a message')
+  })
+}
+
+async function chatPermissionRegression(browser) {
+  await withChat(browser, {}, async ({ page, mock }) => {
+    mock.fail('create', 403, Infinity)
+    await startBox(page).fill('Hello')
+    await button(page, 'Send').click()
+    const alert = page.getByRole('alert')
+    await alert.getByText('Open Quartizo on KiroCrew’s Apps page', { exact: false }).waitFor()
+    assert.equal(await startBox(page).inputValue(), 'Hello')
+    await tab(page, 'Tasks').click()
+    await ready(page)
+    await tab(page, 'Settings').click()
+    await settingsSection(page, 'Defaults').waitFor()
+    await tab(page, 'Chat').click()
+    mock.clearFailures()
+    await button(page.getByRole('alert'), 'Retry').click()
+    await embed(page).waitFor()
+
+    // Approval taken away later: the Conversation reports it and the other tabs keep working.
+    mock.fail('check', 403, Infinity)
+    const permission = page.getByRole('alert').filter({ hasText: 'Open Quartizo on KiroCrew’s Apps page' })
+    await permission.waitFor({ timeout: 15000 })
+    assert.equal(await embed(page).count(), 0)
+    await tab(page, 'Tasks').click()
+    await ready(page)
+    await tab(page, 'Chat').click()
+    mock.clearFailures()
+    await button(permission, 'Check again').click()
+    await embed(page).waitFor()
+    console.log('PASS a missing /api/chat approval shows the permission message while other tabs keep working')
+  })
+}
+
+async function chatSettingsRegression(browser) {
+  await withChat(browser, {}, async ({ page }) => {
+    await tab(page, 'Settings').click()
+    await settingsSection(page, 'Defaults').click()
+    const options = await select(page, 'Start on').locator('option').allTextContents()
+    assert.ok(options.includes('Chat'), options.join(', '))
+    assert.equal(await select(page, 'Start on').inputValue(), 'chat')
+    for (const section of ['Folders', 'Bots & agents']) {
+      await settingsSection(page, section).click()
+      assert.equal(await page.getByRole('button', { name: /^Ask / }).count(), 0, `${section} offers an Ask button`)
+    }
+    console.log('PASS Settings offers Chat in Start on and no Ask button')
+  })
+}
+
+async function chatNarrowRegression(browser) {
+  await withChat(browser, { viewport: { width: 320, height: 700 } }, async ({ page, mock }) => {
+    const fits = async label => {
+      const result = await page.evaluate(() => ({
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        tabs: [...document.querySelectorAll('[role=tab]')].map(element => {
+          const box = element.getBoundingClientRect()
+          return { name: element.textContent.trim(), left: box.left, right: box.right }
+        }),
+      }))
+      assert.equal(result.tabs.length, 5)
+      assert.ok(result.page <= 0, `${label}: the page scrolls horizontally by ${result.page}px`)
+      for (const item of result.tabs) assert.ok(item.left >= 0 && item.right <= 320, `${label}: ${item.name} is cut off`)
+    }
+    await startHeading(page).waitFor()
+    await fits('start screen')
+    await startBox(page).fill('Hello')
+    await button(page, 'Send').click()
+    await embed(page).waitFor()
+    await fits('Conversation')
+    assert.equal(mock.of('send').length, 1)
+    for (const name of ['Tasks', 'TODOs', 'Notes', 'Settings']) {
+      await tab(page, name).click()
+      await fits(name)
+    }
+    console.log('PASS five tabs fit at 320px without horizontal overflow')
+  })
+}
+
+async function chatScreenshots(browser, directory) {
+  const shots = [
+    ['light', { viewport: { width: 1280, height: 800 }, colorScheme: 'light' }],
+    ['dark', { viewport: { width: 1280, height: 800 }, colorScheme: 'dark' }],
+    ['phone', { viewport: { width: 375, height: 812 }, colorScheme: 'light' }],
+  ]
+  for (const [name, options] of shots) {
+    await withChat(browser, options, async ({ page, mock }) => {
+      // The bare fixture page has no host theme, so give it the colour scheme the host would set.
+      await page.addStyleTag({ content: `:root { color-scheme: ${options.colorScheme}; } body { background: Canvas; color: CanvasText; }` })
+      await startHeading(page).waitFor()
+      await delay(300)
+      await page.screenshot({ path: path.join(directory, `chat-start-${name}.png`), fullPage: true })
+      await startBox(page).fill('What is on the board?')
+      await button(page, 'Send').click()
+      await embed(page).waitFor()
+      await delay(300)
+      await page.screenshot({ path: path.join(directory, `chat-embed-${name}.png`), fullPage: true })
+      assert.equal(mock.of('send').length, 1)
+    })
+  }
+  console.log(`PASS chat screenshots written to ${directory}`)
 }
 
 let browser
@@ -769,6 +1265,17 @@ try {
   await prerequisiteRegression(browser)
   await personalizationRegression(browser)
   await onboardingRegression(browser)
+  await chatFlowRegression(browser)
+  await chatContextFailureRegression(browser)
+  await chatNewConversationRegression(browser)
+  await chatWorkspacesRegression(browser)
+  await chatMissingConversationRegression(browser)
+  await chatHandOffRegression(browser)
+  await chatNoteLinksRegression(browser)
+  await chatPermissionRegression(browser)
+  await chatSettingsRegression(browser)
+  await chatNarrowRegression(browser)
+  if (process.env.QUARTIZO_SCREENSHOT_DIR) await chatScreenshots(browser, process.env.QUARTIZO_SCREENSHOT_DIR)
   assert.deepEqual(errors, [])
   success = true
   console.log('All browser regressions passed with the production bundle and real signed backend.')

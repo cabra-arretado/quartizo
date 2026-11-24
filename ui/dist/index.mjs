@@ -1,53 +1,221 @@
-import { jsx as l, jsxs as g, Fragment as ve } from "react/jsx-runtime";
-import { useChatLauncher as Zr, useNavigate as ya, useAppApi as Kr } from "@kirocrew/app-sdk";
-import { useRef as re, useEffect as oe, useState as S, useMemo as Oe, useCallback as Ye, useDeferredValue as Gr, useLayoutEffect as Ea, useId as Xr } from "react";
-import { SegmentedControl as Yr } from "@kirocrew/app-sdk/ui";
-function Vr(e, t) {
-  const n = t[0].id, a = t.map((r) => `- ${r.id} (${JSON.stringify(r.label)})`).join(`
-`);
-  return `Work with Quartizo notes by editing Markdown files in the connected folder ${JSON.stringify(e)}.
-
-- Keep note operations within this exact folder. If you delegate, pass the absolute path to the worker and have it verify that its changes land in that folder.
-- Find and read the current note before updating it. Use a new, unused .md path inside the folder for new notes. Use UTF-8 with LF line endings for new files. Preserve existing line endings, unrelated text, and YAML properties when editing. Re-read before saving if the file may have changed, and stop if the edit conflicts with another writer.
-- A regular note can start with a # Title heading and needs no ticket metadata. Create a ticket only when asked for a board card. Put its YAML frontmatter at the very start of the file. Generate a fresh UUID for each new ticket and preserve existing ticket IDs.
-
-Use these ticket status IDs, listed in board order.
-${a}
-
-Use this template for a new ticket. Replace the example UUID and calculate the order before saving.
-
-\`\`\`markdown
----
-id: "8423e295-12ce-4b61-a281-d719c1fa86f6"
-type: ticket
-status: "${n}"
-order: "7fffffffffffffffffffffffffffffff"
----
-
-# Ticket title
-
-- [ ] An actionable TODO
-\`\`\`
-
-- Use the first status unless the user specifies a column. Append a new or moved card by inspecting the destination column's current ticket notes. With exact integer arithmetic, take the floor of (largest order + 0xffffffffffffffffffffffffffffffff) / 2, using 0 as the largest order for an empty column. Write the result as a quoted, zero-padded, 32-character lowercase hex string. If the midpoint equals the largest order or the column has invalid metadata, stop and report that it needs repair or rebalancing in Quartizo. Preserve status and order on ordinary note edits.
-- Add TODOs to the relevant note as \`- [ ] text\` lines outside tables and code fences. Use lowercase \`- [x] text\` for completed items. To complete or reopen an existing TODO, change only that item's checkbox marker. Keep checklist completion independent of ticket status. If an existing note uses CRLF, explain that its TODOs need LF and ask before converting the note.
-- Verify the resulting Markdown and report the note paths you changed. Quartizo picks up edits from the connected folder.`;
+var ui = Object.defineProperty;
+var di = (e, t, n) => t in e ? ui(e, t, { enumerable: !0, configurable: !0, writable: !0, value: n }) : e[t] = n;
+var Wt = (e, t, n) => di(e, typeof t != "symbol" ? t + "" : t, n);
+import { jsx as l, jsxs as f, Fragment as ye } from "react/jsx-runtime";
+import { ChatEmbed as hi, useNavigate as Ba, useAppApi as pi } from "@kirocrew/app-sdk";
+import { useRef as ae, useEffect as ue, useState as T, useLayoutEffect as kn, useCallback as je, useMemo as Be, useDeferredValue as fi, useId as gi } from "react";
+import { SegmentedControl as mi } from "@kirocrew/app-sdk/ui";
+const xn = "quartizo-notes", bi = "quartizo", cn = "/api/chat/slots", vi = "/api/chat?ws=1", zi = 86400, La = /^[0-9a-z]{1,64}$/, $a = /^quartizo-w([0-9a-z]{1,64})-[0-9a-z]+-[0-9a-z]{6}$/;
+function ki(e) {
+  if (typeof e != "string" || !La.test(e)) throw new Error(`invalid workspace uid: ${JSON.stringify(e)}`);
+  return e;
 }
-function Qr(e, t) {
-  const n = t.map((a) => `${a.id} (${JSON.stringify(a.label)})`).join(", ");
-  return `Folder: ${e}
-Board columns, in order: ${n}
-
-My request: `;
+function xi(e, t = Date.now(), n = Math.random) {
+  const a = Math.floor(n() * 2176782336).toString(36).padStart(6, "0");
+  return `quartizo-w${ki(e)}-${t.toString(36)}-${a}`;
 }
-const ei = {
+function ja(e, t) {
+  var n;
+  return typeof e != "string" || typeof t != "string" || !La.test(t) ? !1 : ((n = $a.exec(e)) == null ? void 0 : n[1]) === t;
+}
+function wi(e) {
+  return typeof e == "string" && $a.test(e);
+}
+const On = {
+  permission: "Quartizo does not have permission to use chat. Check its access in KiroCrew settings, then try again.",
+  agent_unavailable: "The Notes agent is not available. Reinstall or re-enable it in KiroCrew, then start a new Conversation.",
+  not_found: "This Conversation no longer exists. Start a new Conversation to continue.",
+  unauthorized: "You are signed out of KiroCrew. Reload the page and sign in again.",
+  context_rejected: "Quartizo could not share your folder with the agent, so nothing was sent. Try again in a moment.",
+  timeout: "KiroCrew took too long to respond. Check your connection and try again.",
+  unknown: "Something went wrong."
+};
+function qi(e) {
+  if (!(typeof e != "string" || !e))
+    try {
+      const t = JSON.parse(e);
+      if (t && typeof t == "object" && "code" in t) {
+        const n = t.code;
+        return typeof n == "string" ? n : void 0;
+      }
+    } catch {
+    }
+}
+function un(e, t = {}) {
+  const n = e, a = typeof (n == null ? void 0 : n.message) == "string" ? n.message : String(e), r = (s, c) => ({
+    kind: s,
+    ...c === void 0 ? {} : { status: c },
+    message: s === "unknown" ? `${On.unknown} ${a}` : On[s]
+  });
+  if ((n == null ? void 0 : n.name) === "AppApiPermissionError") return r("permission");
+  if ((n == null ? void 0 : n.name) === "AbortError" || (n == null ? void 0 : n.name) === "TimeoutError") return r("timeout");
+  const i = typeof (n == null ? void 0 : n.status) == "number" ? n.status : void 0, o = qi(n == null ? void 0 : n.body);
+  return o === "agent_choice_unavailable" || i === 409 && o === void 0 ? r("agent_unavailable", i) : o === "context_secret_shaped" || o === "context_not_queued" || o === "capacity_reached" ? r("context_rejected", i) : o === "slot_not_found" || i === 404 && t.missingIsNotFound !== !1 ? r("not_found", i) : r(i === 401 || o === "unauthorized" ? "unauthorized" : i === 403 ? "permission" : i === 408 || i === 504 ? "timeout" : "unknown", i);
+}
+function pt(e) {
+  return JSON.stringify(String(e)).replace(/[\u0085\u2028\u2029]/g, (t) => `\\u${t.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
+function yi(e) {
+  const t = e.columns.map((n) => `${pt(n.id)} (${pt(n.label)})`).join(", ");
+  return `Folder: ${pt(e.path)}
+Workspace name: ${pt(e.name)}
+Board columns, in order: ${t}
+
+When you mention a note in a reply, write its path as an absolute path inside that folder, because only absolute paths there are clickable.`;
+}
+function _i(e) {
+  return `The person is referring to this note: ${pt(e)}`;
+}
+function Ci(e) {
+  let t = 2166136261, n = 16777619;
+  for (let a = 0; a < e.length; a++) {
+    const r = e.charCodeAt(a);
+    t = Math.imul(t ^ r, 16777619) >>> 0, n = Math.imul(n + r + 2654435769, 2246822507) >>> 0, n ^= n >>> 13;
+  }
+  return `${e.length.toString(36)}-${t.toString(36)}${(n >>> 0).toString(36)}`;
+}
+function Dt(e, t) {
+  return !e || !ja(e.key, t.uid) ? !0 : e.path !== t.path;
+}
+async function Ei(e, t) {
+  const n = xi(t), a = await e.post(cn, {
+    name: n,
+    agent: xn,
+    agent_kind: "template",
+    app_agent_owner: "quartizo"
+  }), r = a == null ? void 0 : a.key;
+  if (!ja(r, t))
+    throw new Error(`KiroCrew returned an unexpected Conversation key: ${JSON.stringify(r)}`);
+  return r;
+}
+function Ri(e) {
+  const t = e;
+  return !!(t && (t.running || t.stopping || t.pending_approval));
+}
+async function Ni(e, t) {
+  const { key: n, workspace: a, lastContext: r, note: i, message: o, meta: s } = t;
+  if (!wi(n)) throw new Error(`refusing to use a key not named by Quartizo: ${JSON.stringify(n)}`);
+  const c = encodeURIComponent(n);
+  await e.get(`${cn}/${c}?limit=1`);
+  const u = (g, m) => e.post(`${cn}/${c}/context`, { content: g, source: bi, ...m ? { maxAge: m } : {} }), p = yi(a), d = Ci(p);
+  return d !== r && await u(p), i && await u(_i(i), zi), await e.post(vi, { message: o, slot: n, agent: xn, ...s ? { meta: s } : {} }), { context: d };
+}
+function In(e) {
+  let t = e;
+  if (/^file:\/\//i.test(t))
+    try {
+      t = decodeURIComponent(new URL(t).pathname);
+    } catch {
+      return null;
+    }
+  if (!t.startsWith("/") || t.includes("\0")) return null;
+  const n = [];
+  for (const a of t.split("/"))
+    if (!(a === "" || a === "."))
+      if (a === "..") {
+        if (!n.pop()) return null;
+      } else n.push(a);
+  return "/" + n.join("/");
+}
+function Ai(e, t) {
+  const n = In(e);
+  if (n === null || !/[^/]\.md$/i.test(n) || /\/$/.test(e)) return null;
+  let a = null;
+  for (const r of t) {
+    if (!r.companion) continue;
+    const i = In(r.path);
+    if (i === null) continue;
+    const o = i === "/" ? "/" : i + "/";
+    !n.startsWith(o) || n.length === o.length || (!a || i.length > a.root.length) && (a = { id: r.id, root: i });
+  }
+  return a ? { workspaceId: a.id, path: n.slice(a.root === "/" ? 1 : a.root.length + 1) } : null;
+}
+const Di = 3e4;
+class St extends Error {
+  constructor(n, a) {
+    super(a instanceof Error ? a.message : String(a));
+    Wt(this, "step");
+    Wt(this, "reason");
+    this.step = n, this.reason = a;
+  }
+}
+function Si() {
+  return new St("check", Object.assign(new Error("Conversation replaced"), { status: 404 }));
+}
+const Pa = "Quartizo doesn’t have permission to use chat yet. Open Quartizo on KiroCrew’s Apps page and choose “Approve new permissions”, then try again.", Ti = "KiroCrew didn’t confirm this message, so it may already have arrived. Check the Conversation before you retry.";
+function Fi(e) {
+  const t = e instanceof St ? e.step : void 0, n = un(e instanceof St ? e.reason : e, { missingIsNotFound: t !== "create" }), a = t === "send" && n.kind !== "permission" && (n.status === void 0 || n.status === 408 || n.status >= 500);
+  return {
+    ...n,
+    uncertain: a,
+    message: n.kind === "permission" ? Pa : a ? Ti : n.message
+  };
+}
+function Mi(e, t) {
+  const n = () => ({ signal: AbortSignal.timeout(Di) });
+  return {
+    ...e,
+    get: (a) => (t("check"), e.get(a, n())),
+    post: (a, r) => (t(a.endsWith("/slots") ? "create" : a.endsWith("/context") ? "context" : "send"), e.post(a, r, n()))
+  };
+}
+async function Oi(e, t) {
+  const { workspace: n, message: a, meta: r, note: i, onConversation: o } = t, { uid: s, path: c } = n;
+  let u = "create";
+  const p = Mi(e, (d) => {
+    u = d;
+  });
+  try {
+    let d = t.stored;
+    (!d || Dt(d, n)) && (d = { key: await Ei(p, s), path: c, context: "" }, o(d));
+    const { key: g } = d, { context: m } = await Ni(p, {
+      key: g,
+      workspace: n,
+      lastContext: d.context || void 0,
+      note: i,
+      message: a,
+      meta: r
+    }), h = { ...d, context: m };
+    return o(h), h;
+  } catch (d) {
+    throw new St(u, d);
+  }
+}
+async function Bn(e, t) {
+  const n = await e.get(
+    `/api/chat/slots/${encodeURIComponent(t)}?limit=1`,
+    { signal: AbortSignal.timeout(1e4) }
+  ), a = Array.isArray(n == null ? void 0 : n.messages) && n.messages.length > 0 || (n == null ? void 0 : n.has_more) === !0;
+  return { key: t, running: Ri(n), hasMessages: a, error: null };
+}
+function Ii(e, t, n) {
+  if (!e || Dt(e, t)) return "start";
+  const a = (n == null ? void 0 : n.key) === e.key ? n : null;
+  return a != null && a.hasMessages ? "embed" : e.context ? a ? "embed" : "checking" : "start";
+}
+function Bi(e, t) {
+  return `${e.replace(/\/+$/, "")}/${t}`;
+}
+const Ua = [
+  "What on the board needs my attention next?",
+  "Find my open TODOs and group them by theme.",
+  "Create a ticket for something I need to do: "
+];
+function Li(e, t) {
+  return !e.trim() || Ua.some((n) => n === e) ? t : `${e.trimEnd()}
+
+${t}`;
+}
+const $i = {
   gem: /* @__PURE__ */ l("path", { d: "M8 4h8l4.5 5L12 21 3.5 9 8 4Zm-4.5 5h17M8 4l1 5 3 12 3-12 1-5" }),
-  board: /* @__PURE__ */ g(ve, { children: [
+  chat: /* @__PURE__ */ l("path", { d: "M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" }),
+  close: /* @__PURE__ */ l("path", { d: "M6 6l12 12M18 6 6 18" }),
+  board: /* @__PURE__ */ f(ye, { children: [
     /* @__PURE__ */ l("rect", { x: "3", y: "4", width: "18", height: "16", rx: "2" }),
     /* @__PURE__ */ l("path", { d: "M9 4v16m6-16v16M6 8h.1M12 8h.1m6 0h.1" })
   ] }),
   checklist: /* @__PURE__ */ l("path", { d: "m3 6 2 2 3-4m3 3h10M3 13l2 2 3-4m3 3h10M3 20h5m3 0h10" }),
-  settings: /* @__PURE__ */ g(ve, { children: [
+  settings: /* @__PURE__ */ f(ye, { children: [
     /* @__PURE__ */ l("path", { d: "M4 6h7m4 0h5M4 12h3m4 0h9M4 18h11m4 0h1" }),
     /* @__PURE__ */ l("circle", { cx: "13", cy: "6", r: "2" }),
     /* @__PURE__ */ l("circle", { cx: "9", cy: "12", r: "2" }),
@@ -58,16 +226,16 @@ const ei = {
   external: /* @__PURE__ */ l("path", { d: "M13 5h6v6m0-6-9 9m8-1v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" }),
   refresh: /* @__PURE__ */ l("path", { d: "M20 11a8 8 0 1 0-2.2 6.6M20 4v7h-7" }),
   folder: /* @__PURE__ */ l("path", { d: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" }),
-  more: /* @__PURE__ */ g(ve, { children: [
+  more: /* @__PURE__ */ f(ye, { children: [
     /* @__PURE__ */ l("circle", { cx: "5", cy: "12", r: "1" }),
     /* @__PURE__ */ l("circle", { cx: "12", cy: "12", r: "1" }),
     /* @__PURE__ */ l("circle", { cx: "19", cy: "12", r: "1" })
   ] }),
-  copy: /* @__PURE__ */ g(ve, { children: [
+  copy: /* @__PURE__ */ f(ye, { children: [
     /* @__PURE__ */ l("rect", { x: "8", y: "8", width: "12", height: "12", rx: "2" }),
     /* @__PURE__ */ l("path", { d: "M16 4H6a2 2 0 0 0-2 2v10" })
   ] }),
-  search: /* @__PURE__ */ g(ve, { children: [
+  search: /* @__PURE__ */ f(ye, { children: [
     /* @__PURE__ */ l("circle", { cx: "10.5", cy: "10.5", r: "5.5" }),
     /* @__PURE__ */ l("path", { d: "m15 15 5 5" })
   ] }),
@@ -79,7 +247,7 @@ const ei = {
   back: /* @__PURE__ */ l("path", { d: "M19 12H5m6-6-6 6 6 6" }),
   pin: /* @__PURE__ */ l("path", { d: "m16 3 5 5-3 1-3 4v3l-2 2-3-3-5 5m5-5-4-4 2-2h3l4-3 1-3Z" })
 };
-function te({ name: e }) {
+function ne({ name: e }) {
   return /* @__PURE__ */ l(
     "svg",
     {
@@ -91,27 +259,27 @@ function te({ name: e }) {
       strokeLinecap: "round",
       strokeLinejoin: "round",
       "aria-hidden": "true",
-      children: ei[e]
+      children: $i[e]
     }
   );
 }
-function me({ failure: e }) {
-  const t = re(null);
-  return oe(() => {
+function we({ failure: e }) {
+  const t = ae(null);
+  return ue(() => {
     var n, a;
     e && ((a = (n = t.current) == null ? void 0 : n.scrollIntoView) == null || a.call(n, { block: "nearest" }));
   }, [e]), e ? /* @__PURE__ */ l("div", { ref: t, role: "alert", className: "qz-notice qz-error", "data-code": e.code, children: e.message }) : null;
 }
-function ti({ label: e, icon: t = "more", children: n }) {
-  const [a, r] = S(!1), i = re(null);
-  return oe(() => {
+function ji({ label: e, icon: t = "more", children: n }) {
+  const [a, r] = T(!1), i = ae(null);
+  return ue(() => {
     if (!a) return;
     const o = (s) => {
       var c;
       s.target instanceof Node && ((c = i.current) != null && c.contains(s.target)) || r(!1);
     };
     return document.addEventListener("mousedown", o), () => document.removeEventListener("mousedown", o);
-  }, [a]), /* @__PURE__ */ g("div", { ref: i, className: "qz-menu", onKeyDown: (o) => {
+  }, [a]), /* @__PURE__ */ f("div", { ref: i, className: "qz-menu", onKeyDown: (o) => {
     var s, c;
     o.key !== "Escape" || !a || (o.stopPropagation(), r(!1), (c = (s = i.current) == null ? void 0 : s.querySelector(".qz-menu-trigger")) == null || c.focus());
   }, children: [
@@ -125,18 +293,18 @@ function ti({ label: e, icon: t = "more", children: n }) {
         title: e,
         "aria-expanded": a,
         onClick: () => r((o) => !o),
-        children: /* @__PURE__ */ l(te, { name: t })
+        children: /* @__PURE__ */ l(ne, { name: t })
       }
     ),
     a && /* @__PURE__ */ l("div", { className: "qz-menu-list qz-panel-surface", role: "group", "aria-label": e, children: n(() => r(!1)) })
   ] });
 }
-function Rn(e) {
+function Ln(e) {
   return e instanceof Element && !!e.closest('[role="alertdialog"]');
 }
-function ht({ label: e, onCancel: t, className: n = "qz-notice qz-stack", children: a }) {
-  const r = re(null), i = re(t);
-  return i.current = t, oe(() => {
+function lt({ label: e, onCancel: t, className: n = "qz-notice qz-stack", children: a }) {
+  const r = ae(null), i = ae(t);
+  return i.current = t, ue(() => {
     var s;
     const o = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     return (s = r.current) == null || s.focus(), () => {
@@ -157,44 +325,330 @@ function ht({ label: e, onCancel: t, className: n = "qz-notice qz-stack", childr
     }
   );
 }
-function Ra() {
+function Ja() {
   try {
     return window.localStorage;
   } catch {
     return;
   }
 }
-function Ca() {
-  const [e, t] = S(() => typeof document > "u" || document.visibilityState !== "hidden");
-  return oe(() => {
+function wn() {
+  const [e, t] = T(() => typeof document > "u" || document.visibilityState !== "hidden");
+  return ue(() => {
     const n = () => t(document.visibilityState !== "hidden");
     return document.addEventListener("visibilitychange", n), () => document.removeEventListener("visibilitychange", n);
   }, []), e;
 }
-const ni = "quartizo-notes";
-function pn({ workspace: e, variant: t, onOpen: n }) {
-  const { openChat: a } = Zr();
-  return /* @__PURE__ */ g(
+const Pi = 5e3, $n = "That Conversation was deleted in KiroCrew. Your next message starts a new one.";
+function Ui({ workspaces: e, workspaceId: t, active: n, ready: a, onSettings: r, ...i }) {
+  const o = ae(/* @__PURE__ */ new Set()), s = e == null ? void 0 : e.find((c) => c.id === t);
+  return n && a && s && o.current.add(s.uid), !e || !a ? /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: e ? "Loading preferences…" : "Loading folders…" }) : s ? /* @__PURE__ */ l(ye, { children: e.filter((c) => o.current.has(c.uid)).map((c) => /* @__PURE__ */ l("div", { hidden: c !== s, children: /* @__PURE__ */ l(Ji, { ...i, workspace: c, workspaces: e, active: n && c === s }) }, c.uid)) }) : /* @__PURE__ */ f("div", { className: "qz-empty", children: [
+    /* @__PURE__ */ l("span", { className: "qz-empty-icon", children: /* @__PURE__ */ l(ne, { name: "folder" }) }),
+    /* @__PURE__ */ l("h2", { children: "Connect a notes folder" }),
+    /* @__PURE__ */ l("p", { children: "The Notes agent works in one Workspace at a time. Connect a folder of Markdown files to start." }),
+    /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "primary", onClick: r, children: "Connect a folder" })
+  ] });
+}
+function Ji({
+  api: e,
+  active: t,
+  workspace: n,
+  workspaces: a,
+  conversations: r,
+  onPreferencesChange: i,
+  notes: o,
+  onNoteDone: s,
+  unsavedNotes: c,
+  onOpenNote: u
+}) {
+  var Ne;
+  const { uid: p } = n, d = wn(), g = r[p], m = o[p], [h, z] = T(""), [v, x] = T(!1), [_, w] = T(null), [q, R] = T(null), [k, N] = T(""), [C, D] = T(0), [U, B] = T(!1), [V, Z] = T(!1), se = ae(null), J = ae(null), E = ae(!1), O = ae(0), S = ae(Promise.resolve()), P = ae(null), K = ae({ workspace: n, stored: g, note: m });
+  kn(() => {
+    K.current = { workspace: n, stored: g, note: m };
+  });
+  const ee = Ii(g, n, q), W = g && !Dt(g, n) ? g.key : null, oe = (q == null ? void 0 : q.key) === W ? q : null, re = je(($) => {
+    K.current = { ...K.current, stored: $ }, i({ conversations: { [p]: $ } });
+  }, [i, p]), pe = je(($) => {
+    var H;
+    ((H = K.current.stored) == null ? void 0 : H.key) === $ && (R(null), B(!1), re({ key: "", path: K.current.workspace.path, context: "" }));
+  }, [re]);
+  ue(() => {
+    if (!t || !d || !W) return;
+    let $ = !1, H;
+    const fe = async () => {
+      if (!O.current)
+        try {
+          const ve = await Bn(e, W);
+          if ($) return;
+          O.current || R(ve);
+        } catch (ve) {
+          if ($) return;
+          const be = un(ve);
+          if (!O.current) {
+            if (be.kind === "not_found") {
+              pe(W), N($n);
+              return;
+            }
+            R((xe) => ({ key: W, running: null, hasMessages: (xe == null ? void 0 : xe.key) === W && xe.hasMessages, error: be }));
+          }
+        }
+      $ || (H = setTimeout(() => void fe(), Pi));
+    };
+    return fe(), () => {
+      $ = !0, clearTimeout(H);
+    };
+  }, [t, e, pe, W, C, d]), ue(() => {
+    var $;
+    E.current && (E.current = !1, t && (($ = ee === "embed" ? J.current : se.current) == null || $.focus()));
+  }, [t, ee, W]);
+  const M = async ($, H, fe) => {
+    const { workspace: ve, stored: be, note: xe } = K.current;
+    w((A) => A && $.includes(A.message) ? null : A), N("");
+    let I = (be == null ? void 0 : be.key) ?? "";
+    try {
+      if (fe && ((be == null ? void 0 : be.key) !== fe || Dt(be, ve))) throw Si();
+      const A = await Oi(e, {
+        workspace: ve,
+        stored: be,
+        message: $,
+        meta: H,
+        note: xe === void 0 ? void 0 : Bi(ve.path, xe),
+        onConversation: (y) => {
+          var b;
+          y.context && ((b = K.current.stored) == null ? void 0 : b.key) !== y.key || (I = y.key, re(y));
+        }
+      });
+      R({ key: A.key, running: !0, hasMessages: !0, error: null }), w((y) => y && $.includes(y.message) ? null : y), z((y) => y.trim() === $ ? "" : y), xe !== void 0 && s(p, xe);
+    } catch (A) {
+      const y = Fi(A);
+      throw y.kind === "not_found" ? (pe(fe ?? I), P.current = { message: $, meta: H }, z($), N($n)) : w({ message: $, meta: H, failure: y }), A;
+    }
+  }, ce = ($, H, fe = null) => {
+    O.current += 1, x(!0);
+    const ve = S.current.then(() => M($, H, fe)).finally(() => {
+      O.current -= 1, O.current || x(!1), D((be) => be + 1);
+    });
+    return S.current = ve.catch(() => {
+    }), ve;
+  }, le = () => {
+    var fe;
+    const $ = h.trim();
+    if (!$ || O.current) return;
+    const H = ((fe = P.current) == null ? void 0 : fe.message) === $ ? P.current.meta : void 0;
+    ce($, H).then(() => {
+      P.current = null, z(""), E.current = !0;
+    }, () => {
+    });
+  }, F = () => {
+    !_ || O.current || (ee === "embed" ? ce(_.message, _.meta, W).catch(() => {
+    }) : le());
+  }, X = ($) => {
+    $.key !== "Enter" || $.shiftKey || $.nativeEvent.isComposing || $.keyCode === 229 || ($.preventDefault(), le());
+  }, me = async () => {
+    var $;
+    if (!(!W || V || O.current)) {
+      Z(!0);
+      try {
+        const H = await Bn(e, W);
+        if (H.running) {
+          R(H), B(!1), N("The agent is still working. Wait for it to finish, then start a new chat.");
+          return;
+        }
+      } catch (H) {
+        const fe = un(H);
+        if (fe.kind !== "not_found" && (oe == null ? void 0 : oe.running) !== null) {
+          R({ key: W, running: null, hasMessages: (oe == null ? void 0 : oe.hasMessages) ?? !1, error: fe });
+          return;
+        }
+      } finally {
+        Z(!1);
+      }
+      O.current || (($ = K.current.stored) == null ? void 0 : $.key) !== W || (E.current = !0, w(null), N(""), z(""), P.current = null, pe(W));
+    }
+  }, Me = ($) => {
+    const H = Ai($, a.map((fe) => ({ id: fe.id, path: fe.path, companion: !!fe.companion })));
+    if (!H) {
+      N("Quartizo can only open Markdown notes inside a connected Workspace.");
+      return;
+    }
+    N(""), u(H);
+  }, ie = ((Ne = oe == null ? void 0 : oe.error) == null ? void 0 : Ne.kind) === "permission", qe = !!oe && oe.running === null, de = v || (oe == null ? void 0 : oe.running) === !0, ke = m !== void 0 && c.has(`${n.id}:${m}`), ge = `The Notes agent is given this folder’s path, ${n.path}, and its board columns.`, G = /* @__PURE__ */ f("div", { className: "qz-chat-above", children: [
+    k && /* @__PURE__ */ f("div", { className: "qz-notice qz-chat-message", role: "status", children: [
+      /* @__PURE__ */ l("span", { children: k }),
+      /* @__PURE__ */ l(
+        "button",
+        {
+          type: "button",
+          className: "qz-button qz-icon-button",
+          "data-variant": "quiet",
+          "aria-label": "Dismiss message",
+          onClick: () => N(""),
+          children: /* @__PURE__ */ l(ne, { name: "close" })
+        }
+      )
+    ] }),
+    _ && /* @__PURE__ */ f("div", { className: "qz-notice qz-error qz-stack", role: "alert", "data-code": _.failure.kind, children: [
+      /* @__PURE__ */ l("p", { children: _.failure.message }),
+      ee === "embed" && /* @__PURE__ */ l("blockquote", { className: "qz-chat-failed", "aria-label": "Unconfirmed message", children: _.message }),
+      /* @__PURE__ */ f("div", { className: "qz-actions", children: [
+        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: v || ee !== "embed" && !h.trim(), onClick: F, children: "Retry" }),
+        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: v, onClick: () => w(null), children: "Dismiss" })
+      ] })
+    ] }),
+    m !== void 0 && /* @__PURE__ */ f("div", { className: "qz-stack qz-chat-note", children: [
+      /* @__PURE__ */ f("div", { className: "qz-chat-chip", children: [
+        /* @__PURE__ */ l(ne, { name: "note" }),
+        /* @__PURE__ */ l("span", { className: "qz-mono qz-path", title: m, children: m }),
+        /* @__PURE__ */ l(
+          "button",
+          {
+            type: "button",
+            className: "qz-button qz-icon-button",
+            "data-variant": "quiet",
+            disabled: v,
+            "aria-label": `Remove ${m} from the next message`,
+            title: "Remove note",
+            onClick: () => s(p, m),
+            children: /* @__PURE__ */ l(ne, { name: "close" })
+          }
+        )
+      ] }),
+      ke && /* @__PURE__ */ l("p", { className: "qz-notice", role: "status", children: "This note has unsaved changes. The agent sees only what is saved on disk." })
+    ] })
+  ] });
+  return /* @__PURE__ */ f("section", { className: "qz-chat qz-stack", "aria-label": `Chat in ${n.name}`, children: [
+    /* @__PURE__ */ f("div", { className: "qz-view-heading", children: [
+      /* @__PURE__ */ f("p", { className: "qz-chat-workspace", title: ge, children: [
+        "Working in ",
+        /* @__PURE__ */ l("strong", { children: n.name }),
+        /* @__PURE__ */ f("span", { className: "qz-visually-hidden", children: [
+          ". ",
+          ge
+        ] })
+      ] }),
+      W && /* @__PURE__ */ f(
+        "button",
+        {
+          type: "button",
+          className: "qz-button",
+          "data-variant": "quiet",
+          disabled: de || V || U,
+          title: de ? "Wait for the agent to finish before starting a new chat" : "Start a new Conversation in this Workspace",
+          onClick: () => B(!0),
+          children: [
+            /* @__PURE__ */ l(ne, { name: "plus" }),
+            "New chat"
+          ]
+        }
+      )
+    ] }),
+    U && W && /* @__PURE__ */ f(lt, { label: "Start a new Conversation", onCancel: () => B(!1), children: [
+      /* @__PURE__ */ f("p", { children: [
+        "Start a new Conversation in ",
+        n.name,
+        "? The current one stays in KiroCrew’s chat list."
+      ] }),
+      qe && /* @__PURE__ */ l("p", { role: "status", children: "Quartizo can’t check whether the agent is still working. If it is, it keeps working in the old Conversation." }),
+      /* @__PURE__ */ f("div", { className: "qz-actions", children: [
+        /* @__PURE__ */ l(
+          "button",
+          {
+            type: "button",
+            className: "qz-button",
+            "data-variant": "primary",
+            disabled: de || V,
+            onClick: () => void me(),
+            children: "Start new chat"
+          }
+        ),
+        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: V, onClick: () => B(!1), children: "Cancel" })
+      ] })
+    ] }),
+    ie ? /* @__PURE__ */ f("div", { className: "qz-notice qz-error qz-stack", role: "alert", "data-code": "permission", children: [
+      /* @__PURE__ */ l("p", { children: Pa }),
+      /* @__PURE__ */ l("div", { children: /* @__PURE__ */ l("button", { type: "button", className: "qz-button", onClick: () => D(($) => $ + 1), children: "Check again" }) })
+    ] }) : qe && /* @__PURE__ */ l("p", { className: "qz-notice", role: "status", children: "Quartizo can’t check whether the agent is still working. You can start a new chat, but a running reply would continue in the old Conversation." }),
+    ee === "checking" && /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading Conversation…" }),
+    ee === "embed" && W && !ie && /* @__PURE__ */ l(
+      "div",
+      {
+        ref: J,
+        className: "qz-chat-embed qz-panel-surface",
+        role: "region",
+        "aria-label": `Conversation in ${n.name}`,
+        tabIndex: -1,
+        children: /* @__PURE__ */ l(
+          hi,
+          {
+            slotKey: W,
+            agent: xn,
+            frameless: !0,
+            startAtBottom: !0,
+            onFileOpen: Me,
+            aboveComposer: G,
+            placeholder: `Message the Notes agent in ${n.name}`,
+            onSend: ($, H) => ce($, H, W)
+          },
+          W
+        )
+      }
+    ),
+    ee === "start" && /* @__PURE__ */ f("div", { className: "qz-chat-start", children: [
+      /* @__PURE__ */ f("div", { className: "qz-empty", children: [
+        /* @__PURE__ */ l("span", { className: "qz-empty-icon", children: /* @__PURE__ */ l(ne, { name: "chat" }) }),
+        /* @__PURE__ */ l("h2", { children: "Chat with the Notes agent" }),
+        /* @__PURE__ */ l("p", { children: "Ask about the notes, tickets and TODOs in this Workspace." }),
+        /* @__PURE__ */ l("div", { className: "qz-actions qz-chat-suggestions", role: "group", "aria-label": "Suggestions", children: Ua.map(($) => /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: v, onClick: () => {
+          var H;
+          z((fe) => Li(fe, $)), (H = se.current) == null || H.focus();
+        }, children: $.replace(/: $/, "…") }, $)) })
+      ] }),
+      G,
+      /* @__PURE__ */ f("form", { className: "qz-chat-composer qz-panel-surface", onSubmit: ($) => {
+        $.preventDefault(), le();
+      }, children: [
+        /* @__PURE__ */ l(
+          "textarea",
+          {
+            ref: se,
+            className: "qz-input",
+            rows: 3,
+            value: h,
+            readOnly: v,
+            "aria-label": `Message the Notes agent in ${n.name}`,
+            placeholder: "Ask the Notes agent… (Shift+Enter for a new line)",
+            onChange: ($) => z($.target.value),
+            onKeyDown: X
+          }
+        ),
+        /* @__PURE__ */ f("div", { className: "qz-actions", children: [
+          /* @__PURE__ */ l("span", { className: "qz-muted qz-note-message", role: "status", children: v ? "Sending…" : "" }),
+          /* @__PURE__ */ l("button", { type: "submit", className: "qz-button", "data-variant": "primary", disabled: v || !h.trim(), children: "Send" })
+        ] })
+      ] })
+    ] })
+  ] });
+}
+function Wa({ workspace: e, variant: t, onAsk: n }) {
+  return /* @__PURE__ */ f(
     "button",
     {
       type: "button",
       className: "qz-button",
       "data-variant": t,
       disabled: !e.companion,
-      "aria-label": `Ask a Bot or agent about ${e.name}`,
-      title: `Opens a KiroCrew chat with the Quartizo notes agent for ${e.name}. Nothing is sent until you press Send.`,
-      onClick: () => {
-        n == null || n(), a({ agent: ni, message: Qr(e.path, e.columns), autoSend: !1 });
-      },
+      "aria-label": `Ask in Chat about ${e.name}`,
+      title: `Opens the Chat tab in ${e.name}. Nothing is sent until you press Send.`,
+      onClick: n,
       children: [
-        /* @__PURE__ */ l(te, { name: "external" }),
-        "Ask a Bot or agent"
+        /* @__PURE__ */ l(ne, { name: "chat" }),
+        "Ask in Chat"
       ]
     }
   );
 }
-const Je = "/apps/quartizo/api", ai = 15e3, Na = { id: "repair", label: "Needs a column" };
-function Ce(e) {
+const We = "/apps/quartizo/api", Wi = 15e3, Ha = { id: "repair", label: "Needs a column" };
+function De(e) {
   const t = e;
   if ((t == null ? void 0 : t.name) === "AppApiPermissionError")
     return { code: "permission_denied", message: "Quartizo has not declared access to this API in app.json." };
@@ -209,53 +663,53 @@ function Ce(e) {
   const r = typeof (a == null ? void 0 : a.code) == "string" ? a.code : void 0, i = typeof (a == null ? void 0 : a.error) == "string" ? a.error : typeof (t == null ? void 0 : t.message) == "string" ? t.message : String(e);
   return { status: n, code: r, message: i };
 }
-function _e(e, t = ai) {
+function Ee(e, t = Wi) {
   let n;
   const a = new Promise((r, i) => {
     n = setTimeout(() => i(new Error(`request timed out after ${Math.round(t / 1e3)} s`)), t);
   });
   return Promise.race([e, a]).finally(() => clearTimeout(n));
 }
-function fn(e) {
+function qn(e) {
   const t = Object.entries(e).filter((n) => n[1] !== void 0 && n[1] !== "").map(([n, a]) => `${encodeURIComponent(n)}=${encodeURIComponent(a)}`);
   return t.length ? `?${t.join("&")}` : "";
 }
-async function Aa(e) {
-  return (await e.get(`${Je}/workspaces`)).workspaces;
+async function Ka(e) {
+  return (await e.get(`${We}/workspaces`)).workspaces;
 }
-async function ri(e, t, n) {
-  return (await e.post(`${Je}/workspaces`, n ? { path: t, name: n, companion: !0 } : { path: t, companion: !0 })).workspace;
+async function Hi(e, t, n) {
+  return (await e.post(`${We}/workspaces`, n ? { path: t, name: n, companion: !0 } : { path: t, companion: !0 })).workspace;
 }
-async function ii(e, t, n, a) {
-  return (await e.put(ye(t, "columns"), { columns: n, columnsVersion: a })).workspace;
+async function Ki(e, t, n, a) {
+  return (await e.put(Re(t, "columns"), { columns: n, columnsVersion: a })).workspace;
 }
-async function si(e, t, n = !1) {
-  await e.del(`${Je}/workspaces/${t}${n ? "?deleteOldTasks=1" : ""}`);
+async function Zi(e, t, n = !1) {
+  await e.del(`${We}/workspaces/${t}${n ? "?deleteOldTasks=1" : ""}`);
 }
-const gn = `${Je}/companion`;
-function Mt(e) {
-  return e.get(gn);
+const yn = `${We}/companion`;
+function Lt(e) {
+  return e.get(yn);
 }
-function oi(e, t, n) {
-  return e.put(`${Je}/workspaces/${t}/companion`, { enabled: n });
+function Gi(e, t, n) {
+  return e.put(`${We}/workspaces/${t}/companion`, { enabled: n });
 }
-function mn(e, t = {}) {
+function _n(e, t = {}) {
   const n = {};
-  return t.workspaceId !== void 0 && (n.workspaceId = t.workspaceId), t.rebuild && (n.rebuild = !0), t.manual && (n.manual = !0), e.post(`${gn}/refresh`, n);
+  return t.workspaceId !== void 0 && (n.workspaceId = t.workspaceId), t.rebuild && (n.rebuild = !0), t.manual && (n.manual = !0), e.post(`${yn}/refresh`, n);
 }
-function li(e, t) {
-  return e.get(`${Je}/workspaces/${t}/board`);
+function Xi(e, t) {
+  return e.get(`${We}/workspaces/${t}/board`);
 }
-function ci(e, t, n) {
-  return e.get(`${gn}/todos${fn({ workspace: n === void 0 ? void 0 : String(n), state: t })}`);
+function Yi(e, t, n) {
+  return e.get(`${yn}/todos${qn({ workspace: n === void 0 ? void 0 : String(n), state: t })}`);
 }
-function ui(e, t) {
+function Vi(e, t) {
   const n = [], a = new Map(e.map((r) => [r.id, []]));
-  a.set(Na.id, n);
+  a.set(Ha.id, n);
   for (const r of t) (a.get(r.lane) ?? n).push(r);
   return Object.fromEntries(a);
 }
-function bn(e) {
+function Cn(e) {
   var n;
   if (!e) return null;
   if (e.writeBlocked) return e.writeBlocked.message;
@@ -275,7 +729,7 @@ function bn(e) {
   const t = [];
   return e.migrationPending && t.push("Old task migration is unfinished. Resume it in Settings before editing this workspace."), (n = e.maintenance) != null && n.length && t.push("Some columns have unfinished ordering maintenance. Resume it in Tasks before editing those tickets."), e.complete === !1 ? t.push("The last scan was incomplete (a limit was reached or a folder could not be read): notes it did not reach are shown as last indexed, and none were treated as deleted.") : e.retained && t.push(`${e.retained} note(s) could not be read and are shown as last indexed.`), e.outdated && t.push("This index was built by an older version; refresh to update it."), t.length ? t.join(" ") : null;
 }
-function di(e, t = Date.now()) {
+function Qi(e, t = Date.now()) {
   if (!e) return "";
   if (e.state === "scanning") {
     if (!e.progress) return "Scan queued…";
@@ -284,16 +738,16 @@ function di(e, t = Date.now()) {
   }
   if (!e.indexedAt) return "";
   const n = e.files ?? 0;
-  return `${n} ${n === 1 ? "note" : "notes"} indexed ${hi(e.indexedAt, t)}`;
+  return `${n} ${n === 1 ? "note" : "notes"} indexed ${es(e.indexedAt, t)}`;
 }
-function hi(e, t) {
+function es(e, t) {
   const n = Math.max(0, Math.round((t - e) / 1e3));
   if (n < 5) return "just now";
   if (n < 60) return `${n} s ago`;
   const a = Math.round(n / 60);
   return a < 60 ? `${a} min ago` : new Date(e).toLocaleString();
 }
-function pi(e, t) {
+function ts(e, t) {
   const n = t.trim().toLocaleLowerCase();
   if (!n) return [...e];
   const a = [];
@@ -305,38 +759,38 @@ ${s.heading ?? ""}`.toLocaleLowerCase().includes(n));
   }
   return a;
 }
-function jt(e) {
+function Ht(e) {
   return e.trim() || "(empty)";
 }
-function ye(e, t) {
-  return `${Je}/workspaces/${e}/${t}`;
+function Re(e, t) {
+  return `${We}/workspaces/${e}/${t}`;
 }
-function an(e, t, n) {
-  return e.get(ye(t, "source") + fn({ path: n }));
+function dn(e, t, n) {
+  return e.get(Re(t, "source") + qn({ path: n }));
 }
-function fi(e, t) {
-  return e.get(ye(t, "notes"));
+function ns(e, t) {
+  return e.get(Re(t, "notes"));
 }
-function gi(e, t, n) {
-  return e.get(ye(t, "backlinks") + fn({ path: n }));
+function as(e, t, n) {
+  return e.get(Re(t, "backlinks") + qn({ path: n }));
 }
-function mi(e, t, n) {
-  return e.post(ye(t, "notes"), { path: n });
+function rs(e, t, n) {
+  return e.post(Re(t, "notes"), { path: n });
 }
-function bi(e, t, n, a, r) {
-  return e.put(ye(t, "source"), { path: n, content: a, expectedHash: r });
+function is(e, t, n, a, r) {
+  return e.put(Re(t, "source"), { path: n, content: a, expectedHash: r });
 }
-function vi(e, t, n) {
-  return e.post(ye(t, "tickets"), n);
+function ss(e, t, n) {
+  return e.post(Re(t, "tickets"), n);
 }
-function zi(e, t, n, a) {
-  return e.post(ye(t, "tickets/promote"), { path: n.path, expectedHash: n.hash, ...a === void 0 ? {} : { status: a } });
+function os(e, t, n, a) {
+  return e.post(Re(t, "tickets/promote"), { path: n.path, expectedHash: n.hash, ...a === void 0 ? {} : { status: a } });
 }
-function ki(e, t, n) {
-  return e.post(ye(t, "tickets/move"), n);
+function ls(e, t, n) {
+  return e.post(Re(t, "tickets/move"), n);
 }
-function xi(e, t, n, a) {
-  return e.post(ye(t.workspaceId, "todos/toggle"), {
+function cs(e, t, n, a) {
+  return e.post(Re(t.workspaceId, "todos/toggle"), {
     path: t.path,
     expectedHash: t.hash,
     markerStart: n.markerStart,
@@ -345,14 +799,14 @@ function xi(e, t, n, a) {
     checked: a
   });
 }
-function wi(e, t, n, a = !1) {
-  return e.post(ye(t, "tickets/rebalance"), { status: n, confirm: !0, reconcile: a });
+function us(e, t, n, a = !1) {
+  return e.post(Re(t, "tickets/rebalance"), { status: n, confirm: !0, reconcile: a });
 }
-function $e(e, t) {
+function Pe(e, t) {
   var n, a;
   return e != null && e.writeBlocked ? e.writeBlocked.message : e != null && e.migrationPending ? "Finish the old task migration in Settings before editing this workspace." : !e || e.state !== "ready" || e.complete !== !0 || e.retained || e.outdated || e.error ? "Wait for a complete, current index before editing. Refresh if needed." : t != null && t.status && ((n = e.maintenance) != null && n.includes(t.status)) ? "This column has unfinished order maintenance. Resume maintenance before moving cards." : t && (!t.hash || t.retained || (a = t.diagnostics) != null && a.some((r) => r.code !== "unconfigured_status")) ? "Repair or refresh this note before editing it." : null;
 }
-function qi(e, t, n, a) {
+function ds(e, t, n, a) {
   if (!t.hash) throw new Error("Refresh this ticket before moving it.");
   const r = e.filter((u) => u.path !== t.path && u.lane === n);
   if (a !== void 0 && (!Number.isInteger(a) || a < 0 || a > r.length))
@@ -369,138 +823,138 @@ function qi(e, t, n, a) {
     ...s ? { after: c(s) } : {}
   };
 }
-function _i(e, t) {
-  return e.get(ye(t, "migration"));
+function hs(e, t) {
+  return e.get(Re(t, "migration"));
 }
-function yi(e, t, n, a = !1) {
-  return e.post(ye(t, "migration"), { planHash: n, confirm: !0, ...a ? { acceptCurrent: !0 } : {} });
+function ps(e, t, n, a = !1) {
+  return e.post(Re(t, "migration"), { planHash: n, confirm: !0, ...a ? { acceptCurrent: !0 } : {} });
 }
-function Ei(e, t) {
-  return e.get(ye(t, "legacy-tasks"));
+function fs(e, t) {
+  return e.get(Re(t, "legacy-tasks"));
 }
-function Ri(e, t, n) {
-  return e.post(ye(t, "tickets/demote"), { path: n.path, expectedHash: n.hash });
+function gs(e, t, n) {
+  return e.post(Re(t, "tickets/demote"), { path: n.path, expectedHash: n.hash });
 }
-const Da = "/md-notebook";
-function Ci(e) {
+const Za = "/md-notebook";
+function ms(e) {
   return (e.split("/").pop() ?? e).replace(/\.md$/i, "");
 }
-const Pt = "#6757c7", Sa = {
+const Kt = "#6757c7", Ga = {
   headingColor: "theme",
   headingLines: "theme",
   lineColor: "theme"
 };
-function Xe(e) {
+function Ye(e) {
   return e === "accent" ? "accent" : typeof e == "string" && /^#[\da-f]{6}$/i.test(e) ? e : "theme";
 }
-function Ta(e) {
+function Xa(e) {
   return e === "all" || e === "none" ? e : "theme";
 }
-function Ke(e) {
+function Ge(e) {
   if (e !== "theme")
     return e === "accent" ? "var(--qz-accent)" : e;
 }
-function Ut(e) {
+function Zt(e) {
   const t = e / 255;
   return t <= 0.04045 ? t / 12.92 : ((t + 0.055) / 1.055) ** 2.4;
 }
-function rn(e, t, n) {
-  return 0.2126 * Ut(e) + 0.7152 * Ut(t) + 0.0722 * Ut(n);
+function hn(e, t, n) {
+  return 0.2126 * Zt(e) + 0.7152 * Zt(t) + 0.0722 * Zt(n);
 }
-function Ni(e) {
+function bs(e) {
   if (!e.startsWith("#")) return;
   const t = parseInt(e.slice(1, 3), 16), n = parseInt(e.slice(3, 5), 16), a = parseInt(e.slice(5, 7), 16);
-  return rn(t, n, a) >= Math.sqrt(1.05 * 0.05) - 0.05 ? "#000" : "#fff";
+  return hn(t, n, a) >= Math.sqrt(1.05 * 0.05) - 0.05 ? "#000" : "#fff";
 }
-const Ai = 1500, Di = 3e3;
-function Fa(e, t, n) {
-  const [a, r] = S(null), [i, o] = S(null);
-  return oe(() => {
+const vs = 1500, zs = 3e3;
+function Ya(e, t, n) {
+  const [a, r] = T(null), [i, o] = T(null);
+  return ue(() => {
     if (!t) return;
     let s = !1;
-    return Mt(e).then((c) => {
+    return Lt(e).then((c) => {
       s || (r(c.workspaces.filter((u) => u.workspace.companion)), o(c.available ? null : { message: c.error ?? "The Markdown index is unavailable." }));
-    }).catch((c) => !s && o(Ce(c))), () => {
+    }).catch((c) => !s && o(De(c))), () => {
       s = !0;
     };
   }, [e, t, n]), { companions: a, failure: i };
 }
-function Ma(e, t, n, a, r, i, o) {
-  const s = Ca(), [c, u] = S(null), p = (c == null ? void 0 : c.key) === n ? c.data : null, [d, f] = S(null), [m, h] = S(0), [x, k] = S(!1), v = re(r), q = re(i), w = re(o);
-  v.current = r, q.current = i, w.current = o, oe(() => {
-    u(null), f(null);
-  }, [n]), oe(() => {
+function Va(e, t, n, a, r, i, o) {
+  const s = wn(), [c, u] = T(null), p = (c == null ? void 0 : c.key) === n ? c.data : null, [d, g] = T(null), [m, h] = T(0), [z, v] = T(!1), x = ae(r), _ = ae(i), w = ae(o);
+  x.current = r, _.current = i, w.current = o, ue(() => {
+    u(null), g(null);
+  }, [n]), ue(() => {
     if (!t || !s) return;
-    let b = !1, M, y, T;
+    let k = !1, N, C, D;
     const U = async () => {
       let B = !1;
       try {
-        const Y = await _e(Mt(e));
-        if (b) return;
-        if (!Y.available) throw new Error(Y.error ?? "The Markdown index is unavailable.");
-        const Z = Y.workspaces.filter(({ workspace: D }) => D.companion), ne = Z.filter(({ workspace: D }) => a === void 0 || D.id === a), P = Object.fromEntries(ne.map(({ workspace: D, index: N }) => [D.id, N]));
-        B = ne.some(({ index: D }) => D.state === "scanning");
-        const R = JSON.stringify(Z.map(({ workspace: D, index: N }) => [D.id, D.columnsVersion, N.indexedAt])), L = JSON.stringify(P);
-        if (y !== R) {
-          const D = await _e(v.current());
-          if (b) return;
-          u({ key: n, data: D }), y = R, T = void 0;
-        } else if (T !== L) {
-          const D = w.current;
-          u((N) => (N == null ? void 0 : N.key) === n ? { key: n, data: D(N.data, P) } : N), T = L;
+        const V = await Ee(Lt(e));
+        if (k) return;
+        if (!V.available) throw new Error(V.error ?? "The Markdown index is unavailable.");
+        const Z = V.workspaces.filter(({ workspace: S }) => S.companion), se = Z.filter(({ workspace: S }) => a === void 0 || S.id === a), J = Object.fromEntries(se.map(({ workspace: S, index: P }) => [S.id, P]));
+        B = se.some(({ index: S }) => S.state === "scanning");
+        const E = JSON.stringify(Z.map(({ workspace: S, index: P }) => [S.id, S.columnsVersion, P.indexedAt])), O = JSON.stringify(J);
+        if (C !== E) {
+          const S = await Ee(x.current());
+          if (k) return;
+          u({ key: n, data: S }), C = E, D = void 0;
+        } else if (D !== O) {
+          const S = w.current;
+          u((P) => (P == null ? void 0 : P.key) === n ? { key: n, data: S(P.data, J) } : P), D = O;
         }
-        f(null), k(!1);
-      } catch (Y) {
-        b || (f(Ce(Y)), k(!1));
+        g(null), v(!1);
+      } catch (V) {
+        k || (g(De(V)), v(!1));
       }
-      b || (M = setTimeout(U, B ? Ai : Di));
+      k || (N = setTimeout(U, B ? vs : zs));
     };
     return U(), () => {
-      b = !0, clearTimeout(M);
+      k = !0, clearTimeout(N);
     };
   }, [t, e, s, n, m, a]);
-  const _ = Ye(async () => {
-    k(!0);
+  const q = je(async () => {
+    v(!0);
     try {
-      await _e(q.current()), f(null), h((b) => b + 1);
-    } catch (b) {
-      f(Ce(b));
+      await Ee(_.current()), g(null), h((k) => k + 1);
+    } catch (k) {
+      g(De(k));
     } finally {
-      k(!1);
+      v(!1);
     }
-  }, []), E = Ye(() => {
-    k(!0), h((b) => b + 1);
+  }, []), R = je(() => {
+    v(!0), h((k) => k + 1);
   }, []);
-  return { data: p, failure: d, busy: x, refresh: _, reload: E };
+  return { data: p, failure: d, busy: z, refresh: q, reload: R };
 }
-function Ia({ statuses: e }) {
-  const t = Date.now(), n = e.map((a) => di(a, t)).filter(Boolean);
-  return /* @__PURE__ */ l("span", { className: "qz-index", role: "status", children: n.length > 0 && /* @__PURE__ */ g(ve, { children: [
-    /* @__PURE__ */ l("span", { className: "qz-dot", "data-attention": e.some((a) => a.state === "scanning" || !!bn(a)) }),
+function Qa({ statuses: e }) {
+  const t = Date.now(), n = e.map((a) => Qi(a, t)).filter(Boolean);
+  return /* @__PURE__ */ l("span", { className: "qz-index", role: "status", children: n.length > 0 && /* @__PURE__ */ f(ye, { children: [
+    /* @__PURE__ */ l("span", { className: "qz-dot", "data-attention": e.some((a) => a.state === "scanning" || !!Cn(a)) }),
     n.join(" · ")
   ] }) });
 }
-function Oa({ statuses: e, names: t, onSettings: n }) {
+function er({ statuses: e, names: t, onSettings: n }) {
   const a = new Set(e.map((i, o) => {
-    const s = bn(i);
+    const s = Cn(i);
     return s && (t != null && t[o]) ? `${t[o]}: ${s}` : s;
   }).filter(Boolean)), r = e.some((i) => i.state === "stale" || i.state === "error");
-  return /* @__PURE__ */ l(ve, { children: [...a].map((i) => /* @__PURE__ */ g("div", { role: "note", className: "qz-notice qz-notice-action", children: [
+  return /* @__PURE__ */ l(ye, { children: [...a].map((i) => /* @__PURE__ */ f("div", { role: "note", className: "qz-notice qz-notice-action", children: [
     /* @__PURE__ */ l("span", { children: i }),
     r && n && /* @__PURE__ */ l("button", { type: "button", className: "qz-button", onClick: n, children: "Check folders in Settings" })
   ] }, i)) });
 }
-function Si() {
-  const [e, t] = S("");
-  return oe(() => {
+function ks() {
+  const [e, t] = T("");
+  return ue(() => {
     if (!e) return;
     const n = setTimeout(() => t(""), 4e3);
     return () => clearTimeout(n);
   }, [e]), [e, t];
 }
-function Ba({ path: e, compact: t = !1 }) {
-  const n = Ci(e), [a, r] = S("idle");
-  oe(() => {
+function tr({ path: e, compact: t = !1 }) {
+  const n = ms(e), [a, r] = T("idle");
+  ue(() => {
     if (a === "idle") return;
     const o = setTimeout(() => r("idle"), 1500);
     return () => clearTimeout(o);
@@ -512,8 +966,8 @@ function Ba({ path: e, compact: t = !1 }) {
       r("failed");
     }
   };
-  return /* @__PURE__ */ g(ve, { children: [
-    /* @__PURE__ */ g(
+  return /* @__PURE__ */ f(ye, { children: [
+    /* @__PURE__ */ f(
       "button",
       {
         type: "button",
@@ -523,7 +977,7 @@ function Ba({ path: e, compact: t = !1 }) {
         "aria-label": `Copy note name “${n}”`,
         title: `Copy note name “${n}”`,
         children: [
-          /* @__PURE__ */ l(te, { name: a === "copied" ? "check" : "copy" }),
+          /* @__PURE__ */ l(ne, { name: a === "copied" ? "check" : "copy" }),
           (!t || a !== "idle") && (a === "copied" ? "Copied" : a === "failed" ? "Copy failed" : "Copy name")
         ]
       }
@@ -531,11 +985,11 @@ function Ba({ path: e, compact: t = !1 }) {
     /* @__PURE__ */ l("span", { className: "qz-visually-hidden", role: "status", children: a === "copied" ? "Note name copied." : a === "failed" ? "Could not copy note name." : "" })
   ] });
 }
-function La({ onSettings: e }) {
-  return /* @__PURE__ */ g("div", { className: "qz-empty", children: [
-    /* @__PURE__ */ l("span", { className: "qz-empty-icon", children: /* @__PURE__ */ l(te, { name: "folder" }) }),
+function nr({ onSettings: e }) {
+  return /* @__PURE__ */ f("div", { className: "qz-empty", children: [
+    /* @__PURE__ */ l("span", { className: "qz-empty-icon", children: /* @__PURE__ */ l(ne, { name: "folder" }) }),
     /* @__PURE__ */ l("h2", { children: "Get started with Quartizo" }),
-    /* @__PURE__ */ g("ol", { className: "qz-start-checklist", children: [
+    /* @__PURE__ */ f("ol", { className: "qz-start-checklist", children: [
       /* @__PURE__ */ l("li", { children: "Add a folder of Markdown files in Settings." }),
       /* @__PURE__ */ l("li", { children: "Create a note in Notes." }),
       /* @__PURE__ */ l("li", { children: "Create a ticket or turn your note into one in Tasks." })
@@ -543,19 +997,19 @@ function La({ onSettings: e }) {
     /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "primary", onClick: e, children: "Open Settings" })
   ] });
 }
-function Ti(e) {
+function xs(e) {
   var i;
-  const t = e.active ?? !0, { companions: n, failure: a } = Fa(e.api, t, e.workspaceId), r = (i = n == null ? void 0 : n.find((o) => o.workspace.id === e.workspaceId)) == null ? void 0 : i.workspace;
-  return a && !n ? /* @__PURE__ */ l(me, { failure: a }) : n ? /* @__PURE__ */ g("div", { className: "qz-stack", children: [
-    /* @__PURE__ */ l(me, { failure: a }),
-    /* @__PURE__ */ l("div", { className: "qz-view-heading", children: /* @__PURE__ */ g("div", { children: [
+  const t = e.active ?? !0, { companions: n, failure: a } = Ya(e.api, t, e.workspaceId), r = (i = n == null ? void 0 : n.find((o) => o.workspace.id === e.workspaceId)) == null ? void 0 : i.workspace;
+  return a && !n ? /* @__PURE__ */ l(we, { failure: a }) : n ? /* @__PURE__ */ f("div", { className: "qz-stack", children: [
+    /* @__PURE__ */ l(we, { failure: a }),
+    /* @__PURE__ */ l("div", { className: "qz-view-heading", children: /* @__PURE__ */ f("div", { children: [
       /* @__PURE__ */ l("h2", { className: "qz-section-title", children: "Tasks" }),
       /* @__PURE__ */ l("p", { className: "qz-section-description", children: "Plan and track tickets stored in your notes." })
     ] }) }),
-    n.length === 0 && /* @__PURE__ */ l(La, { onSettings: e.onSettings }),
+    n.length === 0 && /* @__PURE__ */ l(nr, { onSettings: e.onSettings }),
     n.length > 0 && !r && !a && /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading the selected folder…" }),
     n.map(({ workspace: o }) => /* @__PURE__ */ l("div", { hidden: o.id !== (r == null ? void 0 : r.id), children: /* @__PURE__ */ l(
-      Oi,
+      _s,
       {
         api: e.api,
         workspace: o,
@@ -563,47 +1017,48 @@ function Ti(e) {
         preferences: e.preferences,
         onPreferencesChange: e.onPreferencesChange,
         onSettings: e.onBoardSettings ?? e.onSettings,
-        onOpenNote: e.onOpenNote
+        onOpenNote: e.onOpenNote,
+        onAskChat: e.onAskChat
       }
     ) }, o.uid))
   ] }) : /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading folders…" });
 }
-const Fi = [
+const ws = [
   ["progress", "Checklist progress"],
   ["path", "Note path"],
   ["badges", "Ticket badges"]
 ];
-function $a({ preferences: e, onPreferencesChange: t, workspace: n }) {
-  return /* @__PURE__ */ g("div", { className: "qz-board-view-settings", children: [
-    /* @__PURE__ */ g("label", { className: "qz-field", children: [
+function ar({ preferences: e, onPreferencesChange: t, workspace: n }) {
+  return /* @__PURE__ */ f("div", { className: "qz-board-view-settings", children: [
+    /* @__PURE__ */ f("label", { className: "qz-field", children: [
       "Card density",
-      /* @__PURE__ */ g("select", { className: "qz-input", value: e.boardDensity, onChange: (a) => t({ boardDensity: a.target.value === "compact" ? "compact" : "comfortable" }), children: [
+      /* @__PURE__ */ f("select", { className: "qz-input", value: e.boardDensity, onChange: (a) => t({ boardDensity: a.target.value === "compact" ? "compact" : "comfortable" }), children: [
         /* @__PURE__ */ l("option", { value: "comfortable", children: "Comfortable" }),
         /* @__PURE__ */ l("option", { value: "compact", children: "Compact" })
       ] })
     ] }),
-    /* @__PURE__ */ g("fieldset", { className: "qz-board-setting-group", children: [
+    /* @__PURE__ */ f("fieldset", { className: "qz-board-setting-group", children: [
       /* @__PURE__ */ l("legend", { children: "Show on cards" }),
-      Fi.map(([a, r]) => /* @__PURE__ */ g("label", { className: "qz-check-label", children: [
+      ws.map(([a, r]) => /* @__PURE__ */ f("label", { className: "qz-check-label", children: [
         /* @__PURE__ */ l("input", { type: "checkbox", checked: e.boardFields[a], onChange: (i) => t({ boardFields: { ...e.boardFields, [a]: i.target.checked } }) }),
         r
       ] }, a))
     ] }),
-    /* @__PURE__ */ g("label", { className: "qz-check-label", children: [
+    /* @__PURE__ */ f("label", { className: "qz-check-label", children: [
       /* @__PURE__ */ l("input", { type: "checkbox", checked: e.hideEmptyLanes, onChange: (a) => t({ hideEmptyLanes: a.target.checked }) }),
       "Hide empty columns"
     ] }),
-    n && /* @__PURE__ */ g("fieldset", { className: "qz-board-setting-group qz-board-order-group", children: [
-      /* @__PURE__ */ g("legend", { children: [
+    n && /* @__PURE__ */ f("fieldset", { className: "qz-board-setting-group qz-board-order-group", children: [
+      /* @__PURE__ */ f("legend", { children: [
         "Column order in ",
         n.name
       ] }),
       /* @__PURE__ */ l("div", { className: "qz-board-order-fields", children: n.columns.map((a) => {
         const r = `${n.id}:${a.id}`;
-        return /* @__PURE__ */ g("label", { className: "qz-field", children: [
+        return /* @__PURE__ */ f("label", { className: "qz-field", children: [
           a.label,
           " order",
-          /* @__PURE__ */ g("select", { className: "qz-input", value: e.laneSort[r] ?? "manual", onChange: (i) => {
+          /* @__PURE__ */ f("select", { className: "qz-input", value: e.laneSort[r] ?? "manual", onChange: (i) => {
             t({ laneSort: { [r]: i.target.value === "title" ? "title" : "manual" } });
           }, children: [
             /* @__PURE__ */ l("option", { value: "manual", children: "Manual" }),
@@ -615,194 +1070,194 @@ function $a({ preferences: e, onPreferencesChange: t, workspace: n }) {
     ] })
   ] });
 }
-function vn(e) {
-  const [t, n] = S(!1), [a, r] = S(null), i = re(!0), o = re(!1);
-  oe(() => (i.current = !0, () => {
+function En(e) {
+  const [t, n] = T(!1), [a, r] = T(null), i = ae(!0), o = ae(!1);
+  ue(() => (i.current = !0, () => {
     i.current = !1;
   }), []);
   const s = async (u) => {
     if (o.current) return !1;
     o.current = !0, n(!0), r(null);
     try {
-      return await _e(u()), i.current && e(), !0;
+      return await Ee(u()), i.current && e(), !0;
     } catch (p) {
       if (i.current) {
-        const d = Ce(p);
+        const d = De(p);
         d.status === 409 && (d.message += " Refresh to review the current file, then retry your change."), (d.message.includes("timed out") || !d.status) && (d.message += " The result may be unknown; refresh and check the file before retrying."), r(d);
       }
       return !1;
     } finally {
       o.current = !1, i.current && n(!1);
     }
-  }, c = Ye(() => r(null), []);
+  }, c = je(() => r(null), []);
   return { pending: t, failure: a, run: s, clear: c };
 }
-const Mi = new Intl.Collator(void 0, { numeric: !0, sensitivity: "base" });
-function Ii(e) {
+const qs = new Intl.Collator(void 0, { numeric: !0, sensitivity: "base" });
+function ys(e) {
   return e ? { "--qz-status": e } : void 0;
 }
-function ja({ name: e, appearance: t }) {
-  const n = t && Ke(t.color);
-  return /* @__PURE__ */ g("span", { className: "qz-folder-label", style: n ? { "--qz-folder-label-color": n } : void 0, children: [
+function rr({ name: e, appearance: t }) {
+  const n = t && Ge(t.color);
+  return /* @__PURE__ */ f("span", { className: "qz-folder-label", style: n ? { "--qz-folder-label-color": n } : void 0, children: [
     n && /* @__PURE__ */ l("span", { className: "qz-folder-label-dot", "aria-hidden": "true" }),
     (t == null ? void 0 : t.emoji) && /* @__PURE__ */ l("span", { "aria-hidden": "true", children: t.emoji }),
     e
   ] });
 }
-function Oi(e) {
-  var qe, Ee, j, C, A, I;
-  const { api: t, workspace: n, active: a, preferences: r } = e, i = n.id, o = ya(), { data: s, failure: c, busy: u, refresh: p, reload: d } = Ma(
+function _s(e) {
+  var ve, be, xe, I, A, y;
+  const { api: t, workspace: n, active: a, preferences: r } = e, i = n.id, o = Ba(), { data: s, failure: c, busy: u, refresh: p, reload: d } = Va(
     t,
     a,
     String(i),
     i,
-    () => li(t, i),
-    () => mn(t, { workspaceId: i, manual: !0 }),
-    (z, $) => ({ ...z, index: $[String(i)] ?? z.index })
-  ), f = vn(d), [m, h] = Si(), x = (s == null ? void 0 : s.workspace.columns) ?? n.columns, { laneSort: k, hideEmptyLanes: v } = r, q = Oe(() => {
-    const z = ui(x, (s == null ? void 0 : s.tickets) ?? []);
-    for (const $ of x)
-      k[`${i}:${$.id}`] === "title" && z[$.id].sort((G, Q) => Mi.compare(G.title, Q.title));
-    return z;
-  }, [x, s, k, i]), [w, _] = S(!1), E = re(null), [b, M] = S(!1);
-  oe(() => {
-    M(!1);
-  }, [v]);
-  const y = x.filter((z) => q[z.id].length === 0).length, T = [
-    ...x.filter((z) => !v || b || q[z.id].length > 0),
-    ...q.repair.length > 0 ? [Na] : []
-  ], U = re(null), B = re(null), [Y, Z] = S({ start: !1, end: !1 }), ne = !!s && T.length > 0;
-  oe(() => {
-    const z = U.current;
-    if (!z) return;
-    const $ = () => {
-      const Q = Math.abs(z.scrollLeft) > 1, X = z.scrollWidth - z.clientWidth - Math.abs(z.scrollLeft) > 1;
-      Z((le) => le.start === Q && le.end === X ? le : { start: Q, end: X });
+    () => Xi(t, i),
+    () => _n(t, { workspaceId: i, manual: !0 }),
+    (b, L) => ({ ...b, index: L[String(i)] ?? b.index })
+  ), g = En(d), [m, h] = ks(), z = (s == null ? void 0 : s.workspace.columns) ?? n.columns, { laneSort: v, hideEmptyLanes: x } = r, _ = Be(() => {
+    const b = Vi(z, (s == null ? void 0 : s.tickets) ?? []);
+    for (const L of z)
+      v[`${i}:${L.id}`] === "title" && b[L.id].sort((Y, te) => qs.compare(Y.title, te.title));
+    return b;
+  }, [z, s, v, i]), [w, q] = T(!1), R = ae(null), [k, N] = T(!1);
+  ue(() => {
+    N(!1);
+  }, [x]);
+  const C = z.filter((b) => _[b.id].length === 0).length, D = [
+    ...z.filter((b) => !x || k || _[b.id].length > 0),
+    ..._.repair.length > 0 ? [Ha] : []
+  ], U = ae(null), B = ae(null), [V, Z] = T({ start: !1, end: !1 }), se = !!s && D.length > 0;
+  ue(() => {
+    const b = U.current;
+    if (!b) return;
+    const L = () => {
+      const te = Math.abs(b.scrollLeft) > 1, Q = b.scrollWidth - b.clientWidth - Math.abs(b.scrollLeft) > 1;
+      Z((he) => he.start === te && he.end === Q ? he : { start: te, end: Q });
     };
-    $(), z.addEventListener("scroll", $, { passive: !0 });
-    const G = typeof ResizeObserver > "u" ? null : new ResizeObserver($);
-    return G == null || G.observe(z), () => {
-      z.removeEventListener("scroll", $), G == null || G.disconnect();
+    L(), b.addEventListener("scroll", L, { passive: !0 });
+    const Y = typeof ResizeObserver > "u" ? null : new ResizeObserver(L);
+    return Y == null || Y.observe(b), () => {
+      b.removeEventListener("scroll", L), Y == null || Y.disconnect();
     };
-  }, [ne, T.length]);
-  const [P, R] = S(null), [L, D] = S(null), [N, J] = S(null), H = re(null);
-  oe(() => {
-    var z;
-    N && ((z = H.current) == null || z.focus());
-  }, [N]);
-  const [V, ue] = S(!1), ce = !a || !!c || u || f.pending || V || !!$e(s == null ? void 0 : s.index), [he, ae] = S(""), ze = ((qe = x.find((z) => z.id === he)) == null ? void 0 : qe.id) ?? ((Ee = s == null ? void 0 : s.index.maintenance) == null ? void 0 : Ee[0]) ?? x[0].id, [ke, F] = S(!1), [W, de] = S(!1), [De, ee] = S(!1), pe = s ? [s.index] : [], se = Ye((z) => {
-    ae(z), ee(!0);
-  }, []), [Ae, xe] = S(null);
-  oe(() => {
-    var $;
-    if (!Ae || ce || !s) return;
-    const z = Array.from((($ = U.current) == null ? void 0 : $.querySelectorAll("[data-note-path]")) ?? []).find((G) => G.dataset.notePath === Ae);
-    z == null || z.focus(), xe(null);
-  }, [Ae, ce, s]);
-  const K = (z, $, G) => {
-    var X;
-    if (ce || $e(s == null ? void 0 : s.index, z) || !s || (X = s.index.maintenance) != null && X.includes($)) return;
-    const Q = k[`${i}:${$}`] === "title";
-    Q && z.lane === $ || f.run(() => ki(t, i, qi(s.tickets, z, $, Q ? void 0 : G))).then((le) => {
+  }, [se, D.length]);
+  const [J, E] = T(null), [O, S] = T(null), [P, K] = T(null), ee = ae(null);
+  ue(() => {
+    var b;
+    P && ((b = ee.current) == null || b.focus());
+  }, [P]);
+  const [W, oe] = T(!1), re = !a || !!c || u || g.pending || W || !!Pe(s == null ? void 0 : s.index), [pe, M] = T(""), ce = ((ve = z.find((b) => b.id === pe)) == null ? void 0 : ve.id) ?? ((be = s == null ? void 0 : s.index.maintenance) == null ? void 0 : be[0]) ?? z[0].id, [le, F] = T(!1), [X, me] = T(!1), [Me, ie] = T(!1), qe = s ? [s.index] : [], de = je((b) => {
+    M(b), ie(!0);
+  }, []), [ke, ge] = T(null);
+  ue(() => {
+    var L;
+    if (!ke || re || !s) return;
+    const b = Array.from(((L = U.current) == null ? void 0 : L.querySelectorAll("[data-note-path]")) ?? []).find((Y) => Y.dataset.notePath === ke);
+    b == null || b.focus(), ge(null);
+  }, [ke, re, s]);
+  const G = (b, L, Y) => {
+    var Q;
+    if (re || Pe(s == null ? void 0 : s.index, b) || !s || (Q = s.index.maintenance) != null && Q.includes(L)) return;
+    const te = v[`${i}:${L}`] === "title";
+    te && b.lane === L || g.run(() => ls(t, i, ds(s.tickets, b, L, te ? void 0 : Y))).then((he) => {
       var Ve;
-      if (!le) return;
-      xe(z.path);
-      const we = ((Ve = x.find((wt) => wt.id === $)) == null ? void 0 : Ve.label) ?? $;
-      h(z.lane === $ ? `Reordered “${z.title}”.` : `Moved “${z.title}” to ${we}.`);
+      if (!he) return;
+      ge(b.path);
+      const Ce = ((Ve = z.find((qt) => qt.id === L)) == null ? void 0 : Ve.label) ?? L;
+      h(b.lane === L ? `Reordered “${b.title}”.` : `Moved “${b.title}” to ${Ce}.`);
     });
-  }, Fe = (z) => () => {
-    f.clear(), h(z), J(null), d();
-  }, ge = (z, $) => {
-    var X;
-    const G = B.current;
-    if (ce || !G || $ === "repair" || G.lane === $ && k[`${i}:${$}`] === "title") return;
-    z.preventDefault(), z.stopPropagation();
-    const Q = ((X = z.target.closest("li[data-ticket-path]")) == null ? void 0 : X.getAttribute("data-ticket-path")) ?? void 0;
-    R((le) => (le == null ? void 0 : le.lane) === $ && le.before === Q ? le : { lane: $, before: Q });
-  }, ie = (z, $, G) => {
-    z.preventDefault(), z.stopPropagation();
-    const Q = B.current;
-    if (B.current = null, R(null), !Q || (G == null ? void 0 : G.path) === Q.path) return;
-    const X = G && k[`${i}:${$}`] !== "title" ? q[$].filter((le) => le.path !== Q.path).findIndex((le) => le.path === G.path) : void 0;
-    X !== void 0 && X < 0 || K(Q, $, X);
-  }, Se = (z) => {
-    var Ve, wt;
-    const $ = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"], G = z.target;
-    if (!G.hasAttribute("data-lane")) return;
-    const Q = Number(G.dataset.lane), X = Number(G.dataset.index);
-    if (!$.includes(z.key) || Number.isNaN(Q) || Number.isNaN(X)) return;
-    let le = Q, we = X;
-    if (z.key === "ArrowUp" && (we = Math.max(0, X - 1)), z.key === "ArrowDown" && (we = X + 1), z.key === "Home" && (we = 0), z.key === "End" && (we = Number.MAX_SAFE_INTEGER), z.key === "ArrowLeft" || z.key === "ArrowRight") {
-      const Hr = z.key === "ArrowLeft" ? -1 : 1;
+  }, Ne = (b) => () => {
+    g.clear(), h(b), K(null), d();
+  }, $ = (b, L) => {
+    var Q;
+    const Y = B.current;
+    if (re || !Y || L === "repair" || Y.lane === L && v[`${i}:${L}`] === "title") return;
+    b.preventDefault(), b.stopPropagation();
+    const te = ((Q = b.target.closest("li[data-ticket-path]")) == null ? void 0 : Q.getAttribute("data-ticket-path")) ?? void 0;
+    E((he) => (he == null ? void 0 : he.lane) === L && he.before === te ? he : { lane: L, before: te });
+  }, H = (b, L, Y) => {
+    b.preventDefault(), b.stopPropagation();
+    const te = B.current;
+    if (B.current = null, E(null), !te || (Y == null ? void 0 : Y.path) === te.path) return;
+    const Q = Y && v[`${i}:${L}`] !== "title" ? _[L].filter((he) => he.path !== te.path).findIndex((he) => he.path === Y.path) : void 0;
+    Q !== void 0 && Q < 0 || G(te, L, Q);
+  }, fe = (b) => {
+    var Ve, qt;
+    const L = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"], Y = b.target;
+    if (!Y.hasAttribute("data-lane")) return;
+    const te = Number(Y.dataset.lane), Q = Number(Y.dataset.index);
+    if (!L.includes(b.key) || Number.isNaN(te) || Number.isNaN(Q)) return;
+    let he = te, Ce = Q;
+    if (b.key === "ArrowUp" && (Ce = Math.max(0, Q - 1)), b.key === "ArrowDown" && (Ce = Q + 1), b.key === "Home" && (Ce = 0), b.key === "End" && (Ce = Number.MAX_SAFE_INTEGER), b.key === "ArrowLeft" || b.key === "ArrowRight") {
+      const ci = b.key === "ArrowLeft" ? -1 : 1;
       do
-        le += Hr;
-      while (le >= 0 && le < T.length && q[T[le].id].length === 0);
-      if (le < 0 || le >= T.length) return;
+        he += ci;
+      while (he >= 0 && he < D.length && _[D[he].id].length === 0);
+      if (he < 0 || he >= D.length) return;
     }
-    we = Math.min(we, q[T[le].id].length - 1), z.preventDefault(), (wt = (Ve = U.current) == null ? void 0 : Ve.querySelector(`[data-lane="${le}"][data-index="${we}"]`)) == null || wt.focus();
+    Ce = Math.min(Ce, _[D[he].id].length - 1), b.preventDefault(), (qt = (Ve = U.current) == null ? void 0 : Ve.querySelector(`[data-lane="${he}"][data-index="${Ce}"]`)) == null || qt.focus();
   };
-  return /* @__PURE__ */ g("div", { className: "qz-stack", children: [
-    /* @__PURE__ */ g("div", { className: "qz-toolbar", children: [
-      /* @__PURE__ */ g("div", { className: "qz-actions", children: [
-        /* @__PURE__ */ g(
+  return /* @__PURE__ */ f("div", { className: "qz-stack", children: [
+    /* @__PURE__ */ f("div", { className: "qz-toolbar", children: [
+      /* @__PURE__ */ f("div", { className: "qz-actions", children: [
+        /* @__PURE__ */ f(
           "button",
           {
             type: "button",
             className: "qz-button",
             "data-variant": "primary",
-            "aria-expanded": N === "create",
+            "aria-expanded": P === "create",
             onClick: () => {
-              _(!1), J(N === "create" ? null : "create");
+              q(!1), K(P === "create" ? null : "create");
             },
-            disabled: f.pending || V,
+            disabled: g.pending || W,
             children: [
-              /* @__PURE__ */ l(te, { name: "plus" }),
+              /* @__PURE__ */ l(ne, { name: "plus" }),
               "New ticket"
             ]
           }
         ),
-        /* @__PURE__ */ g(
+        /* @__PURE__ */ f(
           "button",
           {
             type: "button",
             className: "qz-button",
-            "aria-expanded": N === "promote",
+            "aria-expanded": P === "promote",
             onClick: () => {
-              _(!1), J(N === "promote" ? null : "promote");
+              q(!1), K(P === "promote" ? null : "promote");
             },
-            disabled: f.pending || V,
+            disabled: g.pending || W,
             children: [
-              /* @__PURE__ */ l(te, { name: "note" }),
+              /* @__PURE__ */ l(ne, { name: "note" }),
               "Use existing note"
             ]
           }
         )
       ] }),
-      /* @__PURE__ */ g("div", { className: "qz-actions", children: [
-        /* @__PURE__ */ g(
+      /* @__PURE__ */ f("div", { className: "qz-actions", children: [
+        /* @__PURE__ */ f(
           "button",
           {
-            ref: E,
+            ref: R,
             type: "button",
             className: "qz-button",
             "data-variant": "quiet",
             "aria-expanded": w,
             "aria-controls": `qz-board-view-${i}`,
             onClick: () => {
-              J(null), _((z) => !z);
+              K(null), q((b) => !b);
             },
-            onKeyDown: (z) => {
-              z.key === "Escape" && w && (z.stopPropagation(), _(!1));
+            onKeyDown: (b) => {
+              b.key === "Escape" && w && (b.stopPropagation(), q(!1));
             },
             children: [
-              /* @__PURE__ */ l(te, { name: "settings" }),
+              /* @__PURE__ */ l(ne, { name: "settings" }),
               "View"
             ]
           }
         ),
-        /* @__PURE__ */ l(ti, { label: "More actions", children: (z) => /* @__PURE__ */ g(ve, { children: [
+        /* @__PURE__ */ l(ji, { label: "More actions", children: (b) => /* @__PURE__ */ f(ye, { children: [
           /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => {
-            z(), e.onSettings();
+            b(), e.onSettings();
           }, children: "Customize columns" }),
           /* @__PURE__ */ l(
             "button",
@@ -810,20 +1265,22 @@ function Oi(e) {
               type: "button",
               className: "qz-button",
               "data-variant": "quiet",
-              disabled: ce,
+              disabled: re,
               onClick: () => {
-                z(), ee(!0);
+                b(), ie(!0);
               },
               children: "Rebalance…"
             }
           ),
-          /* @__PURE__ */ g("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => {
-            z(), o(Da);
+          /* @__PURE__ */ f("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => {
+            b(), o(Za);
           }, children: [
-            /* @__PURE__ */ l(te, { name: "external" }),
+            /* @__PURE__ */ l(ne, { name: "external" }),
             "Open Kiro Notes"
           ] }),
-          /* @__PURE__ */ l(pn, { workspace: (s == null ? void 0 : s.workspace) ?? n, variant: "quiet", onOpen: z })
+          /* @__PURE__ */ l(Wa, { workspace: (s == null ? void 0 : s.workspace) ?? n, variant: "quiet", onAsk: () => {
+            b(), e.onAskChat((s == null ? void 0 : s.workspace) ?? n);
+          } })
         ] }) })
       ] })
     ] }),
@@ -834,217 +1291,217 @@ function Oi(e) {
         className: "qz-panel-surface qz-board-view-panel",
         "aria-label": "Board view settings",
         hidden: !w,
-        onKeyDown: (z) => {
-          var $;
-          z.key === "Escape" && (z.stopPropagation(), _(!1), ($ = E.current) == null || $.focus());
+        onKeyDown: (b) => {
+          var L;
+          b.key === "Escape" && (b.stopPropagation(), q(!1), (L = R.current) == null || L.focus());
         },
-        children: /* @__PURE__ */ l($a, { preferences: r, onPreferencesChange: e.onPreferencesChange, workspace: (s == null ? void 0 : s.workspace) ?? n })
+        children: /* @__PURE__ */ l(ar, { preferences: r, onPreferencesChange: e.onPreferencesChange, workspace: (s == null ? void 0 : s.workspace) ?? n })
       }
     ),
-    ["create", "promote"].map((z) => /* @__PURE__ */ l("div", { hidden: N !== z, children: /* @__PURE__ */ l(Li, { mode: z, api: t, workspace: n, columns: x, firstField: N === z ? H : void 0, disabled: !a || !!c || u || f.pending || !!$e(s == null ? void 0 : s.index), maintenance: (s == null ? void 0 : s.index.maintenance) ?? [], onBusy: ue, onChanged: Fe(z === "create" ? "Ticket created. It is in the first column." : "Note added to the board."), onClose: () => J(null), onMaintenanceNeeded: se }) }, z)),
-    /* @__PURE__ */ g("div", { className: "qz-toolbar qz-board-meta", children: [
-      s && /* @__PURE__ */ g("span", { className: "qz-result-count", children: [
+    ["create", "promote"].map((b) => /* @__PURE__ */ l("div", { hidden: P !== b, children: /* @__PURE__ */ l(Es, { mode: b, api: t, workspace: n, columns: z, firstField: P === b ? ee : void 0, disabled: !a || !!c || u || g.pending || !!Pe(s == null ? void 0 : s.index), maintenance: (s == null ? void 0 : s.index.maintenance) ?? [], onBusy: oe, onChanged: Ne(b === "create" ? "Ticket created. It is in the first column." : "Note added to the board."), onClose: () => K(null), onMaintenanceNeeded: de }) }, b)),
+    /* @__PURE__ */ f("div", { className: "qz-toolbar qz-board-meta", children: [
+      s && /* @__PURE__ */ f("span", { className: "qz-result-count", children: [
         s.tickets.length,
         " ",
         s.tickets.length === 1 ? "ticket" : "tickets"
       ] }),
-      /* @__PURE__ */ g("div", { className: "qz-actions", children: [
-        s && v && y > 0 && /* @__PURE__ */ l(
+      /* @__PURE__ */ f("div", { className: "qz-actions", children: [
+        s && x && C > 0 && /* @__PURE__ */ l(
           "button",
           {
             type: "button",
             className: "qz-button",
             "data-variant": "quiet",
-            "aria-expanded": b,
-            onClick: () => M((z) => !z),
-            children: b ? "Hide empty columns" : `Show empty columns (${y})`
+            "aria-expanded": k,
+            onClick: () => N((b) => !b),
+            children: k ? "Hide empty columns" : `Show empty columns (${C})`
           }
         ),
-        /* @__PURE__ */ l(Ia, { statuses: pe }),
-        /* @__PURE__ */ g("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => void p(), disabled: u || f.pending, children: [
-          /* @__PURE__ */ l(te, { name: "refresh" }),
+        /* @__PURE__ */ l(Qa, { statuses: qe }),
+        /* @__PURE__ */ f("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => void p(), disabled: u || g.pending, children: [
+          /* @__PURE__ */ l(ne, { name: "refresh" }),
           "Refresh"
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ l(Oa, { statuses: pe, names: [n.name], onSettings: e.onSettings }),
-    /* @__PURE__ */ l(me, { failure: c }),
-    /* @__PURE__ */ l(me, { failure: f.failure }),
-    m && !f.failure && /* @__PURE__ */ g("p", { className: "qz-success", role: "status", children: [
-      /* @__PURE__ */ l(te, { name: "check" }),
+    /* @__PURE__ */ l(er, { statuses: qe, names: [n.name], onSettings: e.onSettings }),
+    /* @__PURE__ */ l(we, { failure: c }),
+    /* @__PURE__ */ l(we, { failure: g.failure }),
+    m && !g.failure && /* @__PURE__ */ f("p", { className: "qz-success", role: "status", children: [
+      /* @__PURE__ */ l(ne, { name: "check" }),
       m
     ] }),
-    $e(s == null ? void 0 : s.index) && s && /* @__PURE__ */ l("div", { role: "note", className: "qz-notice", children: $e(s.index) }),
-    De || ((j = f.failure) == null ? void 0 : j.code) === "rank_exhausted" || ((C = f.failure) == null ? void 0 : C.code) === "maintenance_pending" || (A = s == null ? void 0 : s.index.maintenance) != null && A.length ? /* @__PURE__ */ g("div", { className: "qz-notice qz-stack", children: [
+    Pe(s == null ? void 0 : s.index) && s && /* @__PURE__ */ l("div", { role: "note", className: "qz-notice", children: Pe(s.index) }),
+    Me || ((xe = g.failure) == null ? void 0 : xe.code) === "rank_exhausted" || ((I = g.failure) == null ? void 0 : I.code) === "maintenance_pending" || (A = s == null ? void 0 : s.index.maintenance) != null && A.length ? /* @__PURE__ */ f("div", { className: "qz-notice qz-stack", children: [
       /* @__PURE__ */ l("p", { children: "Rebalance a column to restore space between card positions. Progress is saved if interrupted." }),
-      /* @__PURE__ */ g("div", { className: "qz-actions", children: [
-        /* @__PURE__ */ l("select", { className: "qz-input", "aria-label": "Column to rebalance", value: ze, onChange: (z) => ae(z.target.value), children: x.map((z) => /* @__PURE__ */ l("option", { value: z.id, children: z.label }, z.id)) }),
-        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", onClick: () => F(!0), disabled: !a || f.pending || !!(s != null && s.index.writeBlocked), children: "Review column…" })
+      /* @__PURE__ */ f("div", { className: "qz-actions", children: [
+        /* @__PURE__ */ l("select", { className: "qz-input", "aria-label": "Column to rebalance", value: ce, onChange: (b) => M(b.target.value), children: z.map((b) => /* @__PURE__ */ l("option", { value: b.id, children: b.label }, b.id)) }),
+        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", onClick: () => F(!0), disabled: !a || g.pending || !!(s != null && s.index.writeBlocked), children: "Review column…" })
       ] }),
-      ke && /* @__PURE__ */ g(ht, { label: "Rebalance column", className: "qz-stack", onCancel: () => F(!1), children: [
+      le && /* @__PURE__ */ f(lt, { label: "Rebalance column", className: "qz-stack", onCancel: () => F(!1), children: [
         /* @__PURE__ */ l("p", { children: "Update ordering in each note of this column? Other editors may see progress before all files finish." }),
-        !!((I = s == null ? void 0 : s.index.maintenance) != null && I.includes(ze)) && /* @__PURE__ */ g("label", { className: "qz-check-label", children: [
-          /* @__PURE__ */ l("input", { type: "checkbox", checked: W, onChange: (z) => de(z.target.checked), disabled: f.pending }),
+        !!((y = s == null ? void 0 : s.index.maintenance) != null && y.includes(ce)) && /* @__PURE__ */ f("label", { className: "qz-check-label", children: [
+          /* @__PURE__ */ l("input", { type: "checkbox", checked: X, onChange: (b) => me(b.target.checked), disabled: g.pending }),
           "Keep the latest note contents and resume ordering after an external edit"
         ] }),
-        /* @__PURE__ */ g("div", { className: "qz-actions", children: [
-          /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: !a || f.pending || !!(s != null && s.index.writeBlocked), onClick: () => void f.run(() => wi(t, i, ze, W)).then((z) => {
-            z && (F(!1), de(!1));
+        /* @__PURE__ */ f("div", { className: "qz-actions", children: [
+          /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: !a || g.pending || !!(s != null && s.index.writeBlocked), onClick: () => void g.run(() => us(t, i, ce, X)).then((b) => {
+            b && (F(!1), me(!1));
           }), children: "Rebalance column" }),
-          /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: f.pending, onClick: () => F(!1), children: "Cancel" })
+          /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: g.pending, onClick: () => F(!1), children: "Cancel" })
         ] })
       ] })
     ] }) : null,
-    L && /* @__PURE__ */ g(ht, { label: "Remove ticket", className: "qz-notice qz-stack", onCancel: () => D(null), children: [
-      /* @__PURE__ */ g("p", { children: [
+    O && /* @__PURE__ */ f(lt, { label: "Remove ticket", className: "qz-notice qz-stack", onCancel: () => S(null), children: [
+      /* @__PURE__ */ f("p", { children: [
         "Remove “",
-        L.title,
+        O.title,
         "” from the board? Its note and TODOs will remain."
       ] }),
-      /* @__PURE__ */ g("div", { className: "qz-actions", children: [
+      /* @__PURE__ */ f("div", { className: "qz-actions", children: [
         /* @__PURE__ */ l(
           "button",
           {
             type: "button",
             className: "qz-button qz-destructive",
-            disabled: f.pending,
+            disabled: g.pending,
             onClick: () => {
-              const z = L;
-              D(null), f.run(() => Ri(t, i, z)).then(($) => {
-                $ && h(`Removed “${z.title}” from the board. The note is untouched.`);
+              const b = O;
+              S(null), g.run(() => gs(t, i, b)).then((L) => {
+                L && h(`Removed “${b.title}” from the board. The note is untouched.`);
               });
             },
             children: "Remove ticket"
           }
         ),
-        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => D(null), children: "Cancel" })
+        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => S(null), children: "Cancel" })
       ] })
     ] }),
     !s && !c && /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading the board…" }),
-    s && s.tickets.length === 0 && s.index.state !== "scanning" && /* @__PURE__ */ g("div", { className: "qz-empty", children: [
-      /* @__PURE__ */ l("span", { className: "qz-empty-icon", children: /* @__PURE__ */ l(te, { name: "board" }) }),
-      /* @__PURE__ */ g("h3", { children: [
+    s && s.tickets.length === 0 && s.index.state !== "scanning" && /* @__PURE__ */ f("div", { className: "qz-empty", children: [
+      /* @__PURE__ */ l("span", { className: "qz-empty-icon", children: /* @__PURE__ */ l(ne, { name: "board" }) }),
+      /* @__PURE__ */ f("h3", { children: [
         "No tickets in “",
         n.name,
         "” yet"
       ] }),
       /* @__PURE__ */ l("p", { children: "Create a ticket, or turn an existing note into one." }),
-      /* @__PURE__ */ g("div", { className: "qz-actions", children: [
-        /* @__PURE__ */ g("button", { type: "button", className: "qz-button", "data-variant": "primary", disabled: f.pending || V, onClick: () => J("create"), children: [
-          /* @__PURE__ */ l(te, { name: "plus" }),
+      /* @__PURE__ */ f("div", { className: "qz-actions", children: [
+        /* @__PURE__ */ f("button", { type: "button", className: "qz-button", "data-variant": "primary", disabled: g.pending || W, onClick: () => K("create"), children: [
+          /* @__PURE__ */ l(ne, { name: "plus" }),
           "New ticket"
         ] }),
-        /* @__PURE__ */ g("button", { type: "button", className: "qz-button", disabled: f.pending || V, onClick: () => J("promote"), children: [
-          /* @__PURE__ */ l(te, { name: "note" }),
+        /* @__PURE__ */ f("button", { type: "button", className: "qz-button", disabled: g.pending || W, onClick: () => K("promote"), children: [
+          /* @__PURE__ */ l(ne, { name: "note" }),
           "Use existing note"
         ] })
       ] })
     ] }),
-    s && T.length > 0 && /* @__PURE__ */ l("p", { className: "qz-muted qz-board-hint", children: "Tip: focus a card title, then use the arrow keys to move between cards. Scroll sideways for more columns." }),
-    s && T.length > 0 && /* @__PURE__ */ l("div", { className: "qz-board-wrap", "data-more-start": Y.start || void 0, "data-more-end": Y.end || void 0, children: /* @__PURE__ */ l("div", { ref: U, className: "qz-board", "data-density": r.boardDensity, tabIndex: 0, onKeyDown: Se, "aria-label": `Board of ${n.name}`, role: "group", children: T.map(({ id: z, label: $, color: G }, Q) => /* @__PURE__ */ g(
+    s && D.length > 0 && /* @__PURE__ */ l("p", { className: "qz-muted qz-board-hint", children: "Tip: focus a card title, then use the arrow keys to move between cards. Scroll sideways for more columns." }),
+    s && D.length > 0 && /* @__PURE__ */ l("div", { className: "qz-board-wrap", "data-more-start": V.start || void 0, "data-more-end": V.end || void 0, children: /* @__PURE__ */ l("div", { ref: U, className: "qz-board", "data-density": r.boardDensity, tabIndex: 0, onKeyDown: fe, "aria-label": `Board of ${n.name}`, role: "group", children: D.map(({ id: b, label: L, color: Y }, te) => /* @__PURE__ */ f(
       "section",
       {
-        "aria-label": $,
+        "aria-label": L,
         className: "qz-lane",
-        "data-lane-status": z,
-        style: Ii(G),
-        "data-drop-target": (P == null ? void 0 : P.lane) === z || void 0,
-        onDragOver: (X) => ge(X, z),
-        onDragLeave: (X) => {
-          X.relatedTarget instanceof Node && X.currentTarget.contains(X.relatedTarget) || R((le) => (le == null ? void 0 : le.lane) === z ? null : le);
+        "data-lane-status": b,
+        style: ys(Y),
+        "data-drop-target": (J == null ? void 0 : J.lane) === b || void 0,
+        onDragOver: (Q) => $(Q, b),
+        onDragLeave: (Q) => {
+          Q.relatedTarget instanceof Node && Q.currentTarget.contains(Q.relatedTarget) || E((he) => (he == null ? void 0 : he.lane) === b ? null : he);
         },
-        onDrop: (X) => {
-          z !== "repair" && ie(X, z);
+        onDrop: (Q) => {
+          b !== "repair" && H(Q, b);
         },
         children: [
-          /* @__PURE__ */ g("h3", { className: "qz-lane-heading", children: [
+          /* @__PURE__ */ f("h3", { className: "qz-lane-heading", children: [
             /* @__PURE__ */ l("span", { className: "qz-dot", "aria-hidden": "true" }),
-            $,
-            /* @__PURE__ */ l("span", { className: "qz-count", children: q[z].length })
+            L,
+            /* @__PURE__ */ l("span", { className: "qz-count", children: _[b].length })
           ] }),
-          z === "repair" && /* @__PURE__ */ l("p", { className: "qz-lane-help qz-muted", children: "Choose a column for tickets with an old status. Open a note to fix other ticket details." }),
-          q[z].length === 0 && /* @__PURE__ */ l("p", { className: "qz-lane-empty", children: "No tickets" }),
-          /* @__PURE__ */ l("ul", { className: "qz-cards", children: q[z].map((X, le) => /* @__PURE__ */ l(
+          b === "repair" && /* @__PURE__ */ l("p", { className: "qz-lane-help qz-muted", children: "Choose a column for tickets with an old status. Open a note to fix other ticket details." }),
+          _[b].length === 0 && /* @__PURE__ */ l("p", { className: "qz-lane-empty", children: "No tickets" }),
+          /* @__PURE__ */ l("ul", { className: "qz-cards", children: _[b].map((Q, he) => /* @__PURE__ */ l(
             "li",
             {
-              "data-ticket-path": X.path,
-              "data-drop-before": (P == null ? void 0 : P.lane) === z && P.before === X.path || void 0,
-              draggable: !ce && !$e(s.index, X),
-              onDragStart: (we) => {
-                B.current = X, we.dataTransfer.setData("text/plain", X.path), we.dataTransfer.effectAllowed = "move";
+              "data-ticket-path": Q.path,
+              "data-drop-before": (J == null ? void 0 : J.lane) === b && J.before === Q.path || void 0,
+              draggable: !re && !Pe(s.index, Q),
+              onDragStart: (Ce) => {
+                B.current = Q, Ce.dataTransfer.setData("text/plain", Q.path), Ce.dataTransfer.effectAllowed = "move";
               },
               onDragEnd: () => {
-                B.current = null, R(null);
+                B.current = null, E(null);
               },
-              onDrop: (we) => {
-                z !== "repair" && ie(we, z, X);
+              onDrop: (Ce) => {
+                b !== "repair" && H(Ce, b, Q);
               },
               children: /* @__PURE__ */ l(
-                $i,
+                Rs,
                 {
-                  ticket: X,
-                  lane: Q,
-                  index: le,
-                  columns: x,
-                  onOpen: () => e.onOpenNote({ workspaceId: i, path: X.path }),
-                  disabled: ce || !!$e(s.index, X),
+                  ticket: Q,
+                  lane: te,
+                  index: he,
+                  columns: z,
+                  onOpen: () => e.onOpenNote({ workspaceId: i, path: Q.path }),
+                  disabled: re || !!Pe(s.index, Q),
                   maintenance: s.index.maintenance ?? [],
-                  canReorder: k[`${i}:${z}`] !== "title",
+                  canReorder: v[`${i}:${b}`] !== "title",
                   fields: r.boardFields,
                   folder: n.name,
                   folderAppearance: r.folderAppearance[String(i)],
-                  onMove: (we, Ve) => K(X, we, Ve),
-                  onDemote: () => D(X),
-                  count: q[z].length
+                  onMove: (Ce, Ve) => G(Q, Ce, Ve),
+                  onDemote: () => S(Q),
+                  count: _[b].length
                 }
               )
             },
-            X.path
+            Q.path
           )) })
         ]
       },
-      z
+      b
     )) }) })
   ] });
 }
-function Bi(e) {
+function Cs(e) {
   const t = e.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
   return t ? `tickets/${t}.md` : "";
 }
-function Li(e) {
-  const [t, n] = S(""), [a, r] = S(!1), [i, o] = S(""), [s, c] = S(""), [u, p] = S(""), d = (e.columns.find((P) => P.id === u) ?? e.columns[0]).id, [f, m] = S(null), [h, x] = S(null), [k, v] = S(!1), q = re(0), w = re(!0);
-  oe(() => (w.current = !0, () => {
-    w.current = !1, q.current++;
+function Es(e) {
+  const [t, n] = T(""), [a, r] = T(!1), [i, o] = T(""), [s, c] = T(""), [u, p] = T(""), d = (e.columns.find((J) => J.id === u) ?? e.columns[0]).id, [g, m] = T(null), [h, z] = T(null), [v, x] = T(!1), _ = ae(0), w = ae(!0);
+  ue(() => (w.current = !0, () => {
+    w.current = !1, _.current++;
   }), []);
-  const _ = vn(e.onChanged);
-  oe(() => (e.onBusy(_.pending), () => e.onBusy(!1)), [_.pending, e.onBusy]);
-  const E = e.disabled || _.pending || k, b = e.maintenance.includes(d);
-  oe(() => {
-    var P, R;
-    (((P = _.failure) == null ? void 0 : P.code) === "rank_exhausted" || ((R = _.failure) == null ? void 0 : R.code) === "maintenance_pending") && e.onMaintenanceNeeded(d);
-  }, [_.failure, e.onMaintenanceNeeded, d]);
-  const M = () => {
-    q.current++, v(!1), n(""), r(!1), o(""), c(""), m(null), x(null), e.onClose();
-  }, y = t.trim().endsWith(".md") ? t.trim() : `${t.trim()}.md`, T = async () => {
-    const P = ++q.current;
-    v(!0), x(null), m(null);
+  const q = En(e.onChanged);
+  ue(() => (e.onBusy(q.pending), () => e.onBusy(!1)), [q.pending, e.onBusy]);
+  const R = e.disabled || q.pending || v, k = e.maintenance.includes(d);
+  ue(() => {
+    var J, E;
+    (((J = q.failure) == null ? void 0 : J.code) === "rank_exhausted" || ((E = q.failure) == null ? void 0 : E.code) === "maintenance_pending") && e.onMaintenanceNeeded(d);
+  }, [q.failure, e.onMaintenanceNeeded, d]);
+  const N = () => {
+    _.current++, x(!1), n(""), r(!1), o(""), c(""), m(null), z(null), e.onClose();
+  }, C = t.trim().endsWith(".md") ? t.trim() : `${t.trim()}.md`, D = async () => {
+    const J = ++_.current;
+    x(!0), z(null), m(null);
     try {
-      const R = await _e(an(e.api, e.workspace.id, y));
-      w.current && P === q.current && m(R);
-    } catch (R) {
-      w.current && P === q.current && x(Ce(R));
+      const E = await Ee(dn(e.api, e.workspace.id, C));
+      w.current && J === _.current && m(E);
+    } catch (E) {
+      w.current && J === _.current && z(De(E));
     } finally {
-      w.current && P === q.current && v(!1);
+      w.current && J === _.current && x(!1);
     }
   }, U = async () => {
-    await _.run(() => e.mode === "create" ? vi(e.api, e.workspace.id, { path: y, title: i.trim(), body: s, status: d }) : zi(e.api, e.workspace.id, f, d)) && w.current && (n(""), r(!1), o(""), c(""), m(null), e.onClose());
-  }, B = e.mode === "create", Y = B ? "New ticket" : "Use existing note", Z = !E && !b && !!t.trim() && (B ? !!i.trim() : !!f), ne = B ? i.trim() ? t.trim() ? "" : "Enter a note path" : "Enter a title" : t.trim() ? f ? "" : "Preview the note first" : "Enter the note’s path";
-  return /* @__PURE__ */ g("section", { className: "qz-panel-surface qz-ticket-form", "aria-label": Y, children: [
-    /* @__PURE__ */ l("h3", { children: Y }),
-    /* @__PURE__ */ g("form", { className: "qz-stack", onSubmit: (P) => {
-      P.preventDefault(), Z && U();
+    await q.run(() => e.mode === "create" ? ss(e.api, e.workspace.id, { path: C, title: i.trim(), body: s, status: d }) : os(e.api, e.workspace.id, g, d)) && w.current && (n(""), r(!1), o(""), c(""), m(null), e.onClose());
+  }, B = e.mode === "create", V = B ? "New ticket" : "Use existing note", Z = !R && !k && !!t.trim() && (B ? !!i.trim() : !!g), se = B ? i.trim() ? t.trim() ? "" : "Enter a note path" : "Enter a title" : t.trim() ? g ? "" : "Preview the note first" : "Enter the note’s path";
+  return /* @__PURE__ */ f("section", { className: "qz-panel-surface qz-ticket-form", "aria-label": V, children: [
+    /* @__PURE__ */ l("h3", { children: V }),
+    /* @__PURE__ */ f("form", { className: "qz-stack", onSubmit: (J) => {
+      J.preventDefault(), Z && U();
     }, children: [
-      B && /* @__PURE__ */ g("label", { className: "qz-field", children: [
+      B && /* @__PURE__ */ f("label", { className: "qz-field", children: [
         "Title",
         /* @__PURE__ */ l(
           "input",
@@ -1053,14 +1510,14 @@ function Li(e) {
             ref: e.firstField,
             placeholder: "Fix login",
             value: i,
-            disabled: _.pending,
-            onChange: (P) => {
-              o(P.target.value), a || n(Bi(P.target.value));
+            disabled: q.pending,
+            onChange: (J) => {
+              o(J.target.value), a || n(Cs(J.target.value));
             }
           }
         )
       ] }),
-      /* @__PURE__ */ g("label", { className: "qz-field", children: [
+      /* @__PURE__ */ f("label", { className: "qz-field", children: [
         "Note path in ",
         e.workspace.name,
         /* @__PURE__ */ l(
@@ -1070,75 +1527,75 @@ function Li(e) {
             ref: B ? void 0 : e.firstField,
             placeholder: "tickets/fix-login.md",
             value: t,
-            disabled: _.pending,
-            onChange: (P) => {
-              q.current++, v(!1), n(P.target.value), r(!!P.target.value), m(null);
+            disabled: q.pending,
+            onChange: (J) => {
+              _.current++, x(!1), n(J.target.value), r(!!J.target.value), m(null);
             }
           }
         ),
         B && !a && !!t && /* @__PURE__ */ l("span", { className: "qz-muted qz-field-hint", children: "Suggested from the title. Edit it to choose another location." })
       ] }),
-      B ? /* @__PURE__ */ g("label", { className: "qz-field", children: [
-        /* @__PURE__ */ g("span", { children: [
+      B ? /* @__PURE__ */ f("label", { className: "qz-field", children: [
+        /* @__PURE__ */ f("span", { children: [
           "Description ",
           /* @__PURE__ */ l("span", { className: "qz-muted", children: "· Optional Markdown" })
         ] }),
-        /* @__PURE__ */ l("textarea", { className: "qz-input", placeholder: "What needs to happen?", value: s, disabled: _.pending, onChange: (P) => c(P.target.value), rows: 4 })
-      ] }) : /* @__PURE__ */ g(ve, { children: [
-        /* @__PURE__ */ l("div", { className: "qz-actions", children: /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: E || !t.trim(), onClick: () => void T(), children: "Preview note" }) }),
-        f && /* @__PURE__ */ g(ve, { children: [
-          /* @__PURE__ */ l("pre", { className: "qz-mono qz-note-preview", children: f.content }),
+        /* @__PURE__ */ l("textarea", { className: "qz-input", placeholder: "What needs to happen?", value: s, disabled: q.pending, onChange: (J) => c(J.target.value), rows: 4 })
+      ] }) : /* @__PURE__ */ f(ye, { children: [
+        /* @__PURE__ */ l("div", { className: "qz-actions", children: /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: R || !t.trim(), onClick: () => void D(), children: "Preview note" }) }),
+        g && /* @__PURE__ */ f(ye, { children: [
+          /* @__PURE__ */ l("pre", { className: "qz-mono qz-note-preview", children: g.content }),
           /* @__PURE__ */ l("p", { className: "qz-muted", children: "The note’s content and existing properties are preserved." })
         ] })
       ] }),
-      (B || f) && /* @__PURE__ */ g("label", { className: "qz-field", children: [
+      (B || g) && /* @__PURE__ */ f("label", { className: "qz-field", children: [
         "Initial status",
-        /* @__PURE__ */ l("select", { className: "qz-input", value: d, disabled: _.pending, onChange: (P) => p(P.target.value), children: e.columns.map((P) => /* @__PURE__ */ l("option", { value: P.id, children: P.label }, P.id)) })
+        /* @__PURE__ */ l("select", { className: "qz-input", value: d, disabled: q.pending, onChange: (J) => p(J.target.value), children: e.columns.map((J) => /* @__PURE__ */ l("option", { value: J.id, children: J.label }, J.id)) })
       ] }),
-      b && /* @__PURE__ */ l("span", { className: "qz-notice", children: "Resume ordering maintenance for this column before adding a ticket." }),
-      /* @__PURE__ */ l(me, { failure: h }),
-      /* @__PURE__ */ l(me, { failure: _.failure }),
-      /* @__PURE__ */ g("div", { className: "qz-actions", children: [
+      k && /* @__PURE__ */ l("span", { className: "qz-notice", children: "Resume ordering maintenance for this column before adding a ticket." }),
+      /* @__PURE__ */ l(we, { failure: h }),
+      /* @__PURE__ */ l(we, { failure: q.failure }),
+      /* @__PURE__ */ f("div", { className: "qz-actions", children: [
         /* @__PURE__ */ l("button", { type: "submit", className: "qz-button", "data-variant": "primary", disabled: !Z, children: B ? "Create ticket" : "Add to board" }),
-        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: _.pending, onClick: M, children: "Cancel" }),
-        !Z && ne && /* @__PURE__ */ g("span", { className: "qz-muted qz-form-hint", children: [
-          ne,
+        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: q.pending, onClick: N, children: "Cancel" }),
+        !Z && se && /* @__PURE__ */ f("span", { className: "qz-muted qz-form-hint", children: [
+          se,
           " to continue."
         ] })
       ] })
     ] })
   ] });
 }
-function $i(e) {
-  const { ticket: t, fields: n, folderAppearance: a } = e, r = t.lane === "repair" ? "" : t.lane, i = a && (a.emoji || a.color !== "theme"), o = re(null);
-  return oe(() => {
+function Rs(e) {
+  const { ticket: t, fields: n, folderAppearance: a } = e, r = t.lane === "repair" ? "" : t.lane, i = a && (a.emoji || a.color !== "theme"), o = ae(null);
+  return ue(() => {
     const s = (c) => {
       const u = o.current;
       u != null && u.open && !(c.target instanceof Node && u.contains(c.target)) && (u.open = !1);
     };
     return document.addEventListener("mousedown", s), () => document.removeEventListener("mousedown", s);
-  }, []), /* @__PURE__ */ g("article", { className: "qz-ticket", children: [
-    /* @__PURE__ */ g("div", { className: "qz-ticket-content", children: [
-      /* @__PURE__ */ g("button", { type: "button", className: "qz-note-link", "data-lane": e.lane, "data-index": e.index, "data-note-path": t.path, "aria-label": `Open note: ${t.title}`, onClick: e.onOpen, children: [
+  }, []), /* @__PURE__ */ f("article", { className: "qz-ticket", children: [
+    /* @__PURE__ */ f("div", { className: "qz-ticket-content", children: [
+      /* @__PURE__ */ f("button", { type: "button", className: "qz-note-link", "data-lane": e.lane, "data-index": e.index, "data-note-path": t.path, "aria-label": `Open note: ${t.title}`, onClick: e.onOpen, children: [
         t.title,
-        /* @__PURE__ */ l(te, { name: "external" })
+        /* @__PURE__ */ l(ne, { name: "external" })
       ] }),
       n.path && /* @__PURE__ */ l("span", { className: "qz-mono qz-path", title: t.path, children: t.path }),
-      n.progress && t.todos.total > 0 && /* @__PURE__ */ g("div", { className: "qz-ticket-progress", children: [
+      n.progress && t.todos.total > 0 && /* @__PURE__ */ f("div", { className: "qz-ticket-progress", children: [
         /* @__PURE__ */ l("progress", { value: t.todos.done, max: t.todos.total, "aria-label": `Checklist progress for ${t.title}` }),
-        /* @__PURE__ */ g("span", { title: "Completed TODOs", children: [
+        /* @__PURE__ */ f("span", { title: "Completed TODOs", children: [
           t.todos.done,
           "/",
           t.todos.total
         ] })
       ] }),
-      n.badges && (i || t.diagnostics.length > 0) && /* @__PURE__ */ g("div", { className: "qz-actions qz-ticket-badges", children: [
-        i && /* @__PURE__ */ l(ja, { name: e.folder, appearance: a }),
+      n.badges && (i || t.diagnostics.length > 0) && /* @__PURE__ */ f("div", { className: "qz-actions qz-ticket-badges", children: [
+        i && /* @__PURE__ */ l(rr, { name: e.folder, appearance: a }),
         t.diagnostics.map((s) => /* @__PURE__ */ l("span", { className: "qz-badge", title: s.message, children: s.code.replace(/_/g, " ") }, s.code))
       ] })
     ] }),
-    /* @__PURE__ */ g("div", { className: "qz-ticket-footer", children: [
-      /* @__PURE__ */ l("div", { className: "qz-ticket-status", children: /* @__PURE__ */ g(
+    /* @__PURE__ */ f("div", { className: "qz-ticket-footer", children: [
+      /* @__PURE__ */ l("div", { className: "qz-ticket-status", children: /* @__PURE__ */ f(
         "select",
         {
           className: "qz-input",
@@ -1153,25 +1610,25 @@ function $i(e) {
           ]
         }
       ) }),
-      /* @__PURE__ */ g("details", { ref: o, className: "qz-ticket-actions", onKeyDown: (s) => {
+      /* @__PURE__ */ f("details", { ref: o, className: "qz-ticket-actions", onKeyDown: (s) => {
         var c, u;
         s.key !== "Escape" || !((c = o.current) != null && c.open) || (s.stopPropagation(), o.current.open = !1, (u = o.current.querySelector("summary")) == null || u.focus());
       }, children: [
-        /* @__PURE__ */ l("summary", { className: "qz-button qz-icon-button", "data-variant": "quiet", "aria-label": `Actions for ${t.title}`, title: "Ticket actions", children: /* @__PURE__ */ l(te, { name: "more" }) }),
-        /* @__PURE__ */ g("div", { className: "qz-ticket-action-list", children: [
-          /* @__PURE__ */ l(Ba, { path: t.path }),
-          e.canReorder && /* @__PURE__ */ g(ve, { children: [
-            /* @__PURE__ */ g("button", { type: "button", className: "qz-button", "data-variant": "quiet", "aria-label": `Move ${t.title} up`, disabled: e.disabled || e.index === 0 || !r, onClick: () => e.onMove(r, e.index - 1), children: [
-              /* @__PURE__ */ l(te, { name: "up" }),
+        /* @__PURE__ */ l("summary", { className: "qz-button qz-icon-button", "data-variant": "quiet", "aria-label": `Actions for ${t.title}`, title: "Ticket actions", children: /* @__PURE__ */ l(ne, { name: "more" }) }),
+        /* @__PURE__ */ f("div", { className: "qz-ticket-action-list", children: [
+          /* @__PURE__ */ l(tr, { path: t.path }),
+          e.canReorder && /* @__PURE__ */ f(ye, { children: [
+            /* @__PURE__ */ f("button", { type: "button", className: "qz-button", "data-variant": "quiet", "aria-label": `Move ${t.title} up`, disabled: e.disabled || e.index === 0 || !r, onClick: () => e.onMove(r, e.index - 1), children: [
+              /* @__PURE__ */ l(ne, { name: "up" }),
               "Move up"
             ] }),
-            /* @__PURE__ */ g("button", { type: "button", className: "qz-button", "data-variant": "quiet", "aria-label": `Move ${t.title} down`, disabled: e.disabled || e.index >= e.count - 1 || !r, onClick: () => e.onMove(r, e.index + 1), children: [
-              /* @__PURE__ */ l(te, { name: "down" }),
+            /* @__PURE__ */ f("button", { type: "button", className: "qz-button", "data-variant": "quiet", "aria-label": `Move ${t.title} down`, disabled: e.disabled || e.index >= e.count - 1 || !r, onClick: () => e.onMove(r, e.index + 1), children: [
+              /* @__PURE__ */ l(ne, { name: "down" }),
               "Move down"
             ] })
           ] }),
-          /* @__PURE__ */ g("button", { type: "button", className: "qz-button qz-destructive", "data-variant": "quiet", "aria-label": `Remove ${t.title} from board`, disabled: e.disabled, onClick: e.onDemote, children: [
-            /* @__PURE__ */ l(te, { name: "minus" }),
+          /* @__PURE__ */ f("button", { type: "button", className: "qz-button qz-destructive", "data-variant": "quiet", "aria-label": `Remove ${t.title} from board`, disabled: e.disabled, onClick: e.onDemote, children: [
+            /* @__PURE__ */ l(ne, { name: "minus" }),
             "Remove ticket…"
           ] })
         ] })
@@ -1179,48 +1636,48 @@ function $i(e) {
     ] })
   ] });
 }
-const Cn = 20, ji = 40, Pi = 200;
-function Ui(e) {
-  var ke;
-  const { api: t, preferences: n, onPreferencesChange: a, workspaceId: r, active: i = !0 } = e, o = ya(), { companions: s, failure: c } = Fa(t, i, r), { todoScope: u, todoState: p, todoFilters: d } = n, [f, m] = S(""), h = re(null), [x, k] = S(""), [v, q] = S(""), w = d.find((F) => F.name.toLocaleLowerCase() === v.trim().toLocaleLowerCase()), _ = !!v.trim() && (d.length < Cn || !!w), E = d.find((F) => F.name === x), b = (E == null ? void 0 : E.scope) === u && (E == null ? void 0 : E.state) === p && (E == null ? void 0 : E.search) === f ? E.name : "", M = (F) => {
-    const W = d.find((de) => de.name === F);
-    k(F), W && (a({ todoScope: W.scope, todoState: W.state }), m(W.search));
-  }, y = (F) => {
-    if (F.preventDefault(), !_) return;
-    const W = { name: (w == null ? void 0 : w.name) ?? v.trim(), scope: u, state: p, search: f };
-    a({ todoFilters: w ? d.map((de) => de === w ? W : de) : [...d, W] }), k(W.name), q("");
-  }, T = () => {
-    a({ todoFilters: d.filter((F) => F.name !== b) }), k("");
-  }, U = (ke = s == null ? void 0 : s.find((F) => F.workspace.id === r)) == null ? void 0 : ke.workspace.name, B = u === "workspace" ? r ?? void 0 : void 0, Y = i && !!(s != null && s.length) && (u === "all" || B !== void 0), { data: Z, failure: ne, busy: P, refresh: R, reload: L } = Ma(
+const jn = 20, Ns = 40, As = 200;
+function Ds(e) {
+  var le;
+  const { api: t, preferences: n, onPreferencesChange: a, workspaceId: r, active: i = !0 } = e, o = Ba(), { companions: s, failure: c } = Ya(t, i, r), { todoScope: u, todoState: p, todoFilters: d } = n, [g, m] = T(""), h = ae(null), [z, v] = T(""), [x, _] = T(""), w = d.find((F) => F.name.toLocaleLowerCase() === x.trim().toLocaleLowerCase()), q = !!x.trim() && (d.length < jn || !!w), R = d.find((F) => F.name === z), k = (R == null ? void 0 : R.scope) === u && (R == null ? void 0 : R.state) === p && (R == null ? void 0 : R.search) === g ? R.name : "", N = (F) => {
+    const X = d.find((me) => me.name === F);
+    v(F), X && (a({ todoScope: X.scope, todoState: X.state }), m(X.search));
+  }, C = (F) => {
+    if (F.preventDefault(), !q) return;
+    const X = { name: (w == null ? void 0 : w.name) ?? x.trim(), scope: u, state: p, search: g };
+    a({ todoFilters: w ? d.map((me) => me === w ? X : me) : [...d, X] }), v(X.name), _("");
+  }, D = () => {
+    a({ todoFilters: d.filter((F) => F.name !== k) }), v("");
+  }, U = (le = s == null ? void 0 : s.find((F) => F.workspace.id === r)) == null ? void 0 : le.workspace.name, B = u === "workspace" ? r ?? void 0 : void 0, V = i && !!(s != null && s.length) && (u === "all" || B !== void 0), { data: Z, failure: se, busy: J, refresh: E, reload: O } = Va(
     t,
-    Y,
+    V,
     `${u}:${B ?? ""}:${p}`,
     B,
-    () => ci(t, p, B),
-    () => mn(t, { workspaceId: B, manual: !0 }),
-    (F, W) => ({ ...F, index: W })
-  ), D = Oe(() => pi((Z == null ? void 0 : Z.groups) ?? [], f), [Z, f]), N = D.reduce((F, W) => F + W.items.length, 0), J = Z ? Object.entries(Z.index) : [], H = J.map(([, F]) => F), V = J.map(([F]) => {
-    var W;
-    return (W = s == null ? void 0 : s.find((de) => String(de.workspace.id) === F)) == null ? void 0 : W.workspace.name;
-  }), ue = vn(L), [ce, he] = S(null), ae = (F, W) => `${F.workspaceId}:${F.path}:${W.ordinal}`, ze = (F, W, de) => {
-    !i || ue.pending || ne || P || $e(Z == null ? void 0 : Z.index[String(F.workspaceId)], F) || W.markerStart === void 0 || (he(ae(F, W)), ue.run(() => xi(t, F, W, de)).finally(() => he(null)));
+    () => Yi(t, p, B),
+    () => _n(t, { workspaceId: B, manual: !0 }),
+    (F, X) => ({ ...F, index: X })
+  ), S = Be(() => ts((Z == null ? void 0 : Z.groups) ?? [], g), [Z, g]), P = S.reduce((F, X) => F + X.items.length, 0), K = Z ? Object.entries(Z.index) : [], ee = K.map(([, F]) => F), W = K.map(([F]) => {
+    var X;
+    return (X = s == null ? void 0 : s.find((me) => String(me.workspace.id) === F)) == null ? void 0 : X.workspace.name;
+  }), oe = En(O), [re, pe] = T(null), M = (F, X) => `${F.workspaceId}:${F.path}:${X.ordinal}`, ce = (F, X, me) => {
+    !i || oe.pending || se || J || Pe(Z == null ? void 0 : Z.index[String(F.workspaceId)], F) || X.markerStart === void 0 || (pe(M(F, X)), oe.run(() => cs(t, F, X, me)).finally(() => pe(null)));
   };
-  return c ? /* @__PURE__ */ l(me, { failure: c }) : s ? s.length === 0 ? /* @__PURE__ */ l(La, { onSettings: e.onSettings }) : /* @__PURE__ */ g("div", { className: "qz-stack qz-todos", children: [
-    /* @__PURE__ */ g("div", { className: "qz-view-heading", children: [
-      /* @__PURE__ */ g("div", { children: [
+  return c ? /* @__PURE__ */ l(we, { failure: c }) : s ? s.length === 0 ? /* @__PURE__ */ l(nr, { onSettings: e.onSettings }) : /* @__PURE__ */ f("div", { className: "qz-stack qz-todos", children: [
+    /* @__PURE__ */ f("div", { className: "qz-view-heading", children: [
+      /* @__PURE__ */ f("div", { children: [
         /* @__PURE__ */ l("h2", { className: "qz-section-title", children: "TODOs" }),
         /* @__PURE__ */ l("p", { className: "qz-section-description", children: "Find and complete Markdown TODOs across your shared folders." })
       ] }),
-      /* @__PURE__ */ g("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => o(Da), children: [
-        /* @__PURE__ */ l(te, { name: "external" }),
+      /* @__PURE__ */ f("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => o(Za), children: [
+        /* @__PURE__ */ l(ne, { name: "external" }),
         "Open Kiro Notes"
       ] })
     ] }),
-    /* @__PURE__ */ g("div", { className: "qz-todo-filters qz-panel-surface", children: [
-      /* @__PURE__ */ g("label", { className: "qz-field", children: [
+    /* @__PURE__ */ f("div", { className: "qz-todo-filters qz-panel-surface", children: [
+      /* @__PURE__ */ f("label", { className: "qz-field", children: [
         "Search",
-        /* @__PURE__ */ g("span", { className: "qz-search", children: [
-          /* @__PURE__ */ l(te, { name: "search" }),
+        /* @__PURE__ */ f("span", { className: "qz-search", children: [
+          /* @__PURE__ */ l(ne, { name: "search" }),
           /* @__PURE__ */ l(
             "input",
             {
@@ -1228,121 +1685,121 @@ function Ui(e) {
               ref: h,
               type: "search",
               placeholder: "Search tasks or notes…",
-              value: f,
-              maxLength: Pi,
+              value: g,
+              maxLength: As,
               onChange: (F) => m(F.target.value)
             }
           )
         ] })
       ] }),
-      /* @__PURE__ */ g("label", { className: "qz-field", children: [
+      /* @__PURE__ */ f("label", { className: "qz-field", children: [
         "Folder scope",
-        /* @__PURE__ */ g("select", { className: "qz-input", value: u, onChange: (F) => a({ todoScope: F.target.value === "workspace" ? "workspace" : "all" }), children: [
+        /* @__PURE__ */ f("select", { className: "qz-input", value: u, onChange: (F) => a({ todoScope: F.target.value === "workspace" ? "workspace" : "all" }), children: [
           /* @__PURE__ */ l("option", { value: "all", children: "All folders" }),
           /* @__PURE__ */ l("option", { value: "workspace", children: U ? `Current folder (${U})` : "Current folder" })
         ] })
       ] }),
-      /* @__PURE__ */ g("label", { className: "qz-field", children: [
+      /* @__PURE__ */ f("label", { className: "qz-field", children: [
         "Show",
-        /* @__PURE__ */ g("select", { className: "qz-input", value: p, onChange: (F) => a({ todoState: F.target.value }), children: [
+        /* @__PURE__ */ f("select", { className: "qz-input", value: p, onChange: (F) => a({ todoState: F.target.value }), children: [
           /* @__PURE__ */ l("option", { value: "open", children: "Open" }),
           /* @__PURE__ */ l("option", { value: "done", children: "Completed" }),
           /* @__PURE__ */ l("option", { value: "all", children: "All" })
         ] })
       ] }),
-      /* @__PURE__ */ g("details", { className: "qz-todo-saved-filters", children: [
+      /* @__PURE__ */ f("details", { className: "qz-todo-saved-filters", children: [
         /* @__PURE__ */ l("summary", { className: "qz-button", "data-variant": "quiet", children: "Saved filters" }),
-        /* @__PURE__ */ g("div", { className: "qz-todo-saved-controls", children: [
-          d.length > 0 && /* @__PURE__ */ g("div", { className: "qz-todo-saved-row", children: [
-            /* @__PURE__ */ g("label", { className: "qz-field", children: [
+        /* @__PURE__ */ f("div", { className: "qz-todo-saved-controls", children: [
+          d.length > 0 && /* @__PURE__ */ f("div", { className: "qz-todo-saved-row", children: [
+            /* @__PURE__ */ f("label", { className: "qz-field", children: [
               "Saved filter",
-              /* @__PURE__ */ g("select", { className: "qz-input", value: b, onChange: (F) => M(F.target.value), children: [
+              /* @__PURE__ */ f("select", { className: "qz-input", value: k, onChange: (F) => N(F.target.value), children: [
                 /* @__PURE__ */ l("option", { value: "", disabled: !0, children: "Choose a filter" }),
                 d.map((F) => /* @__PURE__ */ l("option", { value: F.name, children: F.name }, F.name))
               ] })
             ] }),
-            /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: !b, onClick: T, children: "Remove saved filter" })
+            /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: !k, onClick: D, children: "Remove saved filter" })
           ] }),
-          /* @__PURE__ */ g("form", { className: "qz-todo-saved-row", onSubmit: y, children: [
-            /* @__PURE__ */ g("label", { className: "qz-field", children: [
+          /* @__PURE__ */ f("form", { className: "qz-todo-saved-row", onSubmit: C, children: [
+            /* @__PURE__ */ f("label", { className: "qz-field", children: [
               "Filter name",
-              /* @__PURE__ */ l("input", { className: "qz-input", value: v, maxLength: ji, onChange: (F) => q(F.target.value) })
+              /* @__PURE__ */ l("input", { className: "qz-input", value: x, maxLength: Ns, onChange: (F) => _(F.target.value) })
             ] }),
-            /* @__PURE__ */ l("button", { className: "qz-button", type: "submit", disabled: !_, children: w ? "Update saved filter" : "Save current filter" }),
-            d.length >= Cn && !w && /* @__PURE__ */ l("p", { className: "qz-muted", children: "Remove a saved filter to add another." })
+            /* @__PURE__ */ l("button", { className: "qz-button", type: "submit", disabled: !q, children: w ? "Update saved filter" : "Save current filter" }),
+            d.length >= jn && !w && /* @__PURE__ */ l("p", { className: "qz-muted", children: "Remove a saved filter to add another." })
           ] })
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ g("div", { className: "qz-toolbar qz-board-meta", children: [
-      Z && /* @__PURE__ */ g("span", { className: "qz-result-count", role: "status", children: [
-        N,
+    /* @__PURE__ */ f("div", { className: "qz-toolbar qz-board-meta", children: [
+      Z && /* @__PURE__ */ f("span", { className: "qz-result-count", role: "status", children: [
+        P,
         " ",
-        N === 1 ? "item" : "items",
+        P === 1 ? "item" : "items",
         " in ",
-        D.length,
+        S.length,
         " ",
-        D.length === 1 ? "note" : "notes"
+        S.length === 1 ? "note" : "notes"
       ] }),
-      /* @__PURE__ */ g("div", { className: "qz-actions", children: [
-        /* @__PURE__ */ l(Ia, { statuses: H }),
-        /* @__PURE__ */ g("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => void R(), disabled: P || ue.pending, children: [
-          /* @__PURE__ */ l(te, { name: "refresh" }),
+      /* @__PURE__ */ f("div", { className: "qz-actions", children: [
+        /* @__PURE__ */ l(Qa, { statuses: ee }),
+        /* @__PURE__ */ f("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => void E(), disabled: J || oe.pending, children: [
+          /* @__PURE__ */ l(ne, { name: "refresh" }),
           "Refresh"
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ l(Oa, { statuses: H, names: V, onSettings: e.onSettings }),
-    /* @__PURE__ */ l(me, { failure: ne }),
-    /* @__PURE__ */ l(me, { failure: ue.failure }),
+    /* @__PURE__ */ l(er, { statuses: ee, names: W, onSettings: e.onSettings }),
+    /* @__PURE__ */ l(we, { failure: se }),
+    /* @__PURE__ */ l(we, { failure: oe.failure }),
     (Z == null ? void 0 : Z.truncated) && /* @__PURE__ */ l("div", { role: "note", className: "qz-notice", children: "Only the first items are listed. Narrow the list by folder or completion status." }),
-    !Z && !ne && /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading TODOs…" }),
-    Z && D.length === 0 && /* @__PURE__ */ g("div", { className: "qz-empty", children: [
-      /* @__PURE__ */ l("span", { className: "qz-empty-icon", children: /* @__PURE__ */ l(te, { name: f.trim() ? "search" : "checklist" }) }),
-      /* @__PURE__ */ l("h3", { children: f.trim() ? "No matching TODOs" : "No TODOs to show" }),
-      /* @__PURE__ */ l("p", { children: f.trim() ? "Try a different search or clear the filter." : "Choose a different folder or completion status to see more." }),
-      f.trim() && /* @__PURE__ */ l("button", { type: "button", className: "qz-button", onClick: () => {
+    !Z && !se && /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading TODOs…" }),
+    Z && S.length === 0 && /* @__PURE__ */ f("div", { className: "qz-empty", children: [
+      /* @__PURE__ */ l("span", { className: "qz-empty-icon", children: /* @__PURE__ */ l(ne, { name: g.trim() ? "search" : "checklist" }) }),
+      /* @__PURE__ */ l("h3", { children: g.trim() ? "No matching TODOs" : "No TODOs to show" }),
+      /* @__PURE__ */ l("p", { children: g.trim() ? "Try a different search or clear the filter." : "Choose a different folder or completion status to see more." }),
+      g.trim() && /* @__PURE__ */ l("button", { type: "button", className: "qz-button", onClick: () => {
         var F;
         m(""), (F = h.current) == null || F.focus();
       }, children: "Clear search" })
     ] }),
-    /* @__PURE__ */ l("div", { className: "qz-stack", children: D.map((F) => /* @__PURE__ */ g("section", { "aria-label": F.title, className: "qz-todo-note qz-panel-surface", children: [
-      /* @__PURE__ */ g("header", { className: "qz-todo-header", children: [
-        /* @__PURE__ */ l("span", { className: "qz-note-icon", children: /* @__PURE__ */ l(te, { name: "note" }) }),
-        /* @__PURE__ */ g("div", { className: "qz-todo-identity", children: [
-          /* @__PURE__ */ g("h3", { children: [
+    /* @__PURE__ */ l("div", { className: "qz-stack", children: S.map((F) => /* @__PURE__ */ f("section", { "aria-label": F.title, className: "qz-todo-note qz-panel-surface", children: [
+      /* @__PURE__ */ f("header", { className: "qz-todo-header", children: [
+        /* @__PURE__ */ l("span", { className: "qz-note-icon", children: /* @__PURE__ */ l(ne, { name: "note" }) }),
+        /* @__PURE__ */ f("div", { className: "qz-todo-identity", children: [
+          /* @__PURE__ */ f("h3", { children: [
             F.title,
-            F.ticket && F.status && /* @__PURE__ */ g("span", { className: "qz-status-pill", "data-lane-status": F.status, children: [
+            F.ticket && F.status && /* @__PURE__ */ f("span", { className: "qz-status-pill", "data-lane-status": F.status, children: [
               /* @__PURE__ */ l("span", { className: "qz-dot", "aria-hidden": "true" }),
               F.statusLabel ?? F.status
             ] })
           ] }),
-          /* @__PURE__ */ g("p", { className: "qz-todo-meta", children: [
-            /* @__PURE__ */ l(ja, { name: F.workspace, appearance: n.folderAppearance[String(F.workspaceId)] }),
+          /* @__PURE__ */ f("p", { className: "qz-todo-meta", children: [
+            /* @__PURE__ */ l(rr, { name: F.workspace, appearance: n.folderAppearance[String(F.workspaceId)] }),
             /* @__PURE__ */ l("span", { "aria-hidden": "true", children: "/" }),
             /* @__PURE__ */ l("span", { className: "qz-mono qz-path", title: F.path, children: F.path })
           ] })
         ] }),
-        /* @__PURE__ */ l(Ba, { path: F.path, compact: !0 })
+        /* @__PURE__ */ l(tr, { path: F.path, compact: !0 })
       ] }),
-      /* @__PURE__ */ l("ul", { className: "qz-todo-list", children: F.items.map((W) => /* @__PURE__ */ g("li", { className: "qz-todo-row", "data-checked": W.checked, style: { paddingInlineStart: `${Math.min(W.depth, 4) * 0.8}rem` }, children: [
-        /* @__PURE__ */ g("label", { className: "qz-todo-check", children: [
+      /* @__PURE__ */ l("ul", { className: "qz-todo-list", children: F.items.map((X) => /* @__PURE__ */ f("li", { className: "qz-todo-row", "data-checked": X.checked, style: { paddingInlineStart: `${Math.min(X.depth, 4) * 0.8}rem` }, children: [
+        /* @__PURE__ */ f("label", { className: "qz-todo-check", children: [
           /* @__PURE__ */ l(
             "input",
             {
               type: "checkbox",
-              "aria-label": `Complete ${jt(W.text)}`,
-              checked: W.checked,
-              disabled: ce === ae(F, W) || !!ne || !!$e(Z == null ? void 0 : Z.index[String(F.workspaceId)], F) || W.markerStart === void 0,
-              "aria-busy": ce === ae(F, W) || void 0,
-              onChange: (de) => ze(F, W, de.target.checked)
+              "aria-label": `Complete ${Ht(X.text)}`,
+              checked: X.checked,
+              disabled: re === M(F, X) || !!se || !!Pe(Z == null ? void 0 : Z.index[String(F.workspaceId)], F) || X.markerStart === void 0,
+              "aria-busy": re === M(F, X) || void 0,
+              onChange: (me) => ce(F, X, me.target.checked)
             }
           ),
-          /* @__PURE__ */ g("span", { children: [
-            jt(W.text),
-            W.heading && /* @__PURE__ */ g("span", { className: "qz-todo-heading", children: [
+          /* @__PURE__ */ f("span", { children: [
+            Ht(X.text),
+            X.heading && /* @__PURE__ */ f("span", { className: "qz-todo-heading", children: [
               " · ",
-              W.heading
+              X.heading
             ] })
           ] })
         ] }),
@@ -1350,31 +1807,31 @@ function Ui(e) {
           "button",
           {
             type: "button",
-            title: `Open note · ${F.path}:${W.line}:${W.column}${W.heading ? ` · ${W.heading}` : ""}`,
-            "aria-label": `Open note: ${jt(W.text)}`,
+            title: `Open note · ${F.path}:${X.line}:${X.column}${X.heading ? ` · ${X.heading}` : ""}`,
+            "aria-label": `Open note: ${Ht(X.text)}`,
             onClick: () => e.onOpenNote({ workspaceId: F.workspaceId, path: F.path }),
             className: "qz-button qz-icon-button",
             "data-variant": "quiet",
-            children: /* @__PURE__ */ l(te, { name: "external" })
+            children: /* @__PURE__ */ l(ne, { name: "external" })
           }
         )
-      ] }, W.ordinal)) })
+      ] }, X.ordinal)) })
     ] }, `${F.workspaceId}:${F.path}`)) })
   ] }) : /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading folders…" });
 }
 /*! markdown-it 15.0.3 https://github.com/markdown-it/markdown-it @license MIT */
-var Nn = Object.defineProperty, It = (e, t) => {
+var Pn = Object.defineProperty, $t = (e, t) => {
   let n = {};
-  for (var a in e) Nn(n, a, {
+  for (var a in e) Pn(n, a, {
     get: e[a],
     enumerable: !0
   });
-  return Nn(n, Symbol.toStringTag, { value: "Module" }), n;
-}, An = {};
-function Ji(e) {
-  let t = An[e];
+  return Pn(n, Symbol.toStringTag, { value: "Module" }), n;
+}, Un = {};
+function Ss(e) {
+  let t = Un[e];
   if (t) return t;
-  t = An[e] = [];
+  t = Un[e] = [];
   for (let n = 0; n < 128; n++) {
     let a = String.fromCharCode(n);
     t.push(a);
@@ -1385,9 +1842,9 @@ function Ji(e) {
   }
   return t;
 }
-function lt(e, t) {
-  typeof t != "string" && (t = lt.defaultChars);
-  let n = Ji(t);
+function ct(e, t) {
+  typeof t != "string" && (t = ct.defaultChars);
+  let n = Ss(t);
   return e.replace(/(%[a-f0-9]{2})+/gi, function(a) {
     let r = "";
     for (let i = 0, o = a.length; i < o; i += 3) {
@@ -1424,12 +1881,12 @@ function lt(e, t) {
     return r;
   });
 }
-lt.defaultChars = ";/?:@&=+$,#", lt.componentChars = "";
-var Dn = {};
-function Wi(e) {
-  let t = Dn[e];
+ct.defaultChars = ";/?:@&=+$,#", ct.componentChars = "";
+var Jn = {};
+function Ts(e) {
+  let t = Jn[e];
   if (t) return t;
-  t = Dn[e] = [];
+  t = Jn[e] = [];
   for (let n = 0; n < 128; n++) {
     let a = String.fromCharCode(n);
     /^[0-9a-z]$/i.test(a) ? t.push(a) : t.push("%" + ("0" + n.toString(16).toUpperCase()).slice(-2));
@@ -1437,9 +1894,9 @@ function Wi(e) {
   for (let n = 0; n < e.length; n++) t[e.charCodeAt(n)] = e[n];
   return t;
 }
-function je(e, t, n) {
-  typeof t != "string" && (n = t, t = je.defaultChars), n === void 0 && (n = !0);
-  let a = Wi(t), r = "";
+function Ue(e, t, n) {
+  typeof t != "string" && (n = t, t = Ue.defaultChars), n === void 0 && (n = !0);
+  let a = Ts(t), r = "";
   for (let i = 0, o = e.length; i < o; i++) {
     let s = e.charCodeAt(i);
     if (n && s === 37 && i + 2 < o && /^[0-9a-f]{2}$/i.test(e.slice(i + 1, i + 3))) r += e.slice(i, i + 3), i += 2;
@@ -1457,15 +1914,15 @@ function je(e, t, n) {
   }
   return r;
 }
-je.defaultChars = ";/?:@&=+$,-_.!~*'()#", je.componentChars = "-_.!~*'()";
-function sn(e) {
+Ue.defaultChars = ";/?:@&=+$,-_.!~*'()#", Ue.componentChars = "-_.!~*'()";
+function pn(e) {
   let t = "";
   return t += e.protocol || "", t += e.slashes ? "//" : "", t += e.auth ? e.auth + "@" : "", e.hostname && e.hostname.indexOf(":") !== -1 ? t += "[" + e.hostname + "]" : t += e.hostname || "", t += e.port ? ":" + e.port : "", t += e.pathname || "", t += e.search || "", t += e.hash || "", t;
 }
-function Nt() {
+function Tt() {
   this.protocol = null, this.slashes = null, this.auth = null, this.port = null, this.hostname = null, this.hash = null, this.search = null, this.pathname = null;
 }
-var Hi = /^([a-z0-9.+-]+:)/i, Zi = /:[0-9]*$/, Ki = /^(\/\/?(?!\/)[^\?\s]*)(\?[^\s]*)?$/, Sn = [
+var Fs = /^([a-z0-9.+-]+:)/i, Ms = /:[0-9]*$/, Os = /^(\/\/?(?!\/)[^\?\s]*)(\?[^\s]*)?$/, Wn = [
   "%",
   "/",
   "?",
@@ -1487,14 +1944,14 @@ var Hi = /^([a-z0-9.+-]+:)/i, Zi = /:[0-9]*$/, Ki = /^(\/\/?(?!\/)[^\?\s]*)(\?[^
   `
 `,
   "	"
-], Tn = [
+], Hn = [
   "/",
   "?",
   "#"
-], Gi = 255, Fn = /^[+a-z0-9A-Z_-]{0,63}$/, Xi = /^([+a-z0-9A-Z_-]{0,63})(.*)$/, Mn = {
+], Is = 255, Kn = /^[+a-z0-9A-Z_-]{0,63}$/, Bs = /^([+a-z0-9A-Z_-]{0,63})(.*)$/, Zn = {
   javascript: !0,
   "javascript:": !0
-}, In = {
+}, Gn = {
   http: !0,
   https: !0,
   ftp: !0,
@@ -1506,66 +1963,66 @@ var Hi = /^([a-z0-9.+-]+:)/i, Zi = /:[0-9]*$/, Ki = /^(\/\/?(?!\/)[^\?\s]*)(\?[^
   "gopher:": !0,
   "file:": !0
 };
-function on(e, t) {
-  if (e && e instanceof Nt) return e;
-  let n = new Nt();
+function fn(e, t) {
+  if (e && e instanceof Tt) return e;
+  let n = new Tt();
   return n.parse(e, t), n;
 }
-Nt.prototype.parse = function(e, t) {
+Tt.prototype.parse = function(e, t) {
   let n, a, r, i = e;
   if (i = i.trim(), !t && e.split("#").length === 1) {
-    let u = Ki.exec(i);
+    let u = Os.exec(i);
     if (u) return this.pathname = u[1], u[2] && (this.search = u[2]), this;
   }
-  let o = Hi.exec(i);
-  if (o && (o = o[0], n = o.toLowerCase(), this.protocol = o, i = i.substr(o.length)), (t || o || i.match(/^\/\/[^@\/]+@[^@\/]+/)) && (r = i.substr(0, 2) === "//", r && !(o && Mn[o]) && (i = i.substr(2), this.slashes = !0)), !Mn[o] && (r || o && !In[o])) {
+  let o = Fs.exec(i);
+  if (o && (o = o[0], n = o.toLowerCase(), this.protocol = o, i = i.substr(o.length)), (t || o || i.match(/^\/\/[^@\/]+@[^@\/]+/)) && (r = i.substr(0, 2) === "//", r && !(o && Zn[o]) && (i = i.substr(2), this.slashes = !0)), !Zn[o] && (r || o && !Gn[o])) {
     let u = -1;
-    for (let h = 0; h < Tn.length; h++) a = i.indexOf(Tn[h]), a !== -1 && (u === -1 || a < u) && (u = a);
+    for (let h = 0; h < Hn.length; h++) a = i.indexOf(Hn[h]), a !== -1 && (u === -1 || a < u) && (u = a);
     let p, d;
     d = u === -1 ? i.lastIndexOf("@") : i.lastIndexOf("@", u), d !== -1 && (p = i.slice(0, d), i = i.slice(d + 1), this.auth = p), u = -1;
-    for (let h = 0; h < Sn.length; h++) a = i.indexOf(Sn[h]), a !== -1 && (u === -1 || a < u) && (u = a);
+    for (let h = 0; h < Wn.length; h++) a = i.indexOf(Wn[h]), a !== -1 && (u === -1 || a < u) && (u = a);
     u === -1 && (u = i.length), i[u - 1] === ":" && u--;
-    let f = i.slice(0, u);
-    i = i.slice(u), this.parseHost(f), this.hostname = this.hostname || "";
+    let g = i.slice(0, u);
+    i = i.slice(u), this.parseHost(g), this.hostname = this.hostname || "";
     let m = this.hostname[0] === "[" && this.hostname[this.hostname.length - 1] === "]";
     if (!m) {
       let h = this.hostname.split(/\./);
-      for (let x = 0, k = h.length; x < k; x++) {
-        let v = h[x];
-        if (v && !v.match(Fn)) {
-          let q = "";
-          for (let w = 0, _ = v.length; w < _; w++) v.charCodeAt(w) > 127 ? q += "x" : q += v[w];
-          if (!q.match(Fn)) {
-            let w = h.slice(0, x), _ = h.slice(x + 1), E = v.match(Xi);
-            E && (w.push(E[1]), _.unshift(E[2])), _.length && (i = _.join(".") + i), this.hostname = w.join(".");
+      for (let z = 0, v = h.length; z < v; z++) {
+        let x = h[z];
+        if (x && !x.match(Kn)) {
+          let _ = "";
+          for (let w = 0, q = x.length; w < q; w++) x.charCodeAt(w) > 127 ? _ += "x" : _ += x[w];
+          if (!_.match(Kn)) {
+            let w = h.slice(0, z), q = h.slice(z + 1), R = x.match(Bs);
+            R && (w.push(R[1]), q.unshift(R[2])), q.length && (i = q.join(".") + i), this.hostname = w.join(".");
             break;
           }
         }
       }
     }
-    this.hostname.length > Gi && (this.hostname = ""), m && (this.hostname = this.hostname.substr(1, this.hostname.length - 2));
+    this.hostname.length > Is && (this.hostname = ""), m && (this.hostname = this.hostname.substr(1, this.hostname.length - 2));
   }
   let s = i.indexOf("#");
   s !== -1 && (this.hash = i.substr(s), i = i.slice(0, s));
   let c = i.indexOf("?");
-  return c !== -1 && (this.search = i.substr(c), i = i.slice(0, c)), i && (this.pathname = i), In[n] && this.hostname && !this.pathname && (this.pathname = ""), this;
-}, Nt.prototype.parseHost = function(e) {
-  let t = Zi.exec(e);
+  return c !== -1 && (this.search = i.substr(c), i = i.slice(0, c)), i && (this.pathname = i), Gn[n] && this.hostname && !this.pathname && (this.pathname = ""), this;
+}, Tt.prototype.parseHost = function(e) {
+  let t = Ms.exec(e);
   t && (t = t[0], t !== ":" && (this.port = t.substr(1)), e = e.substr(0, e.length - t.length)), e && (this.hostname = e);
 };
-var Yi = /* @__PURE__ */ It({
-  decode: () => lt,
-  encode: () => je,
-  format: () => sn,
-  parse: () => on
-}), Vi = /* @__PURE__ */ It({
-  Any: () => Pa,
-  Cc: () => Ua,
-  Cf: () => Qi,
-  P: () => zn,
-  S: () => Ja,
-  Z: () => Wa
-}), Pa = /[\0-\uD7FF\uE000-\uFFFF]|[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:[^\uD800-\uDBFF]|^)[\uDC00-\uDFFF]/, Ua = /[\0-\x1F\x7F-\x9F]/, Qi = /[\xAD\u0600-\u0605\u061C\u06DD\u070F\u0890\u0891\u08E2\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\uFFF9-\uFFFB]|\uD804[\uDCBD\uDCCD]|\uD80D[\uDC30-\uDC3F]|\uD82F[\uDCA0-\uDCA3]|\uD834[\uDD73-\uDD7A]|\uDB40[\uDC01\uDC20-\uDC7F]/, zn = /[!-#%-\*,-\/:;\?@\[-\]_\{\}\xA1\xA7\xAB\xB6\xB7\xBB\xBF\u037E\u0387\u055A-\u055F\u0589\u058A\u05BE\u05C0\u05C3\u05C6\u05F3\u05F4\u0609\u060A\u060C\u060D\u061B\u061D-\u061F\u066A-\u066D\u06D4\u0700-\u070D\u07F7-\u07F9\u0830-\u083E\u085E\u0964\u0965\u0970\u09FD\u0A76\u0AF0\u0C77\u0C84\u0DF4\u0E4F\u0E5A\u0E5B\u0F04-\u0F12\u0F14\u0F3A-\u0F3D\u0F85\u0FD0-\u0FD4\u0FD9\u0FDA\u104A-\u104F\u10FB\u1360-\u1368\u1400\u166E\u169B\u169C\u16EB-\u16ED\u1735\u1736\u17D4-\u17D6\u17D8-\u17DA\u1800-\u180A\u1944\u1945\u1A1E\u1A1F\u1AA0-\u1AA6\u1AA8-\u1AAD\u1B4E\u1B4F\u1B5A-\u1B60\u1B7D-\u1B7F\u1BFC-\u1BFF\u1C3B-\u1C3F\u1C7E\u1C7F\u1CC0-\u1CC7\u1CD3\u2010-\u2027\u2030-\u2043\u2045-\u2051\u2053-\u205E\u207D\u207E\u208D\u208E\u2308-\u230B\u2329\u232A\u2768-\u2775\u27C5\u27C6\u27E6-\u27EF\u2983-\u2998\u29D8-\u29DB\u29FC\u29FD\u2CF9-\u2CFC\u2CFE\u2CFF\u2D70\u2E00-\u2E2E\u2E30-\u2E4F\u2E52-\u2E5D\u3001-\u3003\u3008-\u3011\u3014-\u301F\u3030\u303D\u30A0\u30FB\uA4FE\uA4FF\uA60D-\uA60F\uA673\uA67E\uA6F2-\uA6F7\uA874-\uA877\uA8CE\uA8CF\uA8F8-\uA8FA\uA8FC\uA92E\uA92F\uA95F\uA9C1-\uA9CD\uA9DE\uA9DF\uAA5C-\uAA5F\uAADE\uAADF\uAAF0\uAAF1\uABEB\uFD3E\uFD3F\uFE10-\uFE19\uFE30-\uFE52\uFE54-\uFE61\uFE63\uFE68\uFE6A\uFE6B\uFF01-\uFF03\uFF05-\uFF0A\uFF0C-\uFF0F\uFF1A\uFF1B\uFF1F\uFF20\uFF3B-\uFF3D\uFF3F\uFF5B\uFF5D\uFF5F-\uFF65]|\uD800[\uDD00-\uDD02\uDF9F\uDFD0]|\uD801\uDD6F|\uD802[\uDC57\uDD1F\uDD3F\uDE50-\uDE58\uDE7F\uDEF0-\uDEF6\uDF39-\uDF3F\uDF99-\uDF9C]|\uD803[\uDD6E\uDEAD\uDED0\uDF55-\uDF59\uDF86-\uDF89]|\uD804[\uDC47-\uDC4D\uDCBB\uDCBC\uDCBE-\uDCC1\uDD40-\uDD43\uDD74\uDD75\uDDC5-\uDDC8\uDDCD\uDDDB\uDDDD-\uDDDF\uDE38-\uDE3D\uDEA9\uDFD4\uDFD5\uDFD7\uDFD8]|\uD805[\uDC4B-\uDC4F\uDC5A\uDC5B\uDC5D\uDCC6\uDDC1-\uDDD7\uDE41-\uDE43\uDE60-\uDE6C\uDEB9\uDF3C-\uDF3E]|\uD806[\uDC3B\uDD44-\uDD46\uDDE2\uDE3F-\uDE46\uDE9A-\uDE9C\uDE9E-\uDEA2\uDF00-\uDF09\uDFE1]|\uD807[\uDC41-\uDC45\uDC70\uDC71\uDEF7\uDEF8\uDF43-\uDF4F\uDFFF]|\uD809[\uDC70-\uDC74]|\uD80B[\uDFF1\uDFF2]|\uD81A[\uDE6E\uDE6F\uDEF5\uDF37-\uDF3B\uDF44]|\uD81B[\uDD6D-\uDD6F\uDE97-\uDE9A\uDFE2]|\uD82F\uDC9F|\uD836[\uDE87-\uDE8B]|\uD839\uDDFF|\uD83A[\uDD5E\uDD5F]/, Ja = /[\$\+<->\^`\|~\xA2-\xA6\xA8\xA9\xAC\xAE-\xB1\xB4\xB8\xD7\xF7\u02C2-\u02C5\u02D2-\u02DF\u02E5-\u02EB\u02ED\u02EF-\u02FF\u0375\u0384\u0385\u03F6\u0482\u058D-\u058F\u0606-\u0608\u060B\u060E\u060F\u06DE\u06E9\u06FD\u06FE\u07F6\u07FE\u07FF\u0888\u09F2\u09F3\u09FA\u09FB\u0AF1\u0B70\u0BF3-\u0BFA\u0C7F\u0D4F\u0D79\u0E3F\u0F01-\u0F03\u0F13\u0F15-\u0F17\u0F1A-\u0F1F\u0F34\u0F36\u0F38\u0FBE-\u0FC5\u0FC7-\u0FCC\u0FCE\u0FCF\u0FD5-\u0FD8\u109E\u109F\u1390-\u1399\u166D\u17DB\u1940\u19DE-\u19FF\u1B61-\u1B6A\u1B74-\u1B7C\u1FBD\u1FBF-\u1FC1\u1FCD-\u1FCF\u1FDD-\u1FDF\u1FED-\u1FEF\u1FFD\u1FFE\u2044\u2052\u207A-\u207C\u208A-\u208C\u20A0-\u20C1\u2100\u2101\u2103-\u2106\u2108\u2109\u2114\u2116-\u2118\u211E-\u2123\u2125\u2127\u2129\u212E\u213A\u213B\u2140-\u2144\u214A-\u214D\u214F\u218A\u218B\u2190-\u2307\u230C-\u2328\u232B-\u2429\u2440-\u244A\u249C-\u24E9\u2500-\u2767\u2794-\u27C4\u27C7-\u27E5\u27F0-\u2982\u2999-\u29D7\u29DC-\u29FB\u29FE-\u2B73\u2B76-\u2BFF\u2CE5-\u2CEA\u2E50\u2E51\u2E80-\u2E99\u2E9B-\u2EF3\u2F00-\u2FD5\u2FF0-\u2FFF\u3004\u3012\u3013\u3020\u3036\u3037\u303E\u303F\u309B\u309C\u3190\u3191\u3196-\u319F\u31C0-\u31E5\u31EF\u3200-\u321E\u322A-\u3247\u3250\u3260-\u327F\u328A-\u32B0\u32C0-\u33FF\u4DC0-\u4DFF\uA490-\uA4C6\uA700-\uA716\uA720\uA721\uA789\uA78A\uA828-\uA82B\uA836-\uA839\uAA77-\uAA79\uAB5B\uAB6A\uAB6B\uFB29\uFBB2-\uFBD2\uFD40-\uFD4F\uFD90\uFD91\uFDC8-\uFDCF\uFDFC-\uFDFF\uFE62\uFE64-\uFE66\uFE69\uFF04\uFF0B\uFF1C-\uFF1E\uFF3E\uFF40\uFF5C\uFF5E\uFFE0-\uFFE6\uFFE8-\uFFEE\uFFFC\uFFFD]|\uD800[\uDD37-\uDD3F\uDD79-\uDD89\uDD8C-\uDD8E\uDD90-\uDD9C\uDDA0\uDDD0-\uDDFC]|\uD802[\uDC77\uDC78\uDEC8]|\uD803[\uDD8E\uDD8F\uDED1-\uDED8]|\uD805\uDF3F|\uD807[\uDFD5-\uDFF1]|\uD81A[\uDF3C-\uDF3F\uDF45]|\uD82F\uDC9C|\uD833[\uDC00-\uDCEF\uDCFA-\uDCFC\uDD00-\uDEB3\uDEBA-\uDED0\uDEE0-\uDEF0\uDF50-\uDFC3]|\uD834[\uDC00-\uDCF5\uDD00-\uDD26\uDD29-\uDD64\uDD6A-\uDD6C\uDD83\uDD84\uDD8C-\uDDA9\uDDAE-\uDDEA\uDE00-\uDE41\uDE45\uDF00-\uDF56]|\uD835[\uDEC1\uDEDB\uDEFB\uDF15\uDF35\uDF4F\uDF6F\uDF89\uDFA9\uDFC3]|\uD836[\uDC00-\uDDFF\uDE37-\uDE3A\uDE6D-\uDE74\uDE76-\uDE83\uDE85\uDE86]|\uD838[\uDD4F\uDEFF]|\uD83B[\uDCAC\uDCB0\uDD2E\uDEF0\uDEF1]|\uD83C[\uDC00-\uDC2B\uDC30-\uDC93\uDCA0-\uDCAE\uDCB1-\uDCBF\uDCC1-\uDCCF\uDCD1-\uDCF5\uDD0D-\uDDAD\uDDE6-\uDE02\uDE10-\uDE3B\uDE40-\uDE48\uDE50\uDE51\uDE60-\uDE65\uDF00-\uDFFF]|\uD83D[\uDC00-\uDED8\uDEDC-\uDEEC\uDEF0-\uDEFC\uDF00-\uDFD9\uDFE0-\uDFEB\uDFF0]|\uD83E[\uDC00-\uDC0B\uDC10-\uDC47\uDC50-\uDC59\uDC60-\uDC87\uDC90-\uDCAD\uDCB0-\uDCBB\uDCC0\uDCC1\uDCD0-\uDCD8\uDD00-\uDE57\uDE60-\uDE6D\uDE70-\uDE7C\uDE80-\uDE8A\uDE8E-\uDEC6\uDEC8\uDECD-\uDEDC\uDEDF-\uDEEA\uDEEF-\uDEF8\uDF00-\uDF92\uDF94-\uDFEF\uDFFA]/, Wa = /[ \xA0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]/, es = [
+var Ls = /* @__PURE__ */ $t({
+  decode: () => ct,
+  encode: () => Ue,
+  format: () => pn,
+  parse: () => fn
+}), $s = /* @__PURE__ */ $t({
+  Any: () => ir,
+  Cc: () => sr,
+  Cf: () => js,
+  P: () => Rn,
+  S: () => or,
+  Z: () => lr
+}), ir = /[\0-\uD7FF\uE000-\uFFFF]|[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:[^\uD800-\uDBFF]|^)[\uDC00-\uDFFF]/, sr = /[\0-\x1F\x7F-\x9F]/, js = /[\xAD\u0600-\u0605\u061C\u06DD\u070F\u0890\u0891\u08E2\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\uFFF9-\uFFFB]|\uD804[\uDCBD\uDCCD]|\uD80D[\uDC30-\uDC3F]|\uD82F[\uDCA0-\uDCA3]|\uD834[\uDD73-\uDD7A]|\uDB40[\uDC01\uDC20-\uDC7F]/, Rn = /[!-#%-\*,-\/:;\?@\[-\]_\{\}\xA1\xA7\xAB\xB6\xB7\xBB\xBF\u037E\u0387\u055A-\u055F\u0589\u058A\u05BE\u05C0\u05C3\u05C6\u05F3\u05F4\u0609\u060A\u060C\u060D\u061B\u061D-\u061F\u066A-\u066D\u06D4\u0700-\u070D\u07F7-\u07F9\u0830-\u083E\u085E\u0964\u0965\u0970\u09FD\u0A76\u0AF0\u0C77\u0C84\u0DF4\u0E4F\u0E5A\u0E5B\u0F04-\u0F12\u0F14\u0F3A-\u0F3D\u0F85\u0FD0-\u0FD4\u0FD9\u0FDA\u104A-\u104F\u10FB\u1360-\u1368\u1400\u166E\u169B\u169C\u16EB-\u16ED\u1735\u1736\u17D4-\u17D6\u17D8-\u17DA\u1800-\u180A\u1944\u1945\u1A1E\u1A1F\u1AA0-\u1AA6\u1AA8-\u1AAD\u1B4E\u1B4F\u1B5A-\u1B60\u1B7D-\u1B7F\u1BFC-\u1BFF\u1C3B-\u1C3F\u1C7E\u1C7F\u1CC0-\u1CC7\u1CD3\u2010-\u2027\u2030-\u2043\u2045-\u2051\u2053-\u205E\u207D\u207E\u208D\u208E\u2308-\u230B\u2329\u232A\u2768-\u2775\u27C5\u27C6\u27E6-\u27EF\u2983-\u2998\u29D8-\u29DB\u29FC\u29FD\u2CF9-\u2CFC\u2CFE\u2CFF\u2D70\u2E00-\u2E2E\u2E30-\u2E4F\u2E52-\u2E5D\u3001-\u3003\u3008-\u3011\u3014-\u301F\u3030\u303D\u30A0\u30FB\uA4FE\uA4FF\uA60D-\uA60F\uA673\uA67E\uA6F2-\uA6F7\uA874-\uA877\uA8CE\uA8CF\uA8F8-\uA8FA\uA8FC\uA92E\uA92F\uA95F\uA9C1-\uA9CD\uA9DE\uA9DF\uAA5C-\uAA5F\uAADE\uAADF\uAAF0\uAAF1\uABEB\uFD3E\uFD3F\uFE10-\uFE19\uFE30-\uFE52\uFE54-\uFE61\uFE63\uFE68\uFE6A\uFE6B\uFF01-\uFF03\uFF05-\uFF0A\uFF0C-\uFF0F\uFF1A\uFF1B\uFF1F\uFF20\uFF3B-\uFF3D\uFF3F\uFF5B\uFF5D\uFF5F-\uFF65]|\uD800[\uDD00-\uDD02\uDF9F\uDFD0]|\uD801\uDD6F|\uD802[\uDC57\uDD1F\uDD3F\uDE50-\uDE58\uDE7F\uDEF0-\uDEF6\uDF39-\uDF3F\uDF99-\uDF9C]|\uD803[\uDD6E\uDEAD\uDED0\uDF55-\uDF59\uDF86-\uDF89]|\uD804[\uDC47-\uDC4D\uDCBB\uDCBC\uDCBE-\uDCC1\uDD40-\uDD43\uDD74\uDD75\uDDC5-\uDDC8\uDDCD\uDDDB\uDDDD-\uDDDF\uDE38-\uDE3D\uDEA9\uDFD4\uDFD5\uDFD7\uDFD8]|\uD805[\uDC4B-\uDC4F\uDC5A\uDC5B\uDC5D\uDCC6\uDDC1-\uDDD7\uDE41-\uDE43\uDE60-\uDE6C\uDEB9\uDF3C-\uDF3E]|\uD806[\uDC3B\uDD44-\uDD46\uDDE2\uDE3F-\uDE46\uDE9A-\uDE9C\uDE9E-\uDEA2\uDF00-\uDF09\uDFE1]|\uD807[\uDC41-\uDC45\uDC70\uDC71\uDEF7\uDEF8\uDF43-\uDF4F\uDFFF]|\uD809[\uDC70-\uDC74]|\uD80B[\uDFF1\uDFF2]|\uD81A[\uDE6E\uDE6F\uDEF5\uDF37-\uDF3B\uDF44]|\uD81B[\uDD6D-\uDD6F\uDE97-\uDE9A\uDFE2]|\uD82F\uDC9F|\uD836[\uDE87-\uDE8B]|\uD839\uDDFF|\uD83A[\uDD5E\uDD5F]/, or = /[\$\+<->\^`\|~\xA2-\xA6\xA8\xA9\xAC\xAE-\xB1\xB4\xB8\xD7\xF7\u02C2-\u02C5\u02D2-\u02DF\u02E5-\u02EB\u02ED\u02EF-\u02FF\u0375\u0384\u0385\u03F6\u0482\u058D-\u058F\u0606-\u0608\u060B\u060E\u060F\u06DE\u06E9\u06FD\u06FE\u07F6\u07FE\u07FF\u0888\u09F2\u09F3\u09FA\u09FB\u0AF1\u0B70\u0BF3-\u0BFA\u0C7F\u0D4F\u0D79\u0E3F\u0F01-\u0F03\u0F13\u0F15-\u0F17\u0F1A-\u0F1F\u0F34\u0F36\u0F38\u0FBE-\u0FC5\u0FC7-\u0FCC\u0FCE\u0FCF\u0FD5-\u0FD8\u109E\u109F\u1390-\u1399\u166D\u17DB\u1940\u19DE-\u19FF\u1B61-\u1B6A\u1B74-\u1B7C\u1FBD\u1FBF-\u1FC1\u1FCD-\u1FCF\u1FDD-\u1FDF\u1FED-\u1FEF\u1FFD\u1FFE\u2044\u2052\u207A-\u207C\u208A-\u208C\u20A0-\u20C1\u2100\u2101\u2103-\u2106\u2108\u2109\u2114\u2116-\u2118\u211E-\u2123\u2125\u2127\u2129\u212E\u213A\u213B\u2140-\u2144\u214A-\u214D\u214F\u218A\u218B\u2190-\u2307\u230C-\u2328\u232B-\u2429\u2440-\u244A\u249C-\u24E9\u2500-\u2767\u2794-\u27C4\u27C7-\u27E5\u27F0-\u2982\u2999-\u29D7\u29DC-\u29FB\u29FE-\u2B73\u2B76-\u2BFF\u2CE5-\u2CEA\u2E50\u2E51\u2E80-\u2E99\u2E9B-\u2EF3\u2F00-\u2FD5\u2FF0-\u2FFF\u3004\u3012\u3013\u3020\u3036\u3037\u303E\u303F\u309B\u309C\u3190\u3191\u3196-\u319F\u31C0-\u31E5\u31EF\u3200-\u321E\u322A-\u3247\u3250\u3260-\u327F\u328A-\u32B0\u32C0-\u33FF\u4DC0-\u4DFF\uA490-\uA4C6\uA700-\uA716\uA720\uA721\uA789\uA78A\uA828-\uA82B\uA836-\uA839\uAA77-\uAA79\uAB5B\uAB6A\uAB6B\uFB29\uFBB2-\uFBD2\uFD40-\uFD4F\uFD90\uFD91\uFDC8-\uFDCF\uFDFC-\uFDFF\uFE62\uFE64-\uFE66\uFE69\uFF04\uFF0B\uFF1C-\uFF1E\uFF3E\uFF40\uFF5C\uFF5E\uFFE0-\uFFE6\uFFE8-\uFFEE\uFFFC\uFFFD]|\uD800[\uDD37-\uDD3F\uDD79-\uDD89\uDD8C-\uDD8E\uDD90-\uDD9C\uDDA0\uDDD0-\uDDFC]|\uD802[\uDC77\uDC78\uDEC8]|\uD803[\uDD8E\uDD8F\uDED1-\uDED8]|\uD805\uDF3F|\uD807[\uDFD5-\uDFF1]|\uD81A[\uDF3C-\uDF3F\uDF45]|\uD82F\uDC9C|\uD833[\uDC00-\uDCEF\uDCFA-\uDCFC\uDD00-\uDEB3\uDEBA-\uDED0\uDEE0-\uDEF0\uDF50-\uDFC3]|\uD834[\uDC00-\uDCF5\uDD00-\uDD26\uDD29-\uDD64\uDD6A-\uDD6C\uDD83\uDD84\uDD8C-\uDDA9\uDDAE-\uDDEA\uDE00-\uDE41\uDE45\uDF00-\uDF56]|\uD835[\uDEC1\uDEDB\uDEFB\uDF15\uDF35\uDF4F\uDF6F\uDF89\uDFA9\uDFC3]|\uD836[\uDC00-\uDDFF\uDE37-\uDE3A\uDE6D-\uDE74\uDE76-\uDE83\uDE85\uDE86]|\uD838[\uDD4F\uDEFF]|\uD83B[\uDCAC\uDCB0\uDD2E\uDEF0\uDEF1]|\uD83C[\uDC00-\uDC2B\uDC30-\uDC93\uDCA0-\uDCAE\uDCB1-\uDCBF\uDCC1-\uDCCF\uDCD1-\uDCF5\uDD0D-\uDDAD\uDDE6-\uDE02\uDE10-\uDE3B\uDE40-\uDE48\uDE50\uDE51\uDE60-\uDE65\uDF00-\uDFFF]|\uD83D[\uDC00-\uDED8\uDEDC-\uDEEC\uDEF0-\uDEFC\uDF00-\uDFD9\uDFE0-\uDFEB\uDFF0]|\uD83E[\uDC00-\uDC0B\uDC10-\uDC47\uDC50-\uDC59\uDC60-\uDC87\uDC90-\uDCAD\uDCB0-\uDCBB\uDCC0\uDCC1\uDCD0-\uDCD8\uDD00-\uDE57\uDE60-\uDE6D\uDE70-\uDE7C\uDE80-\uDE8A\uDE8E-\uDEC6\uDEC8\uDECD-\uDEDC\uDEDF-\uDEEA\uDEEF-\uDEF8\uDF00-\uDF92\uDF94-\uDFEF\uDFFA]/, lr = /[ \xA0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]/, Ps = [
   8364,
   0,
   8218,
@@ -1599,134 +2056,134 @@ var Yi = /* @__PURE__ */ It({
   382,
   376
 ];
-function ts(e) {
+function Us(e) {
   return e === 0 || e >= 55296 && e <= 57343 || e > 1114111;
 }
-function ns(e) {
-  return ts(e) ? 65533 : e >= 128 && e <= 159 && es[e - 128] || e;
+function Js(e) {
+  return Us(e) ? 65533 : e >= 128 && e <= 159 && Ps[e - 128] || e;
 }
-function as(e) {
-  return e - 1 >>> 0 < 127 || e - 160 >>> 0 < 55136 ? String.fromCharCode(e) : String.fromCodePoint(ns(e));
+function Ws(e) {
+  return e - 1 >>> 0 < 127 || e - 160 >>> 0 < 55136 ? String.fromCharCode(e) : String.fromCodePoint(Js(e));
 }
-var Te = /* @__PURE__ */ (() => {
+var Fe = /* @__PURE__ */ (() => {
   let e = /* @__PURE__ */ new Uint8Array(127), t = 0;
   for (let n = 33; n <= 126; n++) n !== 34 && n !== 36 && n !== 92 && (e[n] = t++);
   return e;
 })();
-function rs(e, t, n, a, r, i) {
+function Hs(e, t, n, a, r, i) {
   let o = e.length, s = i * 90, c = 0, u = () => {
-    let y = Te[e.charCodeAt(c++)];
-    return y < i ? y : y * 91 - s + Te[e.charCodeAt(c++)];
-  }, p = n - a, d = n + r, f = new Int32Array(d);
-  f.fill(-1, a, i), f.fill(-1, i + p, d);
+    let C = Fe[e.charCodeAt(c++)];
+    return C < i ? C : C * 91 - s + Fe[e.charCodeAt(c++)];
+  }, p = n - a, d = n + r, g = new Int32Array(d);
+  g.fill(-1, a, i), g.fill(-1, i + p, d);
   let m = new Int32Array(d), h = new Int32Array(d);
-  function x(y, T) {
-    let U = 0, B = T, Y = T + y;
-    for (; B < Y; ) {
-      let Z = Te[e.charCodeAt(c++)];
-      if (Z < 89) U += Z, f[B++] = U;
+  function z(C, D) {
+    let U = 0, B = D, V = D + C;
+    for (; B < V; ) {
+      let Z = Fe[e.charCodeAt(c++)];
+      if (Z < 89) U += Z, g[B++] = U;
       else if (Z === 89) {
-        let ne = Te[e.charCodeAt(c++)] + 2;
-        for (; ne--; ) f[B++] = ++U;
+        let se = Fe[e.charCodeAt(c++)] + 2;
+        for (; se--; ) g[B++] = ++U;
       } else {
-        let ne = Te[e.charCodeAt(c++)];
-        U += 89 + (ne < 90 ? ne * 91 + Te[e.charCodeAt(c++)] : Te[e.charCodeAt(c++)] * 8281 + Te[e.charCodeAt(c++)] * 91 + Te[e.charCodeAt(c++)]), f[B++] = U;
+        let se = Fe[e.charCodeAt(c++)];
+        U += 89 + (se < 90 ? se * 91 + Fe[e.charCodeAt(c++)] : Fe[e.charCodeAt(c++)] * 8281 + Fe[e.charCodeAt(c++)] * 91 + Fe[e.charCodeAt(c++)]), g[B++] = U;
       }
     }
   }
-  x(a, 0), x(p, i);
-  let k = new Int32Array(r * 2), v = 0, q = 0;
-  function w(y, T) {
-    for (let U = 0; U < y; U++) {
-      let B = T + U, Y = u(), Z = u();
-      k[q * 2] = Y, k[q * 2 + 1] = Z, q += 1, m[B] = v;
-      let ne = (f[Y] < 0 ? h[Y] : 1) + (f[Z] < 0 ? h[Z] : 1);
-      h[B] = ne, v += ne;
+  z(a, 0), z(p, i);
+  let v = new Int32Array(r * 2), x = 0, _ = 0;
+  function w(C, D) {
+    for (let U = 0; U < C; U++) {
+      let B = D + U, V = u(), Z = u();
+      v[_ * 2] = V, v[_ * 2 + 1] = Z, _ += 1, m[B] = x;
+      let se = (g[V] < 0 ? h[V] : 1) + (g[Z] < 0 ? h[Z] : 1);
+      h[B] = se, x += se;
     }
   }
   w(r - i + a, i + p), w(i - a, a);
-  let _ = new Uint16Array(v), E = 0;
-  for (let y = 0; y < q; y++) for (let T = 0; T < 2; T++) {
-    let U = k[y * 2 + T], B = f[U];
+  let q = new Uint16Array(x), R = 0;
+  for (let C = 0; C < _; C++) for (let D = 0; D < 2; D++) {
+    let U = v[C * 2 + D], B = g[U];
     if (B < 0) {
-      let Y = m[U], Z = Y + h[U];
-      for (; Y < Z; ) _[E++] = _[Y++];
-    } else _[E++] = B;
+      let V = m[U], Z = V + h[U];
+      for (; V < Z; ) q[R++] = q[V++];
+    } else q[R++] = B;
   }
-  let b = new Uint16Array(t), M = 0;
+  let k = new Uint16Array(t), N = 0;
   for (; c < o; ) {
-    let y = Te[e.charCodeAt(c++)];
-    y >= i && (y = y * 91 - s + Te[e.charCodeAt(c++)]);
-    let T = f[y];
-    if (T < 0) {
-      let U = m[y], B = U + h[y];
-      for (; U < B; ) b[M++] = _[U++];
-    } else b[M++] = T;
+    let C = Fe[e.charCodeAt(c++)];
+    C >= i && (C = C * 91 - s + Fe[e.charCodeAt(c++)]);
+    let D = g[C];
+    if (D < 0) {
+      let U = m[C], B = U + h[C];
+      for (; U < B; ) k[N++] = q[U++];
+    } else k[N++] = D;
   }
-  return b;
+  return k;
 }
-var is = /* @__PURE__ */ rs("!}.&u%}'&}*'~!6*)%&,~!J~!J~%L~y<~!R,~~%Lu~~#GD~~#|)1#%}^%}2%+#.##%##%}&%##%'#%##&%#%#'%#&#%#&#'#%%#&#%##%#)%''%&%#%#'%#%%#%%}%%%#%#&(23#%%#&-%0%('1#(##%#'##+%'*.:1}#%#6-+(%'%%#%%%}#L'2351&('%}&/N'(0(/*-%(%%}#'+&T%7.2}#&%&#%#36/5##%&%%#&#%%#))2%%##%&&'0~!#*+&'%1~!%).'3q?&%'1~!.##%6(~!+%%%(Gw'rT~!E#<nA%#jZ~!H%(~!42##~!*31&~!G%U~#)5~#`3~!J~!Z~%]~%Y~%C~!q~!u~#kz~%#~!6'~!D~!U~!?~#T~!c%~!G#'~%7|~!G~!J~!G&~#pb~(Df}#%}*&}#%##%##%##&#-}&'#'&%#.++}%mI,#,@&(}*%}*'%&##&#%##%}&0}#.},U},%}+%}&%}#%##&}B%(}(%}+%)})%##%#&}&%##%&}<%}>%#%&}*%}(%}9%}/%})%}*%}*%}?&}&%}3%}&*#%})%#%#)}#&#-#+*%E%%'%'#%}#*V##&##I}#&&##%&%#&&Qf%%))w/0+&%#(#.%-''''++++7}>%4'',##1,#%#&%##&#'##&#*#9)%&%}#*}%,#+P(%A&%#'&##wSD',9E00#y#@}(+}&%&>~!#~!X}#*}(&&}(&}(,%}%&#+&}#&}I%#%}%)#(},'%#*}4%%#%}(''}#/##(##),%-##%%)#&}(.}&%#&}%%}*&#%},&&}&%}#%*'#%})%}D&}&%}-&}6&#&}-,%}#%})-(~+`~,=?~I9'9%~!,#%})%})%}@%}?%}(~!?~#<~#pP~#BG~#=1#%K+~#?#~%;)~#A~#mF1~#A'~'X%'~#lR~#N~'N~#r~#m#-~#i'?%#'%~#B%##%,%#~#_%#0%~#]732~,w~2+#:&#%&'0%&>%}#>##F+)#%&&#(+_}4&}-%}(&}@&}O7Fdf0@+/v4}&WU##&/0#&'('B#%}.%}'+#%}#%%&#&%#%##+#&#)#6#'#.},%}c%},%#%##%&#&%#&~#>'*-.%##%##%}#%%}%'~#)D1}#%*&~#_%%'(~#S2%'.}#~#=##*'*-%}&'%'##&&~'E%.#&~#M4}%%##&'%#~#O1##%&#'+~#<B%##%%'%+~#;#@%}#&%#&&%#(~#H1}'%'##&&~#?A}&'~#D#%32}'&&&&~#[}'(#%}'~#;C})&}%%#%~#=&%,3}%'(#%%~#^'#&&)#%'~#Y%-~#d-%'~#^%%&#&&&}#~#b~2t*&'~&(~&@~0%~e~3}%*''0})&}+~!9##-}#%-hD*)1fC#%/&/fB#40~!+#)*4~!+~!K'&:~!/*7~!.#~!H~!L':~%x&~!H#~!*~%1~!I#~!+A~#p'~!F~~#-#~,,(~.Z~!V~%;'B'mq-W~!N~%I%#&&#&}#%},%%}'%}+X#%}#&}(%}'%}<%}#%}%%'}'%}:~![)9@~%>~#UA%-%##&~!C%~!-.9:~!1~!-^2/:a~!y,D*J#-5)/4~%23,~#G~!L1~!0X3`~!2+~!!0-~&E~!W~!o,>Y&]~%cZx_&~#O*9#A#'#+I'%#)~!0B*-5A+-((F&*M#)(-7-5+'-3a5Vi~!Y~!?+[)%3),ERHm~!+:D,VG.+)?fB%%*(%)'(#&80%1'8`K8?`+'Z#&O&'H5#*9)A%%5&3))0%39+.*7#()&&*=4@**L)<'_&*+..;(#*+)./&0#3)%')-8(4ixD(&.}%,('aI:,)%,k2231T)I'#/-W7,/'Q#.'Y24+h')37</31&83##&0#),H(?'&?/1##%#&&#%''-%&&&#(&''&#.-'%#%%(,')*'&#&#'##%(%(#%('#&##%%%%('%#%#%%#%#&%##h>w+v<ayvyvcg.uuhKr}g/v|g>u9i[~>g5uI~=RvdwEg;v/g;uk!!TTSx]@RT!U!#!@VBRUU!'UTe-d0c`e&gSdicedFcrdTaqb.kYcAohdYd@a3e+d}dMdtd.aJ#bqcK`dle/e.e'dwdPdodddjbEb}ogd^ofdpduc6j?l%d{drdqc)d7bacOdQ%T#Y)X.sR[yH>6Vyv3[xwLu>vo'!*.[yBacahoj>6Rew3[xqdZa#!a&#^(X-[yG>6Vyu3[xvg3sEr|g.u/Ri9db0T#^(Xa)!-[y;>6Vylg4wKs{JwNZt3@3r=c4Z([xlg;wKt!cpq's@v7A'*a(a+!-a#[y<3Dt?3Dt'>6Vym3[xmg9rxsNJwLZt4~?r?db1T#`-!(Xa,!0[yS>6Vz%NuQs.g4wKtnJwNZtS@3r>c4Z([y%g;wKtrdga8!a(!#&T*Y-Xa#!a0<or[yc3Dtq>6Vz43[y3JwNZtf@3s!Ju}!%Dti:pm3c_%X#tjB5pkd6q!r]u?voC'*-a.a2!0a&a+[yI3DtI3Ds~3DtH>6Vyw3[xx;:s#~<5pKJwNZtE@3r~d`a)!a2T#a.(!+U.X1[yT3Dt`3Dtv>6Vz&3[y&g9rxwzcxstPu.<rAJwLZtT~?r@dZa%!a.&^*Za(/Reu[ya>6Vz23[y1g3sEr}wkg{NuQRg{ci(U#5@b`~,cg#U(2WnH5wugcRh7dX#T(Y,a'Ta!!a,[yZ<]mj>6Vz,3[y+Pv#5ReZKu+=,%!H}7ABwkaS?Rh:BcW(X#<]mrj:ubv/ARekdg%!(!a.*Ta(Y.X1!#sP>Rl*Dt6[y>>6Vyo3Wf*jOvuumvuRgRJuq*!:9<B@bX~3jVv&v@s@5Re[d/rQt{uAvo&a&a*)a2!,0Wf!3Dt0=Bs'>6Re}3[xy~<5s%JwJZt1~Gs)c;&!#2sJkNuXvzq7rxu,Re8dka4!a8(aEZ+a@Y.X1Xa)[yd=Bs(3DtP>6Vz53[y4cX#X&Re:avRe9~<5s&JwJZtQ~Gs*i^rzvdRg+Jv{%!2sbB@bX}kdga,!Za?&^*T1/!a'Dt+[y6>6Vyf3Wf%g/u;s4hGu6?Rh-JvZ,!c%#&RoX54Rivj7uyvf8RgTKvZB%*!2sGh<vu5Rgq<=C::9bb~#dZ#T&Ta6Y.X*Dt>[y93Wf)coZ(T,6VyifluvRgC@95@B@bX~/hFu34cC#T,k/unq8w8Q5RkUklwQuzunq8w8Q5Rk8d/rJu?v8w9)-&!a0a;a&aIWejg3sEr/h1s<DtDJvyZqY5aws3Jvy!&Wei~Hr1:au5@Bag>23E~5c:Z&bX};kKv?w&unuVu5Rjc;>bs)#~@:Rh.=ay<a]C;b`}Vd6s/t{uAvoaxa()!a,a7%-a#a2Dt,[yF2Wo[>6Vyt3[xuNuPRi&NuPwpi#RoWh?vf8Ri%Jv]!%Ri:KvxD!.'2WeAjZu`q9rxu,Re7woeAg-unLq(qA_/*2Wg_g3u5q^9:4E}/jTrxrzv=Wkkd~0UX#^^Xa-a1a5T&a=U1a'*aEa]!a*aPaA-adok[y54Rn>;:p3~Dp5g9rpsFNvZqjg3uJp4~<5p0Pw;5qlJwNZt*@3p1Pw:5p/Ou!5p2JvG'!6Vye=<qnJvh_[xhg3v,Rh3kOwOw-sDuev/Re^dha[a%!%!a+#Ta7)-5TaCaO!aka!a)sf[yb2>Rl!9ARiq5E}Qg=ucRkBE|oJrJ_@Wk~@Wk{JrJ_@Wk|@WkyJrJ_@Wk}@WkzJvO_[y2g-vMRmiKuYC!)&>Ri;>Ri<@3RkNc](X#@9Rk=g5vuRmhKvDB!+'=]meg3u4Rmgd)#Y'Vz3CARmfd`a+!%T'!+#Ta1Ta6TaM-sTDt9[yA9sYd'%Y#s[[xpj:ueunaXRgEjRq,v-vuqdd2'`#6Rev<32@5>:2<E}5xIo9a*X#Y(;5RePJvD_g>vyRgNj8w)v8<wggs:RgXiZt|vjx,hSq3ah!-(~@:Ro/Ou!5RhWj^v(pyw8unRhUdx-UY#^Ua.a3a70!)%UX1TaDa)'omRiRRhE[y:3Dsz=Br,>6Vyj3[xkg6ruwjcqsrPw;5r*Ku]D'Zt-@3r(~?r.i[vwv]dU1a--U#`a4(g/vsRhPOu!5RhLj:rmu9Wo!~@:wdh@g/vsRiTjXuvvNr}:RhBj^v(pyw8unRn]dz1UYa'a+^Y(!aETZalaRY.Ta?a4[yDJw1!#qLsW>6Vyrfzq-pLflpwRe|Js>%!Dt@3Dt&Jvy_[xs~HrnjMuwpsw'RecKu+D#'!t<~Grl~?rjg5u-x,gwp{ah!-(~@:Rg~Ou!5Rh'jXuvvNr}:Rh#cW#X/c;&!#2sLi[v7u7RgpJv)(!iLrxu,Re6j7v@s@5Se[e7d`aW!Za(a`T.a#!a3!&aDa-!9)Dt_=6s+3[x~~DR|h~DS6avhGun5RkZj3w)v-]mkKunB!&*]kb97R|i<ARk<c:Z(6Vy}Juh'!wziMRoS:F|vkLuauJv5vtvQRh1d='T+Y#VyO~DR|jcF#T'7R|g97R|kJv3'!ay<Rj,Jvh&!:ReXcsa6*a+#a#_aIRf9aLRf?c,Z&Rf5Rf7c.Z&Rf;Rf>cQ#%T'p-Rf8Rf=ct#%'(*!,p,Rf4p+Rf6Rf:Rf<d~'Ua%U*^UYa(!a,-!#a4YaTalaEX0a8a<Weo3Dt/3Dsx=Br93Wen~Dr;~<5p<JwNZt2@3p=Pw:5p;Ou!5r3c7&!#:p>3Ds}KvGB)_6Vyk2sM=<r7x'eovA(!hFu1ARf}cV#X&@r5j6rvwQa^Rf3c=Za'wkghJv__g;unRggA53B9=b^}%j6uduo5Jq;!(hIv%2Re`Ou4ARe_e%a#^^^Xa&!a*a2!&a6YaP!*ad!#a:aE/5Rn?[y@>6Vyp;:pE~DrY~<5pBJwNZt8@3pCh=rt3rWPw:5pAJup_[xoNuPpF9c!#'45pD5ARn)d8#X'X*3@rU72s]h>v<<sSjJpqvewOJq/(!hNw'5ReBk0s2u3w/w'5ReE5@Jq.!a+JQ!&WeU23d(#Y&RjG5]jBk!u7w&u0udARjEe#+^^^Ub#!a2/a`Z(agT1!a-a;|@TaG!aS[yV=Re~fow'RguNuPRe?bz#'>RoUWeL>:Cbb|?JwPZtVg6ruRmzJvD'!6Vz(g/vmRh~Jvy_[y(g9voRgyx*cy(#2>Ri2B9b]~9kIw9u7rluJu3Rg]dI#a%UY'@=p%CAx.gQZ&RhwwygtRm{x5g_Z'+ABqR9Woa=Bp&dV#^*Xa'!&@o{g4v]Rk;Jv{!%Rk[wkkiA5RkiwwfUB=x,fUuqC&*!>RfTg8v0RfV~ARfSd;rJsAuAv9wR'ae+/aO!a@aza/a#[yQ@Wg!2Wemg3sEr0JvB_g>uvReWg2v+Re=KupB_+[y!2AbY~-~Hr2AJwD!(h<~El>h<~El?Kun@+_:9b`}Kg-v/Ri3g;vtwyk_9]k_d=&T#*U.6qh@Ab`|K9:H|CJv[!&3Dtex'fDwC%!Rf[9WlMd[(^X,!a%Z06Vz!@WgBg=v~Rgvg,QRe@awd,#Y+jTv|Q~EfWj]uNr|~FRfXdy#Y&^Ua%!aO.!(a)Ua;=!a@aKap!a-,a!Ta]a[rSa]p?[y82sK=Bq~;:p:~<5p8Pw:5p7d'#Y'Wf(;RnRi[u4w&RgJJvG'!6Vyh=<r#ijuuv/sIKuYD'ZtG@3p9~Gr&d2#`(g<vtRgFj`u5w&rqpxRf2CJuY!+:wfnTOu!5Rg}jNs1ucv&RfwJvA!&3@q|BDcC#T,k/unq8w8Q5RkTklwQuzunq8w8Q5Rk9dga#!a'!a=#a0!:+Tb*b@aO.a4!aba8aFJv^}?!VyR~Dr<g;u%Rn.~<5p[x'e`wNZtR@3p]Pw:5pZhNvjBp.woe_g5u-r4JwF!%DtO3:ooc7&!#:p^3DtpLuGw(!+%)Dtk6Vz#2sd=<r8d'#Y([y#<x3gJt`w@!)%}MRiowzikRij=]ilxAf3,U(#B2Rf#g0v-Rm[ck{`U#]giKv3>)!&6Ri154s,KuGB_%@r68r:dJ|t`#X(9<E|u2@H|rx3gJu?w'!+'1Nu7Reg4=H~+9<wxgY95Rm]xLggZ-`(X}U2:Ri4h<uOawRmsJv__5@bb{jbV~3dka#a'a]!,#a+U=a>b6a3b%!/aKa/)!arwve^VyJ;:pR~DpTg3uJpS~<5pOPw;5qmPw:5pNOu!5pQJvG'!6Vyx=<qoJvA!{~Jup!%@qk7Rn/KvyD!}''[xz;>wkh'?Rh,x8gyt`w5D!&),(SgyccRgztJ@3pPB5p#d'(Y#<]mmifubw&RgoJvE&!82s^JvF&!8Rf,ADb]~;x=h'rNu]vK!,%'*0RnORh)4Rh*AqQg-vaRnNg;wHwkh'ba~4cE#Ta*x3gctyw@'!+%RnFRnD<4Rn@hFvK5RnCxWg[#`&a0Ua()`1Rm75Rg[c]%X#qi8Rg^NvdRj>BwzgZauwji7Rm6A4wgg]d1#&(*,.0a#Rm;Rm<Rm=Rm>Rm?Rm@RmARmBe%#^^^Xaea?aC/b+(,!a+a#!a/!>a&Ta<aKbD!2wphBRnk[yPw}hE|.=Br-3Dtm>6Vy~g6urRf.x,hPrNav!%'RnqRo%Ro#Nu;q[Pw;5r+JwNZtM@3r)d'#Y'Weh;xChL#`&RnmRnoKu}>%(!Rne~Bs-;2wjcussJv+'!aYSO}6@B<5?ba~8LrNvj!.%*ROwungw~ng~:9;Ri^>wtnig;wHRnixDh@|(UZ.x1h@|)!#:2<H|*xHn]#-UX'3Ro)z=iT}6ARns=Bwsn_wpnaRncw]aR(#UXa&Ua*a/=]iPd'#Y&Ro'WnXf{QRm2hNvj]nZd`'T~&1`{|`#9b]{}c:'!#Wl{>@=be}]?cl{{U#:5Abb}Jds#^YaF!a*b4a#a3aPa>&Tb!bH!*a_!Eau?/a&RjY<]gj>6Vz*;:pe~DrZg,QRj1JwNZtX@wihspcJvZ&!VyX9WmOJu|!|N2WmHJvh&!]ht~Bpbcn&T(!#RmQ<s7Nu;padH#X'`+WmJ@>RmKCARhnKup=!)&Wf+:RhqNuPpf9c!#'45pd5AwghpARn(Ls@w!%,)!RmP@Wfe<E|IJva!&WmNg8vsRmLd`*.`#Y'Xa!axRn*]hrA8Rhug5s@rXg8u!RmMd8#X'X*3@rV72smdI*#UY&RmICARho~GsgxVgd)Ta'U-Y&Xa!T#RnEWnA@Wffg1uDRi0hFvK5RnBxGnG&#`%owp)@wsf+bX}Ze-*1!a*^^^Ua|!#a.aq&Ya2!a>.a6!a:aO`aJDtL[y`@Wg#>6Vz12@wzoYRoZNuPRi!NuPRhzg=ucRi,@=b`{Yg=ucRi-ACJvB!&Sh[ebSh]ebi`wUuFRm4Jw2_[y0JvB!.<Ju(!&SoG}6Shd}6<Ju(!&SoH}6She}6Kur@._g5vHRieJvx!{L2G{Kx6gd'T#?Rh82Wi5cZ#X(g1w)Rm5dW-Y(Ta#!a)!#aYa=wnfE=su2>>bU{0j9udv:<svj8uQv-7RgHdE%#^'sq9sp=>Bb_{TJv`!&g/r|snj6v(us5d,#Y(56H}[978H}]Jw5!&g1rushJvB!+j;v{u5?zDhd}6}bj;v{u5?zDhe}6}ce*#`(^^^a[aea!=!a6a*aoXb1a.!aAbL!b>,b'aL!aV@Wf|2Wlg3[y/JwNZt^@3piPw:5pgJunZou3@rsJva&!Vy_g<v~Rm#JvG'!6Vz0=<r{Ju{%!:pj@WfsiXuJu3Rm:JvZ&!WfA~Bph@c4Z&Dtwax5rubx(#:awRk1@d,#Y&RfjRfid1#,Y(@Wfp2Wlrg5s@ryKu[@!,'=]ig9wlk?Rk>g5u-rqJvy'!@9RkQcH(T#=>Ri~@<wkj(Wj(KuZB*!&<7rw@9RkRcH(T#=>Ri}@<wkj)Wj)dg(Ta2Xa9X#`-!a*CARhg@@=I}d9x;c~#X%so=<sj>2@@=aybb}XjWv0Q~EfEj3vLv;<d,#Y(56H}`978H}_dgaPaFa'a/!#a3Y0a_a;a|!1(a7-[yE3[xt;:pJNvZrrg3uJrvJwNZt=@3pIh=rt3rxPw:5pGOu!5rpJvG'!6Vys=<rz@c4Z&Dt(ax5rtJvZ!&~BpH@wsfNg-vaRlNci*U#=<wei<F}a5@Jq.!a*JQ!%@qZ23d(#Y&RjH5]jCk!u7w&u0udARjFd/prq=tyvpaEa(a:.!a1aZ(@@=I}:9wpd%=<sX55w_h}@@=I{t=ay<aU@@=I}T=ay<2@@=I})?C9:9au@9Cb]}DP~=x-fAZ(2Wl1=ay<aU@@=I}>5@d##Y+jTv|vV~EfFj]uNpn~FRfGdgaK!Z2&!a8a-Tb({E!acTbM*!a(DtY[yYd'%Y#sl[y*hHvh>Re5x2c{Z}.j4uCvcawRiMd+#X+_x&d!},<5RkX;2Hzw@x,gavfB-!{CcF&T#Roe;RodwWbBg5urRgaKvHC*_6Vz+<4opieuew&Rmq@d]&Y)X,T#X0Rh}<BqP=4qS9:ReMg/ujReNJw0!/<Jui%!bd{kawwnemRelAxUa?a3#*.&UX(Ya+a/RhvRnQ<o}9Wmtd-#Y&RgSRmw9;Rmxay=Rmyg-vaRmuxEhSrNu,v-voC!%(aR.a(a7+1Ro1>Ro5CE{A9b]{@;5x#eO{:g;urRi+KrNA!%(Ro3>Ro79;Ri_Ku@>{;&!x%gX|{KunA_+g5QRj/g3u5Rj#g>uERj%wio/xRhS&!,!#^1U}wba{8>>@=be}qC@:D5ba{7Ku+A&!}x?ba}t>>@=be}se(aA^^^Uat!b0#{pa+awUazbGa#aLb9bgaWac'a5TbS=Br!d1#`%scp_Jvl!#rT>Re0JvX&!VyN=H{Fcm#U&:pY=ReaJv2&!]h0=]nUJvG'!6Vy|=<r%JrM_=]h2@Wlud'#)U'Wf'b]{i=]h/Jvh!&~BpWg=v]RnMx+ny#'Nu;pVwjnu=]nwxJnx,T#`&Reqwjnt=]nvieu9vrRjLLuYwP(#+!th@wih5pX~Gr'g5v/Rh4KunA'!-CARnP@wwiN:Rm_9x'cvw>!|l=<saKvAA!0&3@q}>w^e1bp#&Re2Re3BDx7gH#T|f5H|eKuZ>!%(:qNAH{]Jv6!+3B2B9=b^{X<5<B92:E{ZLvhwA(a;a%!igQuyRmad+#Y}m@3Rh5d8#X'X*:AqUAHzmaxwbh<aXRnVcF}RT#Nw&cj#U(BWnug/vsRntdka)(a3+.Zb7aYYan1!bVa@Xa}[y^@b[{G=H{+hFu73Rj&Pv#5ReQcK%T#sig1v{Rj'Ku+D#'!t]~Grm~?rkKuMB!01d5#`'Vy.ta3Dtu~Hroc8#'{^45s85AwZbP&!#Rn!wghxWn#KvEA!)&2RlA2RlBx:h|#(T,=]j09Wobz>x]z/@awRoTd+#Y(az]hFhCrm4d,#Y+jTv|Q~EfMj]uNr|~FRfOdCa!Xa9_X#@<plJvf!%b`{(9;Rgwc;.!#2x7cw#T|UDb]|T5Ju={(!=@E{&Jv)&!Ab`{'awJvf!~*>>@=be{#KuY>!+&4Ezyi[ugv&RjIdea+T)#UXa&T-T&a!Rh9auRmW=]kLg5vuRn+g3u4Rn-Ow6ARn,hHus5xNk?#UX(U~)/g8v0RkD~AwkkF?Ri.OuNBwkkA?Ri/d|a2`a*^UYa.!aBTZaTa'Xa;!(!2!-a#b2[yC>6Vyq3[xr2Wi?g1rusVh%s?DtF~<5rbJs;%!DtBfswKtCj[uvuSsEu3RgVx3o:u+wN'*Zt;@3rd~Grh~?rfg8w)Lq)qE&-a%!>bI|`jWv0vV~EfCjTv|vV~Ef@j]uNpn~FRfBcK#T']gWNu7x,k7q4ai(0!hHv8<RhmkMu9vrsBuev/RhlCJvB!,g<v{wchh~@:Rhji[vrv{wchi~@:RhkdS&a5UY#Ta!RgPwwiI5BwciI~@:Rh`x'iJvj'!5]iJPu8Bwch]~@:Rhach)U#h3rp]gLh@t|Ax,hTq3ah!-(~@:Ro0Ou!5RhXj^v(pyw8unRhVd|)`,^UYas!a?/a2Z'a^Ta{Tb7Ta(a#!a,Wf&9sZ3DtAadamov=Bqt3[xig8vsRm~>waiL2b`{QJv*_Ouv2qgj<v]v2BqfdR'X*X#Y-@3qr~Gqv~?p6hHv-]glPup5Lq+q?_%*b_{qF{n9b^{rOu4ARhpKvCD!+&~Bqp:5Dbb}nwoiKl&unuTuBv]v+ueunaXRf0=Jvh!0nKufu8v1w&w7q%w&uHrz:Rgnj5w,uxDJq/(!hNw'5ReCk0s2u3w/w'5ReFd>Za&!*UaA=<wkgsRnSJv^!%Refifw3vyRgOKu_B'!,<]gkiiu:w&Rh<=C@a^<B57@2F{[<B5@aW:=3away9A5aW=<B=C@a^<B57@2F{Ie-#`(^^^bCara.b8aza6!/bZ,!adTbnTbOb+aFaS!aAT9@Wf~2Wli3Dtl2@d,#Y&RfnRfmJwJZtN~GqyJva&!VyMg<v~Rm%iXuJu3Rm9Jv[_=]ih9wlkDRkCd1#`(@Wg>2Wls3cH#T(@<Rj*=>Ri|b~'#23s9h<~El.d'#Y&Dtxi^rzvdRl#d*#U%(o|B2s`hJwSaxRmDKv4B&!1:Rmdd5#`'Vx}to~Hq{x'f1v3(!BA5ba|bJv_&!Wfug1v]ReIdO+U/Y#&G}-8wze=Rh{g1v]ReHg/uQRf/by#)ibQwERl/cH#T(@<Rj+=>Ri{cNu+vlax-!(#a0qa9<Rii2;;bU{H;x<i=&X#Rk`<4wwi=C9H~8xAI(Y#<azRi@45wXI<B9;5bb~7dL(X#Xa(+!aL6Vy{g5QqOau:5au2@ay547EzbxOcU(UX-T#Ta#:Cbb|A?wjh/b_|SOw6ARgtihr}u7Rhy<d1#T)X1@@=I|~=ay<2@@=aybb}Sj3vLv;<d,#Y(56H}A978H}@dGpvs@uAu`vcw9*!aFa+ai%(b!aXa8.a?a[ozWey=sU2@G}Nch&U#Rf_WexKu+D#'!t:~Gr`~?r^j]uNr|~FRg*j^psurwJt|RmcKv)@&!)7Rkv~Br[@wxfO:Rl3co#U'6Rezj_q#vIuavjRltwzeyh@vr5JqD0!>aY?C9:9au@9Cb]}9cl#U*5;5<H||jbuus1ucv&Rfvg1v~d/pppzqFr^a--a~!aMat1(hFv;Wiz@@=Izoj5uuv-7Rix~Cw`fk2WlVcZ#X,k)u3vWs@u2]ktg;wEx'fBq(_2Wg/jTv|vV~EfoJv]!15x'hzqG!(P~EfU~CRl_j6v(us5x4i-#T(2WmZ?C2F|d>Kq<aj1!*jTqIsBv=Wl`~Cw`fi2WlWj`v0u*~>RlR=c>Z,k#u3vWs@u2]kr<c1Z+jTqIsBv=Wla~Cw`fm2WlXdmb3!a{(arZa`bkTa%TbQTa-a9+c'!aM!/[yL=Bqug.w'RifhFvyDRj.g>vgwyk^9]k^Jv3_@WfbAARkhJw2_[x|JvB_wkoIRoKwkoJRoLd'(Y#<]gm=<9<H|yd'%_X#skDtb3awwqkgNulRkgdB#^',9:p'hJwSaxRmEBwVb8@4=H|qLu+w50&!)@3qs~?pU>Awwn;;Rn=c:Z'ARn<=<qwKvC@!/&~BqqJv6!&]eVb^z^xRge'/a%+^`#Sge}6<4Rn3=]n0Pw2>Rn8Jw0!&>Rn:>Rn6cY#a7+!a&=<wkaNw~h3z_c5Z{=wjh#=]nLKv^D!&)Vyz=bW|swYb<WetcG#T(2wxa@qVx@gD#Y&b^|V5JwG&!5bb|pg/w&RgD@x=kHs=uAvn!a%%/'+RmSRh694Ro`g-vaRmRhHv-]mlxCcS#`&ba~.5cD#Ta)P~=d,#Y(56H{>978H{Dd_#{2^Y%_+qbbb{6g3sERhsbU{?dfa.,`a(Xa<!aiX#(55RiG54RiHcI#T'WiU3RiVNvdwtfcRlKNvdd,#Y&RlHRlExQgf.1*^T'X#Sgf}6Wn4=]hfPrk>Rn7Jw0!&>Rn5>Rn9Lunw?&a2!,5<oq@@wqfdRlJj5Q~=d,#Y(~ARfcOuN]fdDKw;ay(}i!547E}j?cI#T(@5bV}iCbV}hdv(^^Tb?a40,b##Tbo!a*bR!a<b|a/!aKai!aU[yK=]o^g:v>ReGJwPZtK<7Rh+h<~El,Pv#5ReR@awwxjCg,ulRjDJv6&!]j!z?aQeeg>w=Sh<eeJw;!&axEzOg,Qosc!#*:wkeJ]eJ>x'h-u(!%Ro.w~h.zPdNZ(X,Ya![x{;9ReY;wkgxRiF:x?ap#Y&RmUg<s2Rkod]+UY0TZ'!a&A9sw<=bczLNvuw{gqzNhJwSaxRmCKuLay!#&s_Rf-55b^{uJvZa!!c%#(55Ri654wmiu5RiuawLu,vp!+}^%b_}Y9;wkgxba}o>A9:=b^}zKuh=a''!3awRk3c*'!#aHRk6c+Z&Rk5Rk4Jv)&!awRjSawd9*`#0?C2@EzMj8u<uJ5RmbjQrquJu3x,k>uq@_+=ayb^|W~ARkEOuN]k@7dhzV^X/X&a-#zRzSb`zXcJzTT#2WkVKvDBzW!%FzY9;5bbzWjQrquJu3Jw3%!b`zU=ayb^zQd:#X(T-a!6Vyywxh}=b]{Jg=u1RiAdGp~qHtzv!w(wA+a+a;<!aJaYai'anasb(=azRmV:Cbb{MLq2vb!%')RjuRjrRjtRjqx3jnqCw3!%')Rk(Rk+Rk&Rk)Lq2vb!%')Rj{RjxRjzRjwLq2vb!%')RjsRjpRjfRjex3jcqCw3!%')Rk'Rk*RjkRjl9<CbbzfOu4ARhxLq2vb!%')RjyRjvRjhRjgx=joq*uKvb!%')+-Rk.Rk%Rj~Rk-Rk#Rj}x=jdq*uKvb!%')+-Rk,Rk!Rj|RjmRjjRjidAq&qKs@uAv8Aa.'*-a@a&0!aM@a5[y73Dsy3Ds|3Dt):wxgI2sHJwJZt.~Gqxwsf0ikrzt}Rl0Jvy_[xj~HqzKv_A|D!&WfP8axRoVcf,U#k(v]v+ueunaXRf1Ju}'!g8u#Ri=jQw!sCunLprq>!,')~<5qeGzq9F{W=c##%s5au:5aU3CBE|;d4#X(D!a&6Vygx(b;#(=]ed?C2F{N<capoq2r[a&!aPa9,'Pw;5s:@@=I|,55w_h|@@=IzcP~=x'fCqB_2Wl2>aU@@=I|1OuNBc1Z+jTqIsBv=Wlc~Cw`fl2WlZ~AcTa%!Z+jTqIsBv=Wlb~Cw`fh2WlYk+uNqJsBv=WlSg,u3dca3#UXaMYa)TaB-=cM|7T#<bI}l5@B932:aV2G{BOuNBJq:|M!5Ezt=<B=C@a^<B57@2F{v>cB{/T#=ay<bI{3Jv6!a.6BKq0ah&+!5E}HP~Ef{978BaU@@=Iza<7d#.Y#978BaU@@=IzH~AJq0!(@@=IzG978BaU@@=IzFe,aU*Y&^^^bvJb,b:bFad!a,c2Ta>aL.bo6!a#CbTa'T#Re{2Wlh2@G{yg6t~Ro_NvdRfticuRQRllJv3&!x&c|zs@Jw3!%RflwpfkRlpKuL;%(!Re<@G|C2GzdhIvuBwgjAg-u0RjAKQB%!(GzZ@G|5NuuRl7d='T+Y#Vy[g<v~Rm!==G|>JvA!)@wma=]m1ifuaw&RmnLs@vT'!|/+[y,g:v>ReTJw1!#qX=x!eC{bLu+wT&)ZtZauq_~Graci&U#F|89:r_Lupvq!.)&2RlG8RfaC=x!eF{_h?rpWlmd&'!#X|&]k::xJey#`'T|+<E|&2@H|%dE#(^,g;u.RiEg6vjRiC9xCkA{O|zY#g=ucRmXKs0@!&*@G|m@awRknJuh!,3d(}gY}eJvj!%Rm):Jw3!%Rm+Rm-Ls0w(&!a(a#@b[|6cZ#X'7RkxWgAOu4ARn'dH'U#Y*Vz-Wm'CARm}d]*#a%^a*T'aK!a<9bV{PC=p*Jw4!&SgxcbB5r]idw(wBRmF7xFkt#&`(Rm/Rm8E|!JuY_9:Rl5=wrgr2:bbxd@xXfB(a*#T+!.X0X1Ta/a'T&RlDRfL>RlyARl9b[z[>RfZ:RlL:RfRwlg/ARl;9;RlxKv,A/!%7s69<74=BA5ba{-8Bde#`a<XaKYa1,a'P~=wxfB2bZ}}?C972@@=I}r8@55B9;5bb}G978B2@@=aybb}3j3vLv;<Jw3&!>Rfk=ayb^}4~Ad1#`*@@=aybb{w2@>==<bbz]dx+UY#^UaF!a9!bB'Ya1.!ajXa#%olRhD[y=3Dt#Ov5BrHKuMB%!(Rf^Wep~HrJwkiQjKr|~FRg)Ku+D#'!t5~GrF~?rDdV)UY,Z/_7RkuG{<~BrBg,rlsO:235B@bX}|d?a1!#`(6Vyn5@d##Y+jTv|vV~EfIj]uNpn~FRfH7Lq2vb1!a9-978BaU@@=Iz9978BbU}#~AJq0!(@@=Iz8978BaU@@=Iz7~AJQ|}!978BbU}!JvkaK!AdUa21-U#`a+(g/vsRn~Ou!5RPj:rmu9WhOjXuvvNr}:RhAj^v(pyw8unRn[kPr}p|u7vwv]RiSBd;pppzq@qHQa?(b.!a.a`@.|xa(hFv;Wiyj5uuv-7Riw~Cw`fg2WlU978BbU|wOuNBJqG!(P~EfD~CRlQcZ#X,k)u3vWs@u2]ksg;wEx'f@q1_2Wg.j]uNpn~FRfqJv]!15x'h{qG!(@@=IzK~CRl^j6v(us5x4i,#T(2WmY?C2F{1>Kq<aj1!*jTqIsBv=Wld~Cw`fj2Wl[j`v0u*~>RlT=c>Z,k#u3vWs@u2]kq<c1Z+jTqIsBv=Wle~Cw`fn2Wl]dn1#c(a(b^a2!b/bAT(bj!aDa7bu,a_a{c0!2T0g:v>ReD2@G{42@G{5~DpM~<5rc=Bx6i>{RT#RnI@zCx]y]z:2Jv[!zr5Awyk]9]k]dD(Y+X#6Vz.g=wKtgwhaCwgmTWj2Lu,w%_+/[y-B;b^xeg3u3Rj-2@bX{*KrJ<!+'@Wg(g?QRlC@Jv`!%b[zIwsfII}8JQ_@w|kW|=Jv(%!AqcOuNBJvEzh!bYzjLs@wP#(0!oy@>RkdJwMZtc3Dtd@BcG#T'9bWxg2@2Fznd*#Y+;2x'c}w<zizixNgwa#Z'U+!/!a'!a+w~g~z6wcn{Rn}wcnzRn|5Rh%=]nJg5vuRmvNvdRlvcprJu}w*az*a#!%.a.'Bot9qT]kj@Wg'ay2Gzv@Jv`!%b[zEwsfHI}1;ck#Ux`<Cbbx_Lu+w!a&0*!wko*wwo,So,}6Juqxf!E}PigQuyRm`d3(`#8>Rn%:A5B;bZ~%KvhCa!a2!x>k7#Uxb@b{#xaRk7Jw0!)>wwhlShl}6>wwhmShm}6CJvB!.x'hhvj{!!5Bwkhhbaz}x'hivjz~!5Bwkhibaz|xEhTrNu,v-vpD!a%&/)a3a.,%Ro2t[CE{)@3re9b]{%wjo09:rgc:Z&Ro6=<riifuaw&RmoKrNA!%(Ro4>Ro89;Ri`dSaL'UYzxZb)7Rka3xRhT&!,!#^1U}vbaz{>>@=be}yC@:D5bazzKu+A&!}{?ba}y>>@=be}wxBh[t`u~vJvr!%a!a()a,a0a4RoC=]o;Ju(!%RoGRhdwjh`=]oAg>w#Ro?g5vuRo=NvdRl|Ku]C.!&;RoEJvB!%RoORoMBx'h[v+_?w~h`}~5?w~hd~!xKh]oiptu-utv.vp!#%&a30a@a'a+(a/aOp(o~p!RoDJu(!%RoHRhewjha=]oBNvdRl}g>w#Ro@g5vuRo>c[#X']o<CauRoRAd-#Y':RkpauRoQKu]C.!&;RoFJvB!%RoNRoPBx'h]v+_?w~ha}t5?w~he}ue!/UbhYacXaW^Tc&a;b:a-c/#b&aja1(!cL+!bKbt!bmcRc9aIc?8[yW3Dtt94Rg`Jv}!&SiRMzBhEebShEMNuPRe>x7gL#TzuwjirRipc<Z&>on;>z=h-MSh.Mwqczx'a7vj&!>Re4@=ResJt__NuPRi*NuPRi)j]uNr|~FRfzKrJ>_+@Wfy@Wf]2WocKrJ<!+'@Wg%g/QRl@@Jv`!&awRl<wsfFIzgLu(w*!.*&ShBMwvhIRhI9;RhNx1hK'!#Sn]Mx1hK~0!#:2<H~7cNu+w7D*'1ZtW>Rn1~?rOc:Z&Rn2=<rQ<7wjh&=BSnLMc]#X(6Vz)w[b=a!U#9wzgMc3#&(RgMRitRis<x,gKt`ax!&+SioM=BSilMc3#&(RgKRinRimKurB,!&SiQMzBhDebShDM6BJQ!(P~Efx978B2@@=I}WLrJw!!,a*&@G}O@9wkibRid@@x'fKwC!&SlDMSfLMjUv~Q~EfKKv3@a+!(hFv-]mpx/hYZ(C5RiWz<o/MwkhY?So/M@x,gbvfB*&!SgEM:SoeeehFu3:Rgbda(,^TZa)X/7Sg[eb:2RgI~BrMC@wgkc:wwkcRerx3h(uUvK!&*,SnOM4Sh*MArRg;wHRh(x=h;rJvPwI!a4',a'0@Wg&=BSh/Mg>w=Rh=g3w*wwgGRgGcW(X#;Sg}M2Gzk@Jv`!&awRl=wsfGIz`dKZ*T'Y-:RhR7RhQg5u-p`j6v(us5d,#Y+~Awkia?RicOuNBwkibba}Ld6p~tyu_vbAa'a+!a/'a3aEa8a!>Sh,ebJv{!&Sh@ebSaReb9;SgwebNuPRi(NvdRl)NuPRi'hHu^<Rm^Jvv_@Wl(g;u1Si/ebKu'B&!*Sh?eb@Wl'z@aPeb95Si.ebcpputyvjB)!,&a+0a%ShAMWeK@G}C@WfJ9;RhMwvhH9w{ia}ix,hJvRA1(!zAn[MRhHx1hJ~*!#hFv(BSn[MBJQ!(@@=I~'978B2@@=I}2db.Ua<'X}+T#a0XaG2G}E;wkg|wuh!Rh!x,hZu,@)!&So0MVy)C5RiXACJvB!&5RiY5RiZg8w)cG}*T#2@bU}=KsA>(!a.3wkhZba~(x,h^u(A!&(SoCMRhb5Bz=h[eb?w~hb~6x,h_u(A!&(SoDMRhc5Bz=h]eb?w~hc~6e)aA1T#T,^^^c-bMb&blcPaP(a/!0!bA=b5c@a(!bfbrc#2afwmhARnjwchORnp2Wlf3DtsNvdRl-2@wpa<]m0bx(#:awRk2@Jw3!%RfhwpfgRlnKQB%!(G{V@G|'NuuRl6d='T+Y#VyUg<v~Rl~==G|<Jv+'!aYShC}6@B<5?ba~8@Jw3'!g2QRljhLrpWlOd+#Y'g.w'rIg>w*wgj@g-u0Rj@Lu+wT&)ZtUauq]~GrGci&U#F|39:rELrNvj!.%*RhCwunfw~nf~:9;Ri]>wtnhg;wHRnhx3hDs@v~!/+'@Wfr@9RkSNu&Rlo=@<5GzoKs0@_+@Wl+@awRkmJuh!-3d(}pY#qWJvj!%Rm(:Jw3!%Rm,Rm*de&!1U-U#`)Re;@G|.@9Ri82@wjfvRlq=@<5GzpLvOvr!).&2RlF8Rf`C=x!eE{.Jw3_g2QRlkhLrpWlPde(!#U{s,UXa*Ta'[y'g:v>ReS;x0PZ&RnlRnn~HrKJw1}f!=x!eB|2w]aP(#Xa&a*Ta.Ua2a7=]iOd'#Y&Ro&WnWg;u.RiDg6vjRiBNvdRlzhNvj]nYJuW_2Wm3x)kFze{9d])!a.!,Y01!#&aC!a3RndC=ox~BrC@2b^{pg,rlse7x'ksuq!%Rm.E{xidw(wBRmGx9o+)X#wwo-So-}69:Rl4@xSf@a#XZ'X)X,Ta(/ARl8b[xc>RfY:RlI:RfQwlg.ARl:9;Rlwdn'#^XafaQa1X1TaHTa)@b[{zcZ#X'7RkwWg@Ou4ARn&x)kG#{,g7u/RkGdH'U#Y*Vz'Wm&CARm|bx#(A]gUbUzJj9Q~=d,#Y(56H}l978H{U7d,0#U*2>ABb_xZ978BbU{e~AJQ{g!978BbU{hxMh?ad{oUYZ.x1h?{l!#:2<H{mx3n[t{vl!,&a%3Ro(z=iS}6ARnr=Bwsn^wvn`Rnbd`*T}B0!#^X'BG{c9b]{a>>@=be}F?JvS!&BG{d7BG}(Bde#`a1X,Ya@!a'P~=wxf@2bZ}I56B2@@=aybb}08@55B9;5bb}<j3vLv;<Jw3&!>Rfg=ayb^}&OuNBKuLA!)a!P~=x#fD{f2@>==<bbzl?C972@@=Ix^d6rSu,v7w*C(0a)a6#B+a%!sQ[y?3Dt%3[xn~<5rLOu!5p@Ku+D#'!t7~GrP~?rNKvlaya7'!h+v-5qMg=t|cd,U#5AAaa5Abb{S@52B5@a[@52B5Gx[iXueu;d<#`a(!/549C;ag>23ExY5@Dah89b^~689Jv)!~2b[~1Lv'w(%*!a#bX|aPrmawRe]keu7uhv-q6rxu,q`xTo]/a5aU!bNaDXbi!b-!ao!b<bwA!#5@B932:aV2G|:d-)Y#hJrL>RhG<7@C5<H|_=Cau:5aj5@B932:bJ|ng>vIbs)#?C2F|9jPv0w.vISh-MKvUaz(.!9ABbb|[5;5<H|Eg>unwfh;9:4E|YjQsBt|vjx'hYq3!(?C2F|J:2<BaY?C2F|GOu!5x,g|p{ah!-(?C2F|c9:4E|OjXuvvNr}:Rh&i[w*t|cd+U#jJvsu)vsSn~Mkfrmu9p}u7vwv]So!McW#Xa!ax5@A5aY:5;5<H|>kJv~vYrquJu3x4ib#T)2@SmZM?C2F|Bj:rmu9@xPhI(a*a#U#`a3-5Abb|L~@:RhK9:4E|0@52B5G|#C::aY?C2F|-:2<BaY?C2F|.5Jvk!a)javYrquJu3x4ia#T)2@SmYM?C2F|HAxPhH(!a#U#`a*-5Abb|4~@:RhJ9:4E|R@52B5G|F:2<BaY?C2F|Sc^#Xa2j=Qq5CJvB!-g<v{z;hhM?C2F|Zi[vrv{z;hiM?C2F|XKsA>!a)-g<v{z;h[eb?C2F|]i[vrv{z;h]eb?C2F|^iZu.vix,hZq3ah!.(?C2F|QOu!5ShXM:2<BaY?C2F|P", 13494, 2713, 49, 25, 61), be;
+var Ks = /* @__PURE__ */ Hs("!}.&u%}'&}*'~!6*)%&,~!J~!J~%L~y<~!R,~~%Lu~~#GD~~#|)1#%}^%}2%+#.##%##%}&%##%'#%##&%#%#'%#&#%#&#'#%%#&#%##%#)%''%&%#%#'%#%%#%%}%%%#%#&(23#%%#&-%0%('1#(##%#'##+%'*.:1}#%#6-+(%'%%#%%%}#L'2351&('%}&/N'(0(/*-%(%%}#'+&T%7.2}#&%&#%#36/5##%&%%#&#%%#))2%%##%&&'0~!#*+&'%1~!%).'3q?&%'1~!.##%6(~!+%%%(Gw'rT~!E#<nA%#jZ~!H%(~!42##~!*31&~!G%U~#)5~#`3~!J~!Z~%]~%Y~%C~!q~!u~#kz~%#~!6'~!D~!U~!?~#T~!c%~!G#'~%7|~!G~!J~!G&~#pb~(Df}#%}*&}#%##%##%##&#-}&'#'&%#.++}%mI,#,@&(}*%}*'%&##&#%##%}&0}#.},U},%}+%}&%}#%##&}B%(}(%}+%)})%##%#&}&%##%&}<%}>%#%&}*%}(%}9%}/%})%}*%}*%}?&}&%}3%}&*#%})%#%#)}#&#-#+*%E%%'%'#%}#*V##&##I}#&&##%&%#&&Qf%%))w/0+&%#(#.%-''''++++7}>%4'',##1,#%#&%##&#'##&#*#9)%&%}#*}%,#+P(%A&%#'&##wSD',9E00#y#@}(+}&%&>~!#~!X}#*}(&&}(&}(,%}%&#+&}#&}I%#%}%)#(},'%#*}4%%#%}(''}#/##(##),%-##%%)#&}(.}&%#&}%%}*&#%},&&}&%}#%*'#%})%}D&}&%}-&}6&#&}-,%}#%})-(~+`~,=?~I9'9%~!,#%})%})%}@%}?%}(~!?~#<~#pP~#BG~#=1#%K+~#?#~%;)~#A~#mF1~#A'~'X%'~#lR~#N~'N~#r~#m#-~#i'?%#'%~#B%##%,%#~#_%#0%~#]732~,w~2+#:&#%&'0%&>%}#>##F+)#%&&#(+_}4&}-%}(&}@&}O7Fdf0@+/v4}&WU##&/0#&'('B#%}.%}'+#%}#%%&#&%#%##+#&#)#6#'#.},%}c%},%#%##%&#&%#&~#>'*-.%##%##%}#%%}%'~#)D1}#%*&~#_%%'(~#S2%'.}#~#=##*'*-%}&'%'##&&~'E%.#&~#M4}%%##&'%#~#O1##%&#'+~#<B%##%%'%+~#;#@%}#&%#&&%#(~#H1}'%'##&&~#?A}&'~#D#%32}'&&&&~#[}'(#%}'~#;C})&}%%#%~#=&%,3}%'(#%%~#^'#&&)#%'~#Y%-~#d-%'~#^%%&#&&&}#~#b~2t*&'~&(~&@~0%~e~3}%*''0})&}+~!9##-}#%-hD*)1fC#%/&/fB#40~!+#)*4~!+~!K'&:~!/*7~!.#~!H~!L':~%x&~!H#~!*~%1~!I#~!+A~#p'~!F~~#-#~,,(~.Z~!V~%;'B'mq-W~!N~%I%#&&#&}#%},%%}'%}+X#%}#&}(%}'%}<%}#%}%%'}'%}:~![)9@~%>~#UA%-%##&~!C%~!-.9:~!1~!-^2/:a~!y,D*J#-5)/4~%23,~#G~!L1~!0X3`~!2+~!!0-~&E~!W~!o,>Y&]~%cZx_&~#O*9#A#'#+I'%#)~!0B*-5A+-((F&*M#)(-7-5+'-3a5Vi~!Y~!?+[)%3),ERHm~!+:D,VG.+)?fB%%*(%)'(#&80%1'8`K8?`+'Z#&O&'H5#*9)A%%5&3))0%39+.*7#()&&*=4@**L)<'_&*+..;(#*+)./&0#3)%')-8(4ixD(&.}%,('aI:,)%,k2231T)I'#/-W7,/'Q#.'Y24+h')37</31&83##&0#),H(?'&?/1##%#&&#%''-%&&&#(&''&#.-'%#%%(,')*'&#&#'##%(%(#%('#&##%%%%('%#%#%%#%#&%##h>w+v<ayvyvcg.uuhKr}g/v|g>u9i[~>g5uI~=RvdwEg;v/g;uk!!TTSx]@RT!U!#!@VBRUU!'UTe-d0c`e&gSdicedFcrdTaqb.kYcAohdYd@a3e+d}dMdtd.aJ#bqcK`dle/e.e'dwdPdodddjbEb}ogd^ofdpduc6j?l%d{drdqc)d7bacOdQ%T#Y)X.sR[yH>6Vyv3[xwLu>vo'!*.[yBacahoj>6Rew3[xqdZa#!a&#^(X-[yG>6Vyu3[xvg3sEr|g.u/Ri9db0T#^(Xa)!-[y;>6Vylg4wKs{JwNZt3@3r=c4Z([xlg;wKt!cpq's@v7A'*a(a+!-a#[y<3Dt?3Dt'>6Vym3[xmg9rxsNJwLZt4~?r?db1T#`-!(Xa,!0[yS>6Vz%NuQs.g4wKtnJwNZtS@3r>c4Z([y%g;wKtrdga8!a(!#&T*Y-Xa#!a0<or[yc3Dtq>6Vz43[y3JwNZtf@3s!Ju}!%Dti:pm3c_%X#tjB5pkd6q!r]u?voC'*-a.a2!0a&a+[yI3DtI3Ds~3DtH>6Vyw3[xx;:s#~<5pKJwNZtE@3r~d`a)!a2T#a.(!+U.X1[yT3Dt`3Dtv>6Vz&3[y&g9rxwzcxstPu.<rAJwLZtT~?r@dZa%!a.&^*Za(/Reu[ya>6Vz23[y1g3sEr}wkg{NuQRg{ci(U#5@b`~,cg#U(2WnH5wugcRh7dX#T(Y,a'Ta!!a,[yZ<]mj>6Vz,3[y+Pv#5ReZKu+=,%!H}7ABwkaS?Rh:BcW(X#<]mrj:ubv/ARekdg%!(!a.*Ta(Y.X1!#sP>Rl*Dt6[y>>6Vyo3Wf*jOvuumvuRgRJuq*!:9<B@bX~3jVv&v@s@5Re[d/rQt{uAvo&a&a*)a2!,0Wf!3Dt0=Bs'>6Re}3[xy~<5s%JwJZt1~Gs)c;&!#2sJkNuXvzq7rxu,Re8dka4!a8(aEZ+a@Y.X1Xa)[yd=Bs(3DtP>6Vz53[y4cX#X&Re:avRe9~<5s&JwJZtQ~Gs*i^rzvdRg+Jv{%!2sbB@bX}kdga,!Za?&^*T1/!a'Dt+[y6>6Vyf3Wf%g/u;s4hGu6?Rh-JvZ,!c%#&RoX54Rivj7uyvf8RgTKvZB%*!2sGh<vu5Rgq<=C::9bb~#dZ#T&Ta6Y.X*Dt>[y93Wf)coZ(T,6VyifluvRgC@95@B@bX~/hFu34cC#T,k/unq8w8Q5RkUklwQuzunq8w8Q5Rk8d/rJu?v8w9)-&!a0a;a&aIWejg3sEr/h1s<DtDJvyZqY5aws3Jvy!&Wei~Hr1:au5@Bag>23E~5c:Z&bX};kKv?w&unuVu5Rjc;>bs)#~@:Rh.=ay<a]C;b`}Vd6s/t{uAvoaxa()!a,a7%-a#a2Dt,[yF2Wo[>6Vyt3[xuNuPRi&NuPwpi#RoWh?vf8Ri%Jv]!%Ri:KvxD!.'2WeAjZu`q9rxu,Re7woeAg-unLq(qA_/*2Wg_g3u5q^9:4E}/jTrxrzv=Wkkd~0UX#^^Xa-a1a5T&a=U1a'*aEa]!a*aPaA-adok[y54Rn>;:p3~Dp5g9rpsFNvZqjg3uJp4~<5p0Pw;5qlJwNZt*@3p1Pw:5p/Ou!5p2JvG'!6Vye=<qnJvh_[xhg3v,Rh3kOwOw-sDuev/Re^dha[a%!%!a+#Ta7)-5TaCaO!aka!a)sf[yb2>Rl!9ARiq5E}Qg=ucRkBE|oJrJ_@Wk~@Wk{JrJ_@Wk|@WkyJrJ_@Wk}@WkzJvO_[y2g-vMRmiKuYC!)&>Ri;>Ri<@3RkNc](X#@9Rk=g5vuRmhKvDB!+'=]meg3u4Rmgd)#Y'Vz3CARmfd`a+!%T'!+#Ta1Ta6TaM-sTDt9[yA9sYd'%Y#s[[xpj:ueunaXRgEjRq,v-vuqdd2'`#6Rev<32@5>:2<E}5xIo9a*X#Y(;5RePJvD_g>vyRgNj8w)v8<wggs:RgXiZt|vjx,hSq3ah!-(~@:Ro/Ou!5RhWj^v(pyw8unRhUdx-UY#^Ua.a3a70!)%UX1TaDa)'omRiRRhE[y:3Dsz=Br,>6Vyj3[xkg6ruwjcqsrPw;5r*Ku]D'Zt-@3r(~?r.i[vwv]dU1a--U#`a4(g/vsRhPOu!5RhLj:rmu9Wo!~@:wdh@g/vsRiTjXuvvNr}:RhBj^v(pyw8unRn]dz1UYa'a+^Y(!aETZalaRY.Ta?a4[yDJw1!#qLsW>6Vyrfzq-pLflpwRe|Js>%!Dt@3Dt&Jvy_[xs~HrnjMuwpsw'RecKu+D#'!t<~Grl~?rjg5u-x,gwp{ah!-(~@:Rg~Ou!5Rh'jXuvvNr}:Rh#cW#X/c;&!#2sLi[v7u7RgpJv)(!iLrxu,Re6j7v@s@5Se[e7d`aW!Za(a`T.a#!a3!&aDa-!9)Dt_=6s+3[x~~DR|h~DS6avhGun5RkZj3w)v-]mkKunB!&*]kb97R|i<ARk<c:Z(6Vy}Juh'!wziMRoS:F|vkLuauJv5vtvQRh1d='T+Y#VyO~DR|jcF#T'7R|g97R|kJv3'!ay<Rj,Jvh&!:ReXcsa6*a+#a#_aIRf9aLRf?c,Z&Rf5Rf7c.Z&Rf;Rf>cQ#%T'p-Rf8Rf=ct#%'(*!,p,Rf4p+Rf6Rf:Rf<d~'Ua%U*^UYa(!a,-!#a4YaTalaEX0a8a<Weo3Dt/3Dsx=Br93Wen~Dr;~<5p<JwNZt2@3p=Pw:5p;Ou!5r3c7&!#:p>3Ds}KvGB)_6Vyk2sM=<r7x'eovA(!hFu1ARf}cV#X&@r5j6rvwQa^Rf3c=Za'wkghJv__g;unRggA53B9=b^}%j6uduo5Jq;!(hIv%2Re`Ou4ARe_e%a#^^^Xa&!a*a2!&a6YaP!*ad!#a:aE/5Rn?[y@>6Vyp;:pE~DrY~<5pBJwNZt8@3pCh=rt3rWPw:5pAJup_[xoNuPpF9c!#'45pD5ARn)d8#X'X*3@rU72s]h>v<<sSjJpqvewOJq/(!hNw'5ReBk0s2u3w/w'5ReE5@Jq.!a+JQ!&WeU23d(#Y&RjG5]jBk!u7w&u0udARjEe#+^^^Ub#!a2/a`Z(agT1!a-a;|@TaG!aS[yV=Re~fow'RguNuPRe?bz#'>RoUWeL>:Cbb|?JwPZtVg6ruRmzJvD'!6Vz(g/vmRh~Jvy_[y(g9voRgyx*cy(#2>Ri2B9b]~9kIw9u7rluJu3Rg]dI#a%UY'@=p%CAx.gQZ&RhwwygtRm{x5g_Z'+ABqR9Woa=Bp&dV#^*Xa'!&@o{g4v]Rk;Jv{!%Rk[wkkiA5RkiwwfUB=x,fUuqC&*!>RfTg8v0RfV~ARfSd;rJsAuAv9wR'ae+/aO!a@aza/a#[yQ@Wg!2Wemg3sEr0JvB_g>uvReWg2v+Re=KupB_+[y!2AbY~-~Hr2AJwD!(h<~El>h<~El?Kun@+_:9b`}Kg-v/Ri3g;vtwyk_9]k_d=&T#*U.6qh@Ab`|K9:H|CJv[!&3Dtex'fDwC%!Rf[9WlMd[(^X,!a%Z06Vz!@WgBg=v~Rgvg,QRe@awd,#Y+jTv|Q~EfWj]uNr|~FRfXdy#Y&^Ua%!aO.!(a)Ua;=!a@aKap!a-,a!Ta]a[rSa]p?[y82sK=Bq~;:p:~<5p8Pw:5p7d'#Y'Wf(;RnRi[u4w&RgJJvG'!6Vyh=<r#ijuuv/sIKuYD'ZtG@3p9~Gr&d2#`(g<vtRgFj`u5w&rqpxRf2CJuY!+:wfnTOu!5Rg}jNs1ucv&RfwJvA!&3@q|BDcC#T,k/unq8w8Q5RkTklwQuzunq8w8Q5Rk9dga#!a'!a=#a0!:+Tb*b@aO.a4!aba8aFJv^}?!VyR~Dr<g;u%Rn.~<5p[x'e`wNZtR@3p]Pw:5pZhNvjBp.woe_g5u-r4JwF!%DtO3:ooc7&!#:p^3DtpLuGw(!+%)Dtk6Vz#2sd=<r8d'#Y([y#<x3gJt`w@!)%}MRiowzikRij=]ilxAf3,U(#B2Rf#g0v-Rm[ck{`U#]giKv3>)!&6Ri154s,KuGB_%@r68r:dJ|t`#X(9<E|u2@H|rx3gJu?w'!+'1Nu7Reg4=H~+9<wxgY95Rm]xLggZ-`(X}U2:Ri4h<uOawRmsJv__5@bb{jbV~3dka#a'a]!,#a+U=a>b6a3b%!/aKa/)!arwve^VyJ;:pR~DpTg3uJpS~<5pOPw;5qmPw:5pNOu!5pQJvG'!6Vyx=<qoJvA!{~Jup!%@qk7Rn/KvyD!}''[xz;>wkh'?Rh,x8gyt`w5D!&),(SgyccRgztJ@3pPB5p#d'(Y#<]mmifubw&RgoJvE&!82s^JvF&!8Rf,ADb]~;x=h'rNu]vK!,%'*0RnORh)4Rh*AqQg-vaRnNg;wHwkh'ba~4cE#Ta*x3gctyw@'!+%RnFRnD<4Rn@hFvK5RnCxWg[#`&a0Ua()`1Rm75Rg[c]%X#qi8Rg^NvdRj>BwzgZauwji7Rm6A4wgg]d1#&(*,.0a#Rm;Rm<Rm=Rm>Rm?Rm@RmARmBe%#^^^Xaea?aC/b+(,!a+a#!a/!>a&Ta<aKbD!2wphBRnk[yPw}hE|.=Br-3Dtm>6Vy~g6urRf.x,hPrNav!%'RnqRo%Ro#Nu;q[Pw;5r+JwNZtM@3r)d'#Y'Weh;xChL#`&RnmRnoKu}>%(!Rne~Bs-;2wjcussJv+'!aYSO}6@B<5?ba~8LrNvj!.%*ROwungw~ng~:9;Ri^>wtnig;wHRnixDh@|(UZ.x1h@|)!#:2<H|*xHn]#-UX'3Ro)z=iT}6ARns=Bwsn_wpnaRncw]aR(#UXa&Ua*a/=]iPd'#Y&Ro'WnXf{QRm2hNvj]nZd`'T~&1`{|`#9b]{}c:'!#Wl{>@=be}]?cl{{U#:5Abb}Jds#^YaF!a*b4a#a3aPa>&Tb!bH!*a_!Eau?/a&RjY<]gj>6Vz*;:pe~DrZg,QRj1JwNZtX@wihspcJvZ&!VyX9WmOJu|!|N2WmHJvh&!]ht~Bpbcn&T(!#RmQ<s7Nu;padH#X'`+WmJ@>RmKCARhnKup=!)&Wf+:RhqNuPpf9c!#'45pd5AwghpARn(Ls@w!%,)!RmP@Wfe<E|IJva!&WmNg8vsRmLd`*.`#Y'Xa!axRn*]hrA8Rhug5s@rXg8u!RmMd8#X'X*3@rV72smdI*#UY&RmICARho~GsgxVgd)Ta'U-Y&Xa!T#RnEWnA@Wffg1uDRi0hFvK5RnBxGnG&#`%owp)@wsf+bX}Ze-*1!a*^^^Ua|!#a.aq&Ya2!a>.a6!a:aO`aJDtL[y`@Wg#>6Vz12@wzoYRoZNuPRi!NuPRhzg=ucRi,@=b`{Yg=ucRi-ACJvB!&Sh[ebSh]ebi`wUuFRm4Jw2_[y0JvB!.<Ju(!&SoG}6Shd}6<Ju(!&SoH}6She}6Kur@._g5vHRieJvx!{L2G{Kx6gd'T#?Rh82Wi5cZ#X(g1w)Rm5dW-Y(Ta#!a)!#aYa=wnfE=su2>>bU{0j9udv:<svj8uQv-7RgHdE%#^'sq9sp=>Bb_{TJv`!&g/r|snj6v(us5d,#Y(56H}[978H}]Jw5!&g1rushJvB!+j;v{u5?zDhd}6}bj;v{u5?zDhe}6}ce*#`(^^^a[aea!=!a6a*aoXb1a.!aAbL!b>,b'aL!aV@Wf|2Wlg3[y/JwNZt^@3piPw:5pgJunZou3@rsJva&!Vy_g<v~Rm#JvG'!6Vz0=<r{Ju{%!:pj@WfsiXuJu3Rm:JvZ&!WfA~Bph@c4Z&Dtwax5rubx(#:awRk1@d,#Y&RfjRfid1#,Y(@Wfp2Wlrg5s@ryKu[@!,'=]ig9wlk?Rk>g5u-rqJvy'!@9RkQcH(T#=>Ri~@<wkj(Wj(KuZB*!&<7rw@9RkRcH(T#=>Ri}@<wkj)Wj)dg(Ta2Xa9X#`-!a*CARhg@@=I}d9x;c~#X%so=<sj>2@@=aybb}XjWv0Q~EfEj3vLv;<d,#Y(56H}`978H}_dgaPaFa'a/!#a3Y0a_a;a|!1(a7-[yE3[xt;:pJNvZrrg3uJrvJwNZt=@3pIh=rt3rxPw:5pGOu!5rpJvG'!6Vys=<rz@c4Z&Dt(ax5rtJvZ!&~BpH@wsfNg-vaRlNci*U#=<wei<F}a5@Jq.!a*JQ!%@qZ23d(#Y&RjH5]jCk!u7w&u0udARjFd/prq=tyvpaEa(a:.!a1aZ(@@=I}:9wpd%=<sX55w_h}@@=I{t=ay<aU@@=I}T=ay<2@@=I})?C9:9au@9Cb]}DP~=x-fAZ(2Wl1=ay<aU@@=I}>5@d##Y+jTv|vV~EfFj]uNpn~FRfGdgaK!Z2&!a8a-Tb({E!acTbM*!a(DtY[yYd'%Y#sl[y*hHvh>Re5x2c{Z}.j4uCvcawRiMd+#X+_x&d!},<5RkX;2Hzw@x,gavfB-!{CcF&T#Roe;RodwWbBg5urRgaKvHC*_6Vz+<4opieuew&Rmq@d]&Y)X,T#X0Rh}<BqP=4qS9:ReMg/ujReNJw0!/<Jui%!bd{kawwnemRelAxUa?a3#*.&UX(Ya+a/RhvRnQ<o}9Wmtd-#Y&RgSRmw9;Rmxay=Rmyg-vaRmuxEhSrNu,v-voC!%(aR.a(a7+1Ro1>Ro5CE{A9b]{@;5x#eO{:g;urRi+KrNA!%(Ro3>Ro79;Ri_Ku@>{;&!x%gX|{KunA_+g5QRj/g3u5Rj#g>uERj%wio/xRhS&!,!#^1U}wba{8>>@=be}qC@:D5ba{7Ku+A&!}x?ba}t>>@=be}se(aA^^^Uat!b0#{pa+awUazbGa#aLb9bgaWac'a5TbS=Br!d1#`%scp_Jvl!#rT>Re0JvX&!VyN=H{Fcm#U&:pY=ReaJv2&!]h0=]nUJvG'!6Vy|=<r%JrM_=]h2@Wlud'#)U'Wf'b]{i=]h/Jvh!&~BpWg=v]RnMx+ny#'Nu;pVwjnu=]nwxJnx,T#`&Reqwjnt=]nvieu9vrRjLLuYwP(#+!th@wih5pX~Gr'g5v/Rh4KunA'!-CARnP@wwiN:Rm_9x'cvw>!|l=<saKvAA!0&3@q}>w^e1bp#&Re2Re3BDx7gH#T|f5H|eKuZ>!%(:qNAH{]Jv6!+3B2B9=b^{X<5<B92:E{ZLvhwA(a;a%!igQuyRmad+#Y}m@3Rh5d8#X'X*:AqUAHzmaxwbh<aXRnVcF}RT#Nw&cj#U(BWnug/vsRntdka)(a3+.Zb7aYYan1!bVa@Xa}[y^@b[{G=H{+hFu73Rj&Pv#5ReQcK%T#sig1v{Rj'Ku+D#'!t]~Grm~?rkKuMB!01d5#`'Vy.ta3Dtu~Hroc8#'{^45s85AwZbP&!#Rn!wghxWn#KvEA!)&2RlA2RlBx:h|#(T,=]j09Wobz>x]z/@awRoTd+#Y(az]hFhCrm4d,#Y+jTv|Q~EfMj]uNr|~FRfOdCa!Xa9_X#@<plJvf!%b`{(9;Rgwc;.!#2x7cw#T|UDb]|T5Ju={(!=@E{&Jv)&!Ab`{'awJvf!~*>>@=be{#KuY>!+&4Ezyi[ugv&RjIdea+T)#UXa&T-T&a!Rh9auRmW=]kLg5vuRn+g3u4Rn-Ow6ARn,hHus5xNk?#UX(U~)/g8v0RkD~AwkkF?Ri.OuNBwkkA?Ri/d|a2`a*^UYa.!aBTZaTa'Xa;!(!2!-a#b2[yC>6Vyq3[xr2Wi?g1rusVh%s?DtF~<5rbJs;%!DtBfswKtCj[uvuSsEu3RgVx3o:u+wN'*Zt;@3rd~Grh~?rfg8w)Lq)qE&-a%!>bI|`jWv0vV~EfCjTv|vV~Ef@j]uNpn~FRfBcK#T']gWNu7x,k7q4ai(0!hHv8<RhmkMu9vrsBuev/RhlCJvB!,g<v{wchh~@:Rhji[vrv{wchi~@:RhkdS&a5UY#Ta!RgPwwiI5BwciI~@:Rh`x'iJvj'!5]iJPu8Bwch]~@:Rhach)U#h3rp]gLh@t|Ax,hTq3ah!-(~@:Ro0Ou!5RhXj^v(pyw8unRhVd|)`,^UYas!a?/a2Z'a^Ta{Tb7Ta(a#!a,Wf&9sZ3DtAadamov=Bqt3[xig8vsRm~>waiL2b`{QJv*_Ouv2qgj<v]v2BqfdR'X*X#Y-@3qr~Gqv~?p6hHv-]glPup5Lq+q?_%*b_{qF{n9b^{rOu4ARhpKvCD!+&~Bqp:5Dbb}nwoiKl&unuTuBv]v+ueunaXRf0=Jvh!0nKufu8v1w&w7q%w&uHrz:Rgnj5w,uxDJq/(!hNw'5ReCk0s2u3w/w'5ReFd>Za&!*UaA=<wkgsRnSJv^!%Refifw3vyRgOKu_B'!,<]gkiiu:w&Rh<=C@a^<B57@2F{[<B5@aW:=3away9A5aW=<B=C@a^<B57@2F{Ie-#`(^^^bCara.b8aza6!/bZ,!adTbnTbOb+aFaS!aAT9@Wf~2Wli3Dtl2@d,#Y&RfnRfmJwJZtN~GqyJva&!VyMg<v~Rm%iXuJu3Rm9Jv[_=]ih9wlkDRkCd1#`(@Wg>2Wls3cH#T(@<Rj*=>Ri|b~'#23s9h<~El.d'#Y&Dtxi^rzvdRl#d*#U%(o|B2s`hJwSaxRmDKv4B&!1:Rmdd5#`'Vx}to~Hq{x'f1v3(!BA5ba|bJv_&!Wfug1v]ReIdO+U/Y#&G}-8wze=Rh{g1v]ReHg/uQRf/by#)ibQwERl/cH#T(@<Rj+=>Ri{cNu+vlax-!(#a0qa9<Rii2;;bU{H;x<i=&X#Rk`<4wwi=C9H~8xAI(Y#<azRi@45wXI<B9;5bb~7dL(X#Xa(+!aL6Vy{g5QqOau:5au2@ay547EzbxOcU(UX-T#Ta#:Cbb|A?wjh/b_|SOw6ARgtihr}u7Rhy<d1#T)X1@@=I|~=ay<2@@=aybb}Sj3vLv;<d,#Y(56H}A978H}@dGpvs@uAu`vcw9*!aFa+ai%(b!aXa8.a?a[ozWey=sU2@G}Nch&U#Rf_WexKu+D#'!t:~Gr`~?r^j]uNr|~FRg*j^psurwJt|RmcKv)@&!)7Rkv~Br[@wxfO:Rl3co#U'6Rezj_q#vIuavjRltwzeyh@vr5JqD0!>aY?C9:9au@9Cb]}9cl#U*5;5<H||jbuus1ucv&Rfvg1v~d/pppzqFr^a--a~!aMat1(hFv;Wiz@@=Izoj5uuv-7Rix~Cw`fk2WlVcZ#X,k)u3vWs@u2]ktg;wEx'fBq(_2Wg/jTv|vV~EfoJv]!15x'hzqG!(P~EfU~CRl_j6v(us5x4i-#T(2WmZ?C2F|d>Kq<aj1!*jTqIsBv=Wl`~Cw`fi2WlWj`v0u*~>RlR=c>Z,k#u3vWs@u2]kr<c1Z+jTqIsBv=Wla~Cw`fm2WlXdmb3!a{(arZa`bkTa%TbQTa-a9+c'!aM!/[yL=Bqug.w'RifhFvyDRj.g>vgwyk^9]k^Jv3_@WfbAARkhJw2_[x|JvB_wkoIRoKwkoJRoLd'(Y#<]gm=<9<H|yd'%_X#skDtb3awwqkgNulRkgdB#^',9:p'hJwSaxRmEBwVb8@4=H|qLu+w50&!)@3qs~?pU>Awwn;;Rn=c:Z'ARn<=<qwKvC@!/&~BqqJv6!&]eVb^z^xRge'/a%+^`#Sge}6<4Rn3=]n0Pw2>Rn8Jw0!&>Rn:>Rn6cY#a7+!a&=<wkaNw~h3z_c5Z{=wjh#=]nLKv^D!&)Vyz=bW|swYb<WetcG#T(2wxa@qVx@gD#Y&b^|V5JwG&!5bb|pg/w&RgD@x=kHs=uAvn!a%%/'+RmSRh694Ro`g-vaRmRhHv-]mlxCcS#`&ba~.5cD#Ta)P~=d,#Y(56H{>978H{Dd_#{2^Y%_+qbbb{6g3sERhsbU{?dfa.,`a(Xa<!aiX#(55RiG54RiHcI#T'WiU3RiVNvdwtfcRlKNvdd,#Y&RlHRlExQgf.1*^T'X#Sgf}6Wn4=]hfPrk>Rn7Jw0!&>Rn5>Rn9Lunw?&a2!,5<oq@@wqfdRlJj5Q~=d,#Y(~ARfcOuN]fdDKw;ay(}i!547E}j?cI#T(@5bV}iCbV}hdv(^^Tb?a40,b##Tbo!a*bR!a<b|a/!aKai!aU[yK=]o^g:v>ReGJwPZtK<7Rh+h<~El,Pv#5ReR@awwxjCg,ulRjDJv6&!]j!z?aQeeg>w=Sh<eeJw;!&axEzOg,Qosc!#*:wkeJ]eJ>x'h-u(!%Ro.w~h.zPdNZ(X,Ya![x{;9ReY;wkgxRiF:x?ap#Y&RmUg<s2Rkod]+UY0TZ'!a&A9sw<=bczLNvuw{gqzNhJwSaxRmCKuLay!#&s_Rf-55b^{uJvZa!!c%#(55Ri654wmiu5RiuawLu,vp!+}^%b_}Y9;wkgxba}o>A9:=b^}zKuh=a''!3awRk3c*'!#aHRk6c+Z&Rk5Rk4Jv)&!awRjSawd9*`#0?C2@EzMj8u<uJ5RmbjQrquJu3x,k>uq@_+=ayb^|W~ARkEOuN]k@7dhzV^X/X&a-#zRzSb`zXcJzTT#2WkVKvDBzW!%FzY9;5bbzWjQrquJu3Jw3%!b`zU=ayb^zQd:#X(T-a!6Vyywxh}=b]{Jg=u1RiAdGp~qHtzv!w(wA+a+a;<!aJaYai'anasb(=azRmV:Cbb{MLq2vb!%')RjuRjrRjtRjqx3jnqCw3!%')Rk(Rk+Rk&Rk)Lq2vb!%')Rj{RjxRjzRjwLq2vb!%')RjsRjpRjfRjex3jcqCw3!%')Rk'Rk*RjkRjl9<CbbzfOu4ARhxLq2vb!%')RjyRjvRjhRjgx=joq*uKvb!%')+-Rk.Rk%Rj~Rk-Rk#Rj}x=jdq*uKvb!%')+-Rk,Rk!Rj|RjmRjjRjidAq&qKs@uAv8Aa.'*-a@a&0!aM@a5[y73Dsy3Ds|3Dt):wxgI2sHJwJZt.~Gqxwsf0ikrzt}Rl0Jvy_[xj~HqzKv_A|D!&WfP8axRoVcf,U#k(v]v+ueunaXRf1Ju}'!g8u#Ri=jQw!sCunLprq>!,')~<5qeGzq9F{W=c##%s5au:5aU3CBE|;d4#X(D!a&6Vygx(b;#(=]ed?C2F{N<capoq2r[a&!aPa9,'Pw;5s:@@=I|,55w_h|@@=IzcP~=x'fCqB_2Wl2>aU@@=I|1OuNBc1Z+jTqIsBv=Wlc~Cw`fl2WlZ~AcTa%!Z+jTqIsBv=Wlb~Cw`fh2WlYk+uNqJsBv=WlSg,u3dca3#UXaMYa)TaB-=cM|7T#<bI}l5@B932:aV2G{BOuNBJq:|M!5Ezt=<B=C@a^<B57@2F{v>cB{/T#=ay<bI{3Jv6!a.6BKq0ah&+!5E}HP~Ef{978BaU@@=Iza<7d#.Y#978BaU@@=IzH~AJq0!(@@=IzG978BaU@@=IzFe,aU*Y&^^^bvJb,b:bFad!a,c2Ta>aL.bo6!a#CbTa'T#Re{2Wlh2@G{yg6t~Ro_NvdRfticuRQRllJv3&!x&c|zs@Jw3!%RflwpfkRlpKuL;%(!Re<@G|C2GzdhIvuBwgjAg-u0RjAKQB%!(GzZ@G|5NuuRl7d='T+Y#Vy[g<v~Rm!==G|>JvA!)@wma=]m1ifuaw&RmnLs@vT'!|/+[y,g:v>ReTJw1!#qX=x!eC{bLu+wT&)ZtZauq_~Graci&U#F|89:r_Lupvq!.)&2RlG8RfaC=x!eF{_h?rpWlmd&'!#X|&]k::xJey#`'T|+<E|&2@H|%dE#(^,g;u.RiEg6vjRiC9xCkA{O|zY#g=ucRmXKs0@!&*@G|m@awRknJuh!,3d(}gY}eJvj!%Rm):Jw3!%Rm+Rm-Ls0w(&!a(a#@b[|6cZ#X'7RkxWgAOu4ARn'dH'U#Y*Vz-Wm'CARm}d]*#a%^a*T'aK!a<9bV{PC=p*Jw4!&SgxcbB5r]idw(wBRmF7xFkt#&`(Rm/Rm8E|!JuY_9:Rl5=wrgr2:bbxd@xXfB(a*#T+!.X0X1Ta/a'T&RlDRfL>RlyARl9b[z[>RfZ:RlL:RfRwlg/ARl;9;RlxKv,A/!%7s69<74=BA5ba{-8Bde#`a<XaKYa1,a'P~=wxfB2bZ}}?C972@@=I}r8@55B9;5bb}G978B2@@=aybb}3j3vLv;<Jw3&!>Rfk=ayb^}4~Ad1#`*@@=aybb{w2@>==<bbz]dx+UY#^UaF!a9!bB'Ya1.!ajXa#%olRhD[y=3Dt#Ov5BrHKuMB%!(Rf^Wep~HrJwkiQjKr|~FRg)Ku+D#'!t5~GrF~?rDdV)UY,Z/_7RkuG{<~BrBg,rlsO:235B@bX}|d?a1!#`(6Vyn5@d##Y+jTv|vV~EfIj]uNpn~FRfH7Lq2vb1!a9-978BaU@@=Iz9978BbU}#~AJq0!(@@=Iz8978BaU@@=Iz7~AJQ|}!978BbU}!JvkaK!AdUa21-U#`a+(g/vsRn~Ou!5RPj:rmu9WhOjXuvvNr}:RhAj^v(pyw8unRn[kPr}p|u7vwv]RiSBd;pppzq@qHQa?(b.!a.a`@.|xa(hFv;Wiyj5uuv-7Riw~Cw`fg2WlU978BbU|wOuNBJqG!(P~EfD~CRlQcZ#X,k)u3vWs@u2]ksg;wEx'f@q1_2Wg.j]uNpn~FRfqJv]!15x'h{qG!(@@=IzK~CRl^j6v(us5x4i,#T(2WmY?C2F{1>Kq<aj1!*jTqIsBv=Wld~Cw`fj2Wl[j`v0u*~>RlT=c>Z,k#u3vWs@u2]kq<c1Z+jTqIsBv=Wle~Cw`fn2Wl]dn1#c(a(b^a2!b/bAT(bj!aDa7bu,a_a{c0!2T0g:v>ReD2@G{42@G{5~DpM~<5rc=Bx6i>{RT#RnI@zCx]y]z:2Jv[!zr5Awyk]9]k]dD(Y+X#6Vz.g=wKtgwhaCwgmTWj2Lu,w%_+/[y-B;b^xeg3u3Rj-2@bX{*KrJ<!+'@Wg(g?QRlC@Jv`!%b[zIwsfII}8JQ_@w|kW|=Jv(%!AqcOuNBJvEzh!bYzjLs@wP#(0!oy@>RkdJwMZtc3Dtd@BcG#T'9bWxg2@2Fznd*#Y+;2x'c}w<zizixNgwa#Z'U+!/!a'!a+w~g~z6wcn{Rn}wcnzRn|5Rh%=]nJg5vuRmvNvdRlvcprJu}w*az*a#!%.a.'Bot9qT]kj@Wg'ay2Gzv@Jv`!%b[zEwsfHI}1;ck#Ux`<Cbbx_Lu+w!a&0*!wko*wwo,So,}6Juqxf!E}PigQuyRm`d3(`#8>Rn%:A5B;bZ~%KvhCa!a2!x>k7#Uxb@b{#xaRk7Jw0!)>wwhlShl}6>wwhmShm}6CJvB!.x'hhvj{!!5Bwkhhbaz}x'hivjz~!5Bwkhibaz|xEhTrNu,v-vpD!a%&/)a3a.,%Ro2t[CE{)@3re9b]{%wjo09:rgc:Z&Ro6=<riifuaw&RmoKrNA!%(Ro4>Ro89;Ri`dSaL'UYzxZb)7Rka3xRhT&!,!#^1U}vbaz{>>@=be}yC@:D5bazzKu+A&!}{?ba}y>>@=be}wxBh[t`u~vJvr!%a!a()a,a0a4RoC=]o;Ju(!%RoGRhdwjh`=]oAg>w#Ro?g5vuRo=NvdRl|Ku]C.!&;RoEJvB!%RoORoMBx'h[v+_?w~h`}~5?w~hd~!xKh]oiptu-utv.vp!#%&a30a@a'a+(a/aOp(o~p!RoDJu(!%RoHRhewjha=]oBNvdRl}g>w#Ro@g5vuRo>c[#X']o<CauRoRAd-#Y':RkpauRoQKu]C.!&;RoFJvB!%RoNRoPBx'h]v+_?w~ha}t5?w~he}ue!/UbhYacXaW^Tc&a;b:a-c/#b&aja1(!cL+!bKbt!bmcRc9aIc?8[yW3Dtt94Rg`Jv}!&SiRMzBhEebShEMNuPRe>x7gL#TzuwjirRipc<Z&>on;>z=h-MSh.Mwqczx'a7vj&!>Re4@=ResJt__NuPRi*NuPRi)j]uNr|~FRfzKrJ>_+@Wfy@Wf]2WocKrJ<!+'@Wg%g/QRl@@Jv`!&awRl<wsfFIzgLu(w*!.*&ShBMwvhIRhI9;RhNx1hK'!#Sn]Mx1hK~0!#:2<H~7cNu+w7D*'1ZtW>Rn1~?rOc:Z&Rn2=<rQ<7wjh&=BSnLMc]#X(6Vz)w[b=a!U#9wzgMc3#&(RgMRitRis<x,gKt`ax!&+SioM=BSilMc3#&(RgKRinRimKurB,!&SiQMzBhDebShDM6BJQ!(P~Efx978B2@@=I}WLrJw!!,a*&@G}O@9wkibRid@@x'fKwC!&SlDMSfLMjUv~Q~EfKKv3@a+!(hFv-]mpx/hYZ(C5RiWz<o/MwkhY?So/M@x,gbvfB*&!SgEM:SoeeehFu3:Rgbda(,^TZa)X/7Sg[eb:2RgI~BrMC@wgkc:wwkcRerx3h(uUvK!&*,SnOM4Sh*MArRg;wHRh(x=h;rJvPwI!a4',a'0@Wg&=BSh/Mg>w=Rh=g3w*wwgGRgGcW(X#;Sg}M2Gzk@Jv`!&awRl=wsfGIz`dKZ*T'Y-:RhR7RhQg5u-p`j6v(us5d,#Y+~Awkia?RicOuNBwkibba}Ld6p~tyu_vbAa'a+!a/'a3aEa8a!>Sh,ebJv{!&Sh@ebSaReb9;SgwebNuPRi(NvdRl)NuPRi'hHu^<Rm^Jvv_@Wl(g;u1Si/ebKu'B&!*Sh?eb@Wl'z@aPeb95Si.ebcpputyvjB)!,&a+0a%ShAMWeK@G}C@WfJ9;RhMwvhH9w{ia}ix,hJvRA1(!zAn[MRhHx1hJ~*!#hFv(BSn[MBJQ!(@@=I~'978B2@@=I}2db.Ua<'X}+T#a0XaG2G}E;wkg|wuh!Rh!x,hZu,@)!&So0MVy)C5RiXACJvB!&5RiY5RiZg8w)cG}*T#2@bU}=KsA>(!a.3wkhZba~(x,h^u(A!&(SoCMRhb5Bz=h[eb?w~hb~6x,h_u(A!&(SoDMRhc5Bz=h]eb?w~hc~6e)aA1T#T,^^^c-bMb&blcPaP(a/!0!bA=b5c@a(!bfbrc#2afwmhARnjwchORnp2Wlf3DtsNvdRl-2@wpa<]m0bx(#:awRk2@Jw3!%RfhwpfgRlnKQB%!(G{V@G|'NuuRl6d='T+Y#VyUg<v~Rl~==G|<Jv+'!aYShC}6@B<5?ba~8@Jw3'!g2QRljhLrpWlOd+#Y'g.w'rIg>w*wgj@g-u0Rj@Lu+wT&)ZtUauq]~GrGci&U#F|39:rELrNvj!.%*RhCwunfw~nf~:9;Ri]>wtnhg;wHRnhx3hDs@v~!/+'@Wfr@9RkSNu&Rlo=@<5GzoKs0@_+@Wl+@awRkmJuh!-3d(}pY#qWJvj!%Rm(:Jw3!%Rm,Rm*de&!1U-U#`)Re;@G|.@9Ri82@wjfvRlq=@<5GzpLvOvr!).&2RlF8Rf`C=x!eE{.Jw3_g2QRlkhLrpWlPde(!#U{s,UXa*Ta'[y'g:v>ReS;x0PZ&RnlRnn~HrKJw1}f!=x!eB|2w]aP(#Xa&a*Ta.Ua2a7=]iOd'#Y&Ro&WnWg;u.RiDg6vjRiBNvdRlzhNvj]nYJuW_2Wm3x)kFze{9d])!a.!,Y01!#&aC!a3RndC=ox~BrC@2b^{pg,rlse7x'ksuq!%Rm.E{xidw(wBRmGx9o+)X#wwo-So-}69:Rl4@xSf@a#XZ'X)X,Ta(/ARl8b[xc>RfY:RlI:RfQwlg.ARl:9;Rlwdn'#^XafaQa1X1TaHTa)@b[{zcZ#X'7RkwWg@Ou4ARn&x)kG#{,g7u/RkGdH'U#Y*Vz'Wm&CARm|bx#(A]gUbUzJj9Q~=d,#Y(56H}l978H{U7d,0#U*2>ABb_xZ978BbU{e~AJQ{g!978BbU{hxMh?ad{oUYZ.x1h?{l!#:2<H{mx3n[t{vl!,&a%3Ro(z=iS}6ARnr=Bwsn^wvn`Rnbd`*T}B0!#^X'BG{c9b]{a>>@=be}F?JvS!&BG{d7BG}(Bde#`a1X,Ya@!a'P~=wxf@2bZ}I56B2@@=aybb}08@55B9;5bb}<j3vLv;<Jw3&!>Rfg=ayb^}&OuNBKuLA!)a!P~=x#fD{f2@>==<bbzl?C972@@=Ix^d6rSu,v7w*C(0a)a6#B+a%!sQ[y?3Dt%3[xn~<5rLOu!5p@Ku+D#'!t7~GrP~?rNKvlaya7'!h+v-5qMg=t|cd,U#5AAaa5Abb{S@52B5@a[@52B5Gx[iXueu;d<#`a(!/549C;ag>23ExY5@Dah89b^~689Jv)!~2b[~1Lv'w(%*!a#bX|aPrmawRe]keu7uhv-q6rxu,q`xTo]/a5aU!bNaDXbi!b-!ao!b<bwA!#5@B932:aV2G|:d-)Y#hJrL>RhG<7@C5<H|_=Cau:5aj5@B932:bJ|ng>vIbs)#?C2F|9jPv0w.vISh-MKvUaz(.!9ABbb|[5;5<H|Eg>unwfh;9:4E|YjQsBt|vjx'hYq3!(?C2F|J:2<BaY?C2F|GOu!5x,g|p{ah!-(?C2F|c9:4E|OjXuvvNr}:Rh&i[w*t|cd+U#jJvsu)vsSn~Mkfrmu9p}u7vwv]So!McW#Xa!ax5@A5aY:5;5<H|>kJv~vYrquJu3x4ib#T)2@SmZM?C2F|Bj:rmu9@xPhI(a*a#U#`a3-5Abb|L~@:RhK9:4E|0@52B5G|#C::aY?C2F|-:2<BaY?C2F|.5Jvk!a)javYrquJu3x4ia#T)2@SmYM?C2F|HAxPhH(!a#U#`a*-5Abb|4~@:RhJ9:4E|R@52B5G|F:2<BaY?C2F|Sc^#Xa2j=Qq5CJvB!-g<v{z;hhM?C2F|Zi[vrv{z;hiM?C2F|XKsA>!a)-g<v{z;h[eb?C2F|]i[vrv{z;h]eb?C2F|^iZu.vix,hZq3ah!.(?C2F|QOu!5ShXM:2<BaY?C2F|P", 13494, 2713, 49, 25, 61), _e;
 (function(e) {
   e[e.VALUE_LENGTH = 49152] = "VALUE_LENGTH", e[e.FLAG13 = 8192] = "FLAG13", e[e.BRANCH_LENGTH = 8064] = "BRANCH_LENGTH", e[e.JUMP_TABLE = 127] = "JUMP_TABLE", e[e.VALUE_MASK = 8191] = "VALUE_MASK";
-})(be || (be = {}));
-function pt(e) {
+})(_e || (_e = {}));
+function ft(e) {
   "@babel/helpers - typeof";
-  return pt = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(t) {
+  return ft = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(t) {
     return typeof t;
   } : function(t) {
     return t && typeof Symbol == "function" && t.constructor === Symbol && t !== Symbol.prototype ? "symbol" : typeof t;
-  }, pt(e);
+  }, ft(e);
 }
-function ss(e, t) {
-  if (pt(e) != "object" || !e) return e;
+function Zs(e, t) {
+  if (ft(e) != "object" || !e) return e;
   var n = e[Symbol.toPrimitive];
   if (n !== void 0) {
     var a = n.call(e, t);
-    if (pt(a) != "object") return a;
+    if (ft(a) != "object") return a;
     throw TypeError("@@toPrimitive must return a primitive value.");
   }
   return (t === "string" ? String : Number)(e);
 }
-function os(e) {
-  var t = ss(e, "string");
-  return pt(t) == "symbol" ? t : t + "";
+function Gs(e) {
+  var t = Zs(e, "string");
+  return ft(t) == "symbol" ? t : t + "";
 }
-function O(e, t, n) {
-  return (t = os(t)) in e ? Object.defineProperty(e, t, {
+function j(e, t, n) {
+  return (t = Gs(t)) in e ? Object.defineProperty(e, t, {
     value: n,
     enumerable: !0,
     configurable: !0,
     writable: !0
   }) : e[t] = n, e;
 }
-var Re;
+var Ae;
 (function(e) {
   e[e.AMP = 38] = "AMP", e[e.NUM = 35] = "NUM", e[e.SEMI = 59] = "SEMI", e[e.EQUALS = 61] = "EQUALS", e[e.ZERO = 48] = "ZERO", e[e.NINE = 57] = "NINE", e[e.LOWER_A = 97] = "LOWER_A", e[e.LOWER_X = 120] = "LOWER_X";
-})(Re || (Re = {}));
-var At = 32, Ha = 21, ls = 2097151, ln = 2047, Za = 0;
-function cs(e) {
-  let t = e >>> Ha;
-  return t === ln ? Za : t;
+})(Ae || (Ae = {}));
+var Ft = 32, cr = 21, Xs = 2097151, gn = 2047, ur = 0;
+function Ys(e) {
+  let t = e >>> cr;
+  return t === gn ? ur : t;
 }
-function us(e) {
-  return e - Re.ZERO >>> 0 <= 9;
+function Vs(e) {
+  return e - Ae.ZERO >>> 0 <= 9;
 }
-function ds(e) {
-  return (e | At) - Re.LOWER_A >>> 0 <= 5;
+function Qs(e) {
+  return (e | Ft) - Ae.LOWER_A >>> 0 <= 5;
 }
-function hs(e) {
-  return (e | At) - Re.LOWER_A >>> 0 <= 25;
+function eo(e) {
+  return (e | Ft) - Ae.LOWER_A >>> 0 <= 25;
 }
-var On;
+var Xn;
 (function(e) {
   e[e.EntityStart = 0] = "EntityStart", e[e.NumericStart = 1] = "NumericStart", e[e.NumericDecimal = 2] = "NumericDecimal", e[e.NumericHex = 3] = "NumericHex", e[e.NamedEntity = 4] = "NamedEntity";
-})(On || (On = {}));
-var Bn;
+})(Xn || (Xn = {}));
+var Yn;
 (function(e) {
   e[e.Legacy = 0] = "Legacy", e[e.Strict = 1] = "Strict", e[e.Attribute = 2] = "Attribute";
-})(Bn || (Bn = {}));
-function ps(e, t, n, a) {
-  let r = (t & be.BRANCH_LENGTH) >> 7, i = t & be.JUMP_TABLE;
+})(Yn || (Yn = {}));
+function to(e, t, n, a) {
+  let r = (t & _e.BRANCH_LENGTH) >> 7, i = t & _e.JUMP_TABLE;
   if (i) {
     if (r === 0) return a === i ? n : -1;
     let c = a - i;
@@ -1743,129 +2200,129 @@ function ps(e, t, n, a) {
   }
   return -1;
 }
-function Ln(e, t, n) {
-  return n === 1 ? String.fromCharCode(e[t] & be.VALUE_MASK) : n === 2 ? String.fromCharCode(e[t + 1]) : String.fromCharCode(e[t + 1], e[t + 2]);
+function Vn(e, t, n) {
+  return n === 1 ? String.fromCharCode(e[t] & _e.VALUE_MASK) : n === 2 ? String.fromCharCode(e[t + 1]) : String.fromCharCode(e[t + 1], e[t + 2]);
 }
-function fs(e, t, n) {
+function no(e, t, n) {
   let a = t + 1, r = 0, i = a;
-  if (a < n && (e.charCodeAt(a) | At) === Re.LOWER_X) for (a += 1, i = a; a < n; ) {
+  if (a < n && (e.charCodeAt(a) | Ft) === Ae.LOWER_X) for (a += 1, i = a; a < n; ) {
     let s = e.charCodeAt(a);
-    if (us(s)) r = r * 16 + (s - Re.ZERO);
-    else if (ds(s)) r = r * 16 + ((s | At) - Re.LOWER_A + 10);
+    if (Vs(s)) r = r * 16 + (s - Ae.ZERO);
+    else if (Qs(s)) r = r * 16 + ((s | Ft) - Ae.LOWER_A + 10);
     else break;
     a += 1;
   }
   else for (; a < n; ) {
-    let s = e.charCodeAt(a) - Re.ZERO;
+    let s = e.charCodeAt(a) - Ae.ZERO;
     if (s >>> 0 > 9) break;
     r = r * 10 + s, a += 1;
   }
   if (a === i) return 0;
-  a < n && e.charCodeAt(a) === Re.SEMI && (a += 1), r > 1114111 && (r = 1114112);
+  a < n && e.charCodeAt(a) === Ae.SEMI && (a += 1), r > 1114111 && (r = 1114112);
   let o = a - t;
-  return o >= ln && (Za = o, o = ln), o << Ha | r;
+  return o >= gn && (ur = o, o = gn), o << cr | r;
 }
-function gs(e, t, n) {
-  let a = is, r = e.indexOf("&");
+function ao(e, t, n) {
+  let a = Ks, r = e.indexOf("&");
   if (r < 0) return e;
-  let i = e.length, o = 0, s = "", c = a[0], u = c & be.JUMP_TABLE, p = (c & be.BRANCH_LENGTH) >> 7;
+  let i = e.length, o = 0, s = "", c = a[0], u = c & _e.JUMP_TABLE, p = (c & _e.BRANCH_LENGTH) >> 7;
   do {
-    let d = r + 1, f = e.charCodeAt(d), m, h;
-    if (f === Re.NUM) {
-      let x = fs(e, d, i);
-      m = cs(x), m > 0 && e.charCodeAt(d + m - 1) !== Re.SEMI && (m = 0), h = m === 0 ? "" : as(x & ls);
-    } else if (hs(f)) {
+    let d = r + 1, g = e.charCodeAt(d), m, h;
+    if (g === Ae.NUM) {
+      let z = no(e, d, i);
+      m = Ys(z), m > 0 && e.charCodeAt(d + m - 1) !== Ae.SEMI && (m = 0), h = m === 0 ? "" : Ws(z & Xs);
+    } else if (eo(g)) {
       m = 0, h = "";
-      let x = f - u, k;
-      if (x >>> 0 < p) {
-        let E = a[1 + x];
-        k = E === 0 ? -1 : p + E & 65535;
-      } else k = -1;
-      let v = 0, q = 0, w = k < 0 ? 0 : a[k], _ = d + 1;
-      e: for (; _ < i; ) {
-        for (; !(w & (be.VALUE_LENGTH | be.FLAG13)) && w & be.JUMP_TABLE; ) {
-          let y = w & be.JUMP_TABLE, T = (w & be.BRANCH_LENGTH) >> 7;
-          if (T === 0) {
-            if (e.charCodeAt(_) !== y) break e;
-            k += 1;
+      let z = g - u, v;
+      if (z >>> 0 < p) {
+        let R = a[1 + z];
+        v = R === 0 ? -1 : p + R & 65535;
+      } else v = -1;
+      let x = 0, _ = 0, w = v < 0 ? 0 : a[v], q = d + 1;
+      e: for (; q < i; ) {
+        for (; !(w & (_e.VALUE_LENGTH | _e.FLAG13)) && w & _e.JUMP_TABLE; ) {
+          let C = w & _e.JUMP_TABLE, D = (w & _e.BRANCH_LENGTH) >> 7;
+          if (D === 0) {
+            if (e.charCodeAt(q) !== C) break e;
+            v += 1;
           } else {
-            let U = e.charCodeAt(_) - y;
-            if (U >>> 0 >= T) break e;
-            let B = a[k + 1 + U];
+            let U = e.charCodeAt(q) - C;
+            if (U >>> 0 >= D) break e;
+            let B = a[v + 1 + U];
             if (B === 0) break e;
-            k = k + T + B & 65535;
+            v = v + D + B & 65535;
           }
-          if (w = a[k], _ += 1, _ >= i) break e;
+          if (w = a[v], q += 1, q >= i) break e;
         }
-        if ((w & (be.VALUE_LENGTH | be.FLAG13)) === be.FLAG13) {
-          let y = (w & be.BRANCH_LENGTH) >> 7;
-          if (e.charCodeAt(_) !== (w & be.JUMP_TABLE)) break;
-          _ += 1;
-          let T = y - 1, U = k + 1, B = 0;
-          for (; B + 1 < T; B += 2) {
-            let Y = a[U];
-            if (e.charCodeAt(_) !== (Y & 255) || (_ += 1, e.charCodeAt(_) !== (Y >> 8 & 255))) break e;
-            _ += 1, U += 1;
+        if ((w & (_e.VALUE_LENGTH | _e.FLAG13)) === _e.FLAG13) {
+          let C = (w & _e.BRANCH_LENGTH) >> 7;
+          if (e.charCodeAt(q) !== (w & _e.JUMP_TABLE)) break;
+          q += 1;
+          let D = C - 1, U = v + 1, B = 0;
+          for (; B + 1 < D; B += 2) {
+            let V = a[U];
+            if (e.charCodeAt(q) !== (V & 255) || (q += 1, e.charCodeAt(q) !== (V >> 8 & 255))) break e;
+            q += 1, U += 1;
           }
-          if (B < T) {
-            if (e.charCodeAt(_) !== (a[U] & 255)) break;
-            _ += 1;
+          if (B < D) {
+            if (e.charCodeAt(q) !== (a[U] & 255)) break;
+            q += 1;
           }
-          k += 1 + (y >> 1), w = a[k];
+          v += 1 + (C >> 1), w = a[v];
           continue;
         }
-        let E = w >>> 14, b = e.charCodeAt(_);
-        if (E !== 0) {
-          if (b === Re.SEMI) {
-            m = _ - d + 1, h = E === 1 ? String.fromCharCode(w & be.VALUE_MASK) : Ln(a, k, E);
+        let R = w >>> 14, k = e.charCodeAt(q);
+        if (R !== 0) {
+          if (k === Ae.SEMI) {
+            m = q - d + 1, h = R === 1 ? String.fromCharCode(w & _e.VALUE_MASK) : Vn(a, v, R);
             break;
           }
-          if (E === 1) break;
+          if (R === 1) break;
         }
-        let M = ps(a, w, k + (E || 1), b);
-        if (M < 0) break;
-        k = M, w = a[k], _ += 1;
+        let N = to(a, w, v + (R || 1), k);
+        if (N < 0) break;
+        v = N, w = a[v], q += 1;
       }
-      h === "" && m > 0 && (h = Ln(a, v, q));
+      h === "" && m > 0 && (h = Vn(a, x, _));
     } else m = 0, h = "";
-    m === 0 || n ? r = d : (o < r && (s += e.slice(o, r)), s += h, r = o = d + m), e.charCodeAt(r) !== Re.AMP && (r = e.indexOf("&", r));
+    m === 0 || n ? r = d : (o < r && (s += e.slice(o, r)), s += h, r = o = d + m), e.charCodeAt(r) !== Ae.AMP && (r = e.indexOf("&", r));
   } while (r >= 0);
   return s + e.slice(o);
 }
-function Ka(e) {
-  return gs(e, !0, !1);
+function dr(e) {
+  return ao(e, !0, !1);
 }
-var ms = /* @__PURE__ */ It({
-  arrayReplaceAt: () => bs,
-  asciiTrim: () => Bt,
-  callable: () => Ga,
+var ro = /* @__PURE__ */ $t({
+  arrayReplaceAt: () => io,
+  asciiTrim: () => Pt,
+  callable: () => hr,
   escapeHtml: () => tt,
-  escapeRE: () => Rs,
-  fromCodePoint: () => ft,
-  isMdAsciiPunct: () => bt,
-  isPunctChar: () => Ya,
-  isPunctCharCode: () => mt,
-  isSpace: () => fe,
-  isValidEntityCode: () => kn,
-  isWhiteSpace: () => gt,
-  lib: () => Cs,
-  normalizeReference: () => Ot,
-  unescapeAll: () => ct,
-  unescapeMd: () => xs
+  escapeRE: () => mo,
+  fromCodePoint: () => gt,
+  isMdAsciiPunct: () => vt,
+  isPunctChar: () => fr,
+  isPunctCharCode: () => bt,
+  isSpace: () => ze,
+  isValidEntityCode: () => Nn,
+  isWhiteSpace: () => mt,
+  lib: () => bo,
+  normalizeReference: () => jt,
+  unescapeAll: () => ut,
+  unescapeMd: () => co
 });
-function Ga(e) {
+function hr(e) {
   let t = function(...n) {
     return Reflect.construct(e, n, new.target && new.target !== t ? new.target : e);
   };
   return Object.defineProperty(t, "name", { value: e.name }), Object.setPrototypeOf(t, e), t.prototype = e.prototype, t;
 }
-function bs(e, t, n) {
+function io(e, t, n) {
   return [].concat(e.slice(0, t), n, e.slice(t + 1));
 }
-function kn(e) {
+function Nn(e) {
   return !(e >= 55296 && e <= 57343 || e >= 64976 && e <= 65007 || (e & 65535) == 65535 || (e & 65535) == 65534 || e >= 0 && e <= 8 || e === 11 || e >= 14 && e <= 31 || e >= 127 && e <= 159 || e > 1114111);
 }
-function ft(e) {
+function gt(e) {
   if (e > 65535) {
     e -= 65536;
     let t = 55296 + (e >> 10), n = 56320 + (e & 1023);
@@ -1873,40 +2330,40 @@ function ft(e) {
   }
   return String.fromCharCode(e);
 }
-var Xa = /\\([!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~])/g, vs = RegExp(`${Xa.source}|&([a-z#][a-z0-9]{1,31});`, "gi"), zs = /^#((?:x[a-f0-9]{1,8}|[0-9]{1,8}))$/i;
-function ks(e, t) {
-  if (t.charCodeAt(0) === 35 && zs.test(t)) {
+var pr = /\\([!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~])/g, so = RegExp(`${pr.source}|&([a-z#][a-z0-9]{1,31});`, "gi"), oo = /^#((?:x[a-f0-9]{1,8}|[0-9]{1,8}))$/i;
+function lo(e, t) {
+  if (t.charCodeAt(0) === 35 && oo.test(t)) {
     let a = t[1].toLowerCase() === "x" ? parseInt(t.slice(2), 16) : parseInt(t.slice(1), 10);
-    return kn(a) ? ft(a) : e;
+    return Nn(a) ? gt(a) : e;
   }
-  let n = Ka(e);
+  let n = dr(e);
   return n === e ? e : n;
 }
-function xs(e) {
-  return e.indexOf("\\") < 0 ? e : e.replace(Xa, "$1");
+function co(e) {
+  return e.indexOf("\\") < 0 ? e : e.replace(pr, "$1");
 }
-function ct(e) {
-  return e.indexOf("\\") < 0 && e.indexOf("&") < 0 ? e : e.replace(vs, function(t, n, a) {
-    return n || ks(t, a);
+function ut(e) {
+  return e.indexOf("\\") < 0 && e.indexOf("&") < 0 ? e : e.replace(so, function(t, n, a) {
+    return n || lo(t, a);
   });
 }
-var ws = /[&<>"]/, qs = /[&<>"]/g, _s = {
+var uo = /[&<>"]/, ho = /[&<>"]/g, po = {
   "&": "&amp;",
   "<": "&lt;",
   ">": "&gt;",
   '"': "&quot;"
 };
-function ys(e) {
-  return _s[e];
+function fo(e) {
+  return po[e];
 }
 function tt(e) {
-  return ws.test(e) ? e.replace(qs, ys) : e;
+  return uo.test(e) ? e.replace(ho, fo) : e;
 }
-var Es = /[.?*+^$[\]\\(){}|-]/g;
-function Rs(e) {
-  return e.replace(Es, "\\$&");
+var go = /[.?*+^$[\]\\(){}|-]/g;
+function mo(e) {
+  return e.replace(go, "\\$&");
 }
-function fe(e) {
+function ze(e) {
   switch (e) {
     case 9:
     case 32:
@@ -1914,7 +2371,7 @@ function fe(e) {
   }
   return !1;
 }
-function gt(e) {
+function mt(e) {
   if (e >= 8192 && e <= 8202) return !0;
   switch (e) {
     case 9:
@@ -1932,13 +2389,13 @@ function gt(e) {
   }
   return !1;
 }
-function Ya(e) {
-  return zn.test(e) || Ja.test(e);
-}
-function mt(e) {
-  return Ya(ft(e));
+function fr(e) {
+  return Rn.test(e) || or.test(e);
 }
 function bt(e) {
+  return fr(gt(e));
+}
+function vt(e) {
   switch (e) {
     case 33:
     case 34:
@@ -1977,24 +2434,24 @@ function bt(e) {
       return !1;
   }
 }
-function Ot(e) {
+function jt(e) {
   return e = e.trim().replace(/\s+/g, " "), e.toLowerCase().toUpperCase();
 }
-function $n(e) {
+function Qn(e) {
   return e === 32 || e === 9 || e === 10 || e === 13;
 }
-function Bt(e) {
+function Pt(e) {
   let t = 0;
-  for (; t < e.length && $n(e.charCodeAt(t)); t++) ;
+  for (; t < e.length && Qn(e.charCodeAt(t)); t++) ;
   let n = e.length - 1;
-  for (; n >= t && $n(e.charCodeAt(n)); n--) ;
+  for (; n >= t && Qn(e.charCodeAt(n)); n--) ;
   return e.slice(t, n + 1);
 }
-var Cs = {
-  mdurl: Yi,
-  ucmicro: Vi
+var bo = {
+  mdurl: Ls,
+  ucmicro: $s
 };
-function Ns(e, t, n) {
+function vo(e, t, n) {
   let a, r, i, o, s = e.posMax, c = e.pos;
   for (e.pos = t + 1, a = 1; e.pos < s; ) {
     if (i = e.src.charCodeAt(e.pos), i === 93 && (a--, a === 0)) {
@@ -2009,7 +2466,7 @@ function Ns(e, t, n) {
   let u = -1;
   return r && (u = e.pos), e.pos = c, u;
 }
-function As(e, t, n) {
+function zo(e, t, n) {
   let a, r = t, i = {
     ok: !1,
     pos: 0,
@@ -2018,7 +2475,7 @@ function As(e, t, n) {
   if (e.charCodeAt(r) === 60) {
     for (r++; r < n; ) {
       if (a = e.charCodeAt(r), a === 10 || a === 60) return i;
-      if (a === 62) return i.pos = r + 1, i.str = ct(e.slice(t + 1, r)), i.ok = !0, i;
+      if (a === 62) return i.pos = r + 1, i.str = ut(e.slice(t + 1, r)), i.ok = !0, i;
       a === 92 && r + 1 < n ? r += 2 : r++;
     }
     return i;
@@ -2038,9 +2495,9 @@ function As(e, t, n) {
     }
     r++;
   }
-  return t === r || o !== 0 || (i.str = ct(e.slice(t, r)), i.pos = r, i.ok = !0), i;
+  return t === r || o !== 0 || (i.str = ut(e.slice(t, r)), i.pos = r, i.ok = !0), i;
 }
-function Ds(e, t, n, a) {
+function ko(e, t, n, a) {
   let r, i = t, o = {
     ok: !1,
     can_continue: !1,
@@ -2056,19 +2513,19 @@ function Ds(e, t, n, a) {
     t++, i++, s === 40 && (s = 41), o.marker = s;
   }
   for (; i < n; ) {
-    if (r = e.charCodeAt(i), r === o.marker) return o.pos = i + 1, o.str += ct(e.slice(t, i)), o.ok = !0, o;
+    if (r = e.charCodeAt(i), r === o.marker) return o.pos = i + 1, o.str += ut(e.slice(t, i)), o.ok = !0, o;
     if (r === 40 && o.marker === 41) return o;
     r === 92 && i + 1 < n && i++, i++;
   }
-  return o.can_continue = !0, o.str += ct(e.slice(t, i)), o;
+  return o.can_continue = !0, o.str += ut(e.slice(t, i)), o;
 }
-var Ss = /* @__PURE__ */ It({
-  parseLinkDestination: () => As,
-  parseLinkLabel: () => Ns,
-  parseLinkTitle: () => Ds
+var xo = /* @__PURE__ */ $t({
+  parseLinkDestination: () => zo,
+  parseLinkLabel: () => vo,
+  parseLinkTitle: () => ko
 }), nt = class {
   constructor(e, t, n) {
-    O(this, "map", null), O(this, "level", 0), O(this, "children", null), O(this, "content", ""), O(this, "markup", ""), O(this, "info", ""), O(this, "block", !1), O(this, "hidden", !1), this.type = e, this.tag = t, this.attrs = null, this.nesting = n, this.meta = null;
+    j(this, "map", null), j(this, "level", 0), j(this, "children", null), j(this, "content", ""), j(this, "markup", ""), j(this, "info", ""), j(this, "block", !1), j(this, "hidden", !1), this.type = e, this.tag = t, this.attrs = null, this.nesting = n, this.meta = null;
   }
   attrIndex(e) {
     if (!this.attrs) return -1;
@@ -2091,9 +2548,9 @@ var Ss = /* @__PURE__ */ It({
     let n = this.attrIndex(e);
     n < 0 ? this.attrPush([e, t]) : this.attrs[n][1] = `${this.attrs[n][1]} ${t}`;
   }
-}, vt = class {
+}, zt = class {
   constructor() {
-    O(this, "__rules__", []), O(this, "__cache__", null);
+    j(this, "__rules__", []), j(this, "__cache__", null);
   }
   __find__(e) {
     for (let t = 0; t < this.__rules__.length; t++) if (this.__rules__[t].name === e) return t;
@@ -2178,16 +2635,16 @@ var Ss = /* @__PURE__ */ It({
   getRules(e) {
     return this.__cache__ || this.__compile__(), this.__cache__[e] || [];
   }
-}, Me = {};
-Me.code_inline = function(e, t, n, a, r) {
+}, Oe = {};
+Oe.code_inline = function(e, t, n, a, r) {
   let i = e[t];
   return `<code${r.renderAttrs(i)}>${tt(i.content)}</code>`;
-}, Me.code_block = function(e, t, n, a, r) {
+}, Oe.code_block = function(e, t, n, a, r) {
   let i = e[t];
   return `<pre${r.renderAttrs(i)}><code>${tt(e[t].content)}</code></pre>
 `;
-}, Me.fence = function(e, t, n, a, r) {
-  let i = e[t], o = i.info ? ct(i.info).trim() : "", s = "", c = "";
+}, Oe.fence = function(e, t, n, a, r) {
+  let i = e[t], o = i.info ? ut(i.info).trim() : "", s = "", c = "";
   if (o) {
     let p = o.split(/(\s+)/g);
     s = p[0], c = p.slice(2).join("");
@@ -2198,34 +2655,34 @@ Me.code_inline = function(e, t, n, a, r) {
   if (o) {
     let p = i.attrIndex("class"), d = i.attrs ? i.attrs.slice() : [];
     p < 0 ? d.push(["class", `${n.langPrefix}${s}`]) : (d[p] = [d[p][0], d[p][1]], d[p][1] += ` ${n.langPrefix}${s}`);
-    let f = { attrs: d };
-    return `<pre><code${r.renderAttrs(f)}>${u}</code></pre>
+    let g = { attrs: d };
+    return `<pre><code${r.renderAttrs(g)}>${u}</code></pre>
 `;
   }
   return `<pre><code${r.renderAttrs(i)}>${u}</code></pre>
 `;
-}, Me.image = function(e, t, n, a, r) {
+}, Oe.image = function(e, t, n, a, r) {
   let i = e[t];
   return i.attrs[i.attrIndex("alt")][1] = r.renderInlineAsText(i.children, n, a), r.renderToken(e, t, n);
-}, Me.hardbreak = function(e, t, n) {
+}, Oe.hardbreak = function(e, t, n) {
   return n.xhtmlOut ? `<br />
 ` : `<br>
 `;
-}, Me.softbreak = function(e, t, n) {
+}, Oe.softbreak = function(e, t, n) {
   return n.breaks ? n.xhtmlOut ? `<br />
 ` : `<br>
 ` : `
 `;
-}, Me.text = function(e, t) {
+}, Oe.text = function(e, t) {
   return tt(e[t].content);
-}, Me.html_block = function(e, t) {
+}, Oe.html_block = function(e, t) {
   return e[t].content;
-}, Me.html_inline = function(e, t) {
+}, Oe.html_inline = function(e, t) {
   return e[t].content;
 };
-var Va = class {
+var gr = class {
   constructor() {
-    O(this, "rules", Object.assign({}, Me));
+    j(this, "rules", Object.assign({}, Oe));
   }
   renderAttrs(e) {
     let t, n, a;
@@ -2289,39 +2746,39 @@ var Va = class {
     }
     return a;
   }
-}, Qa = class {
+}, mr = class {
   constructor(e, t, n) {
-    O(this, "tokens", []), O(this, "inlineMode", !1), O(this, "Token", nt), this.src = e, this.env = n, this.md = t;
+    j(this, "tokens", []), j(this, "inlineMode", !1), j(this, "Token", nt), this.src = e, this.env = n, this.md = t;
   }
-}, Ts = /\r\n?/g, Fs = /\0/g;
-function Ms(e) {
+}, wo = /\r\n?/g, qo = /\0/g;
+function yo(e) {
   let t;
-  t = e.src.replace(Ts, `
-`), t = t.replace(Fs, "�"), e.src = t;
+  t = e.src.replace(wo, `
+`), t = t.replace(qo, "�"), e.src = t;
 }
-function Is(e) {
+function _o(e) {
   let t;
   e.inlineMode ? (t = new e.Token("inline", "", 0), t.content = e.src, t.map = [0, 1], t.children = [], e.tokens.push(t)) : e.md.block.parse(e.src, e.md, e.env, e.tokens);
 }
-function Os(e) {
+function Co(e) {
   let t = e.tokens, n = 0;
   for (let a = 0; a < t.length; a++) t[a].type !== "reference_definition" && (a !== n && (t[n] = t[a]), n++);
   t.length !== n && (t.length = n);
 }
-function Bs(e) {
+function Eo(e) {
   let t = e.tokens;
   for (let n = 0, a = t.length; n < a; n++) {
     let r = t[n];
     r.type === "inline" && e.md.inline.parse(r.content, e.md, e.env, r.children);
   }
 }
-function Ls(e) {
+function Ro(e) {
   return /^<a[>\s]/i.test(e);
 }
-function $s(e) {
+function No(e) {
   return /^<\/a\s*>/i.test(e);
 }
-function js(e) {
+function Ao(e) {
   let t = e.tokens;
   if (e.md.options.linkify) for (let n = 0, a = t.length; n < a; n++) {
     if (t[n].type !== "inline" || !e.md.linkify.test(t[n].content)) continue;
@@ -2329,29 +2786,29 @@ function js(e) {
     for (let s = r.length - 1; s >= 0; s--) {
       let c = r[s];
       if (c.type === "link_close") for (s--; r[s].level !== c.level && r[s].type !== "link_open"; ) s--;
-      else if (c.type === "html_inline" && (Ls(c.content) && o > 0 && o--, $s(c.content) && o++), !(o > 0) && c.type === "text" && e.md.linkify.test(c.content)) {
-        let u = c.content, p = e.md.linkify.match(u), d = [], f = c.level, m = 0;
+      else if (c.type === "html_inline" && (Ro(c.content) && o > 0 && o--, No(c.content) && o++), !(o > 0) && c.type === "text" && e.md.linkify.test(c.content)) {
+        let u = c.content, p = e.md.linkify.match(u), d = [], g = c.level, m = 0;
         p.length > 0 && p[0].index === 0 && s > 0 && r[s - 1].type === "text_special" && (p = p.slice(1));
         for (let h = 0; h < p.length; h++) {
-          let x = p[h].url, k = e.md.normalizeLink(x);
-          if (!e.md.validateLink(k)) continue;
-          let v = p[h].text;
-          v = p[h].schema ? p[h].schema === "mailto:" && !/^mailto:/i.test(v) ? e.md.normalizeLinkText(`mailto:${v}`).replace(/^mailto:/, "") : e.md.normalizeLinkText(v) : e.md.normalizeLinkText(`http://${v}`).replace(/^http:\/\//, "");
-          let q = p[h].index;
-          if (q > m) {
-            let b = new e.Token("text", "", 0);
-            b.content = u.slice(m, q), b.level = f, d.push(b);
+          let z = p[h].url, v = e.md.normalizeLink(z);
+          if (!e.md.validateLink(v)) continue;
+          let x = p[h].text;
+          x = p[h].schema ? p[h].schema === "mailto:" && !/^mailto:/i.test(x) ? e.md.normalizeLinkText(`mailto:${x}`).replace(/^mailto:/, "") : e.md.normalizeLinkText(x) : e.md.normalizeLinkText(`http://${x}`).replace(/^http:\/\//, "");
+          let _ = p[h].index;
+          if (_ > m) {
+            let k = new e.Token("text", "", 0);
+            k.content = u.slice(m, _), k.level = g, d.push(k);
           }
           let w = new e.Token("link_open", "a", 1);
-          w.attrs = [["href", k]], w.level = f++, w.markup = "linkify", w.info = "auto", d.push(w);
-          let _ = new e.Token("text", "", 0);
-          _.content = v, _.level = f, d.push(_);
-          let E = new e.Token("link_close", "a", -1);
-          E.level = --f, E.markup = "linkify", E.info = "auto", d.push(E), m = p[h].lastIndex;
+          w.attrs = [["href", v]], w.level = g++, w.markup = "linkify", w.info = "auto", d.push(w);
+          let q = new e.Token("text", "", 0);
+          q.content = x, q.level = g, d.push(q);
+          let R = new e.Token("link_close", "a", -1);
+          R.level = --g, R.markup = "linkify", R.info = "auto", d.push(R), m = p[h].lastIndex;
         }
         if (m < u.length) {
           let h = new e.Token("text", "", 0);
-          h.content = u.slice(m), h.level = f, d.push(h);
+          h.content = u.slice(m), h.level = g, d.push(h);
         }
         i.push({
           index: s,
@@ -2365,9 +2822,9 @@ function js(e) {
       let c = Array(s), u = 0, p = 0;
       i.reverse();
       for (let d = 0; d < r.length; d++) {
-        let f = i[u];
-        if ((f == null ? void 0 : f.index) === d) {
-          for (let m of f.nodes) c[p++] = m;
+        let g = i[u];
+        if ((g == null ? void 0 : g.index) === d) {
+          for (let m of g.nodes) c[p++] = m;
           u++;
         } else c[p++] = r[d];
       }
@@ -2375,46 +2832,46 @@ function js(e) {
     }
   }
 }
-var er = /\+-|\.\.|\?\?\?\?|!!!!|,,|--/, Ps = /\((c|tm|r)\)/i, Us = /\((c|tm|r)\)/gi, Js = {
+var br = /\+-|\.\.|\?\?\?\?|!!!!|,,|--/, Do = /\((c|tm|r)\)/i, So = /\((c|tm|r)\)/gi, To = {
   c: "©",
   r: "®",
   tm: "™"
 };
-function Ws(e, t) {
-  return Js[t.toLowerCase()];
+function Fo(e, t) {
+  return To[t.toLowerCase()];
 }
-function Hs(e) {
+function Mo(e) {
   let t = 0;
   for (let n = e.length - 1; n >= 0; n--) {
     let a = e[n];
-    a.type === "text" && !t && (a.content = a.content.replace(Us, Ws)), a.type === "link_open" && a.info === "auto" && t--, a.type === "link_close" && a.info === "auto" && t++;
+    a.type === "text" && !t && (a.content = a.content.replace(So, Fo)), a.type === "link_open" && a.info === "auto" && t--, a.type === "link_close" && a.info === "auto" && t++;
   }
 }
-function Zs(e) {
+function Oo(e) {
   let t = 0;
   for (let n = e.length - 1; n >= 0; n--) {
     let a = e[n];
-    a.type === "text" && !t && er.test(a.content) && (a.content = a.content.replace(/\+-/g, "±").replace(/\.{2,}/g, "…").replace(/([?!])…/g, "$1..").replace(/([?!]){4,}/g, "$1$1$1").replace(/,{2,}/g, ",").replace(/(^|[^-])---(?=[^-]|$)/gm, "$1—").replace(/(^|\s)--(?=\s|$)/gm, "$1–").replace(/(^|[^-\s])--(?=[^-\s]|$)/gm, "$1–")), a.type === "link_open" && a.info === "auto" && t--, a.type === "link_close" && a.info === "auto" && t++;
+    a.type === "text" && !t && br.test(a.content) && (a.content = a.content.replace(/\+-/g, "±").replace(/\.{2,}/g, "…").replace(/([?!])…/g, "$1..").replace(/([?!]){4,}/g, "$1$1$1").replace(/,{2,}/g, ",").replace(/(^|[^-])---(?=[^-]|$)/gm, "$1—").replace(/(^|\s)--(?=\s|$)/gm, "$1–").replace(/(^|[^-\s])--(?=[^-\s]|$)/gm, "$1–")), a.type === "link_open" && a.info === "auto" && t--, a.type === "link_close" && a.info === "auto" && t++;
   }
 }
-function Ks(e) {
+function Io(e) {
   let t;
-  if (e.md.options.typographer) for (t = e.tokens.length - 1; t >= 0; t--) e.tokens[t].type === "inline" && (Ps.test(e.tokens[t].content) && Hs(e.tokens[t].children), er.test(e.tokens[t].content) && Zs(e.tokens[t].children));
+  if (e.md.options.typographer) for (t = e.tokens.length - 1; t >= 0; t--) e.tokens[t].type === "inline" && (Do.test(e.tokens[t].content) && Mo(e.tokens[t].children), br.test(e.tokens[t].content) && Oo(e.tokens[t].children));
 }
-var Gs = /['"]/, jn = /['"]/g, Pn = "’", Xs = 1e3;
-function Un(e, t, n) {
+var Bo = /['"]/, ea = /['"]/g, ta = "’", Lo = 1e3;
+function na(e, t, n) {
   for (; e.length > n; ) {
     let a = e.pop();
     a.isSingleQuote ? t.single = a.prevSameQuoteIdx : t.double = a.prevSameQuoteIdx;
   }
 }
-function qt(e, t, n, a) {
+function yt(e, t, n, a) {
   e[t] || (e[t] = []), e[t].push({
     pos: n,
     ch: a
   });
 }
-function Ys(e, t) {
+function $o(e, t) {
   let n = "", a = 0;
   t.sort((r, i) => r.pos - i.pos);
   for (let r = 0; r < t.length; r++) {
@@ -2423,7 +2880,7 @@ function Ys(e, t) {
   }
   return n + e.slice(a);
 }
-function Vs(e, t) {
+function jo(e, t) {
   let n, a = [], r = {
     single: -1,
     double: -1
@@ -2431,97 +2888,97 @@ function Vs(e, t) {
   for (let o = 0; o < e.length; o++) {
     let s = e[o], c = e[o].level;
     for (n = a.length - 1; n >= 0 && !(a[n].level <= c); n--) ;
-    if (Un(a, r, n + 1), s.type !== "text") continue;
+    if (na(a, r, n + 1), s.type !== "text") continue;
     let u = s.content, p = 0, d = u.length;
     e: for (; p < d; ) {
-      jn.lastIndex = p;
-      let f = jn.exec(u);
-      if (!f) break;
+      ea.lastIndex = p;
+      let g = ea.exec(u);
+      if (!g) break;
       let m = !0, h = !0;
-      p = f.index + 1;
-      let x = f[0] === "'", k = 32;
-      if (f.index - 1 >= 0) k = u.charCodeAt(f.index - 1);
+      p = g.index + 1;
+      let z = g[0] === "'", v = 32;
+      if (g.index - 1 >= 0) v = u.charCodeAt(g.index - 1);
       else for (n = o - 1; n >= 0 && e[n].type !== "softbreak" && e[n].type !== "hardbreak"; n--) if (e[n].content) {
-        k = e[n].content.charCodeAt(e[n].content.length - 1);
+        v = e[n].content.charCodeAt(e[n].content.length - 1);
         break;
       }
-      let v = 32;
-      if (p < d) v = u.charCodeAt(p);
+      let x = 32;
+      if (p < d) x = u.charCodeAt(p);
       else for (n = o + 1; n < e.length && e[n].type !== "softbreak" && e[n].type !== "hardbreak"; n++) if (e[n].content) {
-        v = e[n].content.charCodeAt(0);
+        x = e[n].content.charCodeAt(0);
         break;
       }
-      let q = bt(k) || mt(k), w = bt(v) || mt(v), _ = gt(k), E = gt(v);
-      if (E ? m = !1 : w && (_ || q || (m = !1)), _ ? h = !1 : q && (E || w || (h = !1)), v === 34 && f[0] === '"' && k >= 48 && k <= 57 && (h = m = !1), m && h && (m = q, h = w), !m && !h) x && qt(i, o, f.index, Pn);
+      let _ = vt(v) || bt(v), w = vt(x) || bt(x), q = mt(v), R = mt(x);
+      if (R ? m = !1 : w && (q || _ || (m = !1)), q ? h = !1 : _ && (R || w || (h = !1)), x === 34 && g[0] === '"' && v >= 48 && v <= 57 && (h = m = !1), m && h && (m = _, h = w), !m && !h) z && yt(i, o, g.index, ta);
       else {
-        if (h && (n = x ? r.single : r.double, n >= 0 && a[n].level === c)) {
-          let b = a[n], M, y;
-          x ? (M = t.md.options.quotes[2], y = t.md.options.quotes[3]) : (M = t.md.options.quotes[0], y = t.md.options.quotes[1]), qt(i, o, f.index, y), qt(i, b.tokenIdx, b.contentPos, M), Un(a, r, n);
+        if (h && (n = z ? r.single : r.double, n >= 0 && a[n].level === c)) {
+          let k = a[n], N, C;
+          z ? (N = t.md.options.quotes[2], C = t.md.options.quotes[3]) : (N = t.md.options.quotes[0], C = t.md.options.quotes[1]), yt(i, o, g.index, C), yt(i, k.tokenIdx, k.contentPos, N), na(a, r, n);
           continue e;
         }
         if (m) {
-          if (a.length >= Xs) return;
+          if (a.length >= Lo) return;
           a.push({
             tokenIdx: o,
-            contentPos: f.index,
-            isSingleQuote: x,
+            contentPos: g.index,
+            isSingleQuote: z,
             level: c,
-            prevSameQuoteIdx: x ? r.single : r.double
-          }), x ? r.single = a.length - 1 : r.double = a.length - 1;
-        } else h && x && qt(i, o, f.index, Pn);
+            prevSameQuoteIdx: z ? r.single : r.double
+          }), z ? r.single = a.length - 1 : r.double = a.length - 1;
+        } else h && z && yt(i, o, g.index, ta);
       }
     }
   }
   Object.keys(i).forEach(function(o) {
     let s = Number(o);
-    e[s].content = Ys(e[s].content, i[o]);
+    e[s].content = $o(e[s].content, i[o]);
   });
 }
-function Qs(e) {
-  if (e.md.options.typographer) for (let t = e.tokens.length - 1; t >= 0; t--) e.tokens[t].type === "inline" && Gs.test(e.tokens[t].content) && Vs(e.tokens[t].children, e);
+function Po(e) {
+  if (e.md.options.typographer) for (let t = e.tokens.length - 1; t >= 0; t--) e.tokens[t].type === "inline" && Bo.test(e.tokens[t].content) && jo(e.tokens[t].children, e);
 }
-function eo(e) {
+function Uo(e) {
   let t, n, a = e.length;
   for (t = 0; t < a; t++) e[t].type === "text_special" && (e[t].type = "text");
   for (t = n = 0; t < a; t++) e[t].type === "text" && t + 1 < a && e[t + 1].type === "text" ? e[t + 1].content = e[t].content + e[t + 1].content : (t !== n && (e[n] = e[t]), n++);
   t !== n && (e.length = n);
 }
-function to(e) {
+function Jo(e) {
   let t, n, a = e.tokens, r = a.length;
   for (let i = 0; i < r; i++) {
     if (a[i].type !== "inline") continue;
     let o = a[i].children, s = o.length;
-    for (t = 0; t < s; t++) o[t].type === "text_special" && (o[t].type = "text"), o[t].children && eo(o[t].children);
+    for (t = 0; t < s; t++) o[t].type === "text_special" && (o[t].type = "text"), o[t].children && Uo(o[t].children);
     for (t = n = 0; t < s; t++) o[t].type === "text" && t + 1 < s && o[t + 1].type === "text" ? o[t + 1].content = o[t].content + o[t + 1].content : (t !== n && (o[n] = o[t]), n++);
     t !== n && (o.length = n);
   }
 }
-var Jt = [
-  ["normalize", Ms],
-  ["block", Is],
-  ["strip_references", Os],
-  ["inline", Bs],
-  ["linkify", js],
-  ["replacements", Ks],
-  ["smartquotes", Qs],
-  ["text_join", to]
-], tr = class {
+var Gt = [
+  ["normalize", yo],
+  ["block", _o],
+  ["strip_references", Co],
+  ["inline", Eo],
+  ["linkify", Ao],
+  ["replacements", Io],
+  ["smartquotes", Po],
+  ["text_join", Jo]
+], vr = class {
   constructor() {
-    O(this, "ruler", new vt()), O(this, "State", Qa);
-    for (let e = 0; e < Jt.length; e++) this.ruler.push(Jt[e][0], Jt[e][1]);
+    j(this, "ruler", new zt()), j(this, "State", mr);
+    for (let e = 0; e < Gt.length; e++) this.ruler.push(Gt[e][0], Gt[e][1]);
   }
   process(e) {
     let t = this.ruler.getRules("");
     for (let n = 0, a = t.length; n < a; n++) t[n](e);
   }
-}, nr = class {
+}, zr = class {
   constructor(e, t, n, a) {
-    O(this, "bMarks", []), O(this, "eMarks", []), O(this, "tShift", []), O(this, "sCount", []), O(this, "bsCount", []), O(this, "blkIndent", 0), O(this, "line", 0), O(this, "lineMax", 0), O(this, "tight", !1), O(this, "listIndent", -1), O(this, "parentType", "root"), O(this, "level", 0), O(this, "Token", nt), this.src = e, this.md = t, this.env = n, this.tokens = a;
+    j(this, "bMarks", []), j(this, "eMarks", []), j(this, "tShift", []), j(this, "sCount", []), j(this, "bsCount", []), j(this, "blkIndent", 0), j(this, "line", 0), j(this, "lineMax", 0), j(this, "tight", !1), j(this, "listIndent", -1), j(this, "parentType", "root"), j(this, "level", 0), j(this, "Token", nt), this.src = e, this.md = t, this.env = n, this.tokens = a;
     let r = this.src;
     for (let i = 0, o = 0, s = 0, c = 0, u = r.length, p = !1; o < u; o++) {
       let d = r.charCodeAt(o);
       if (!p) {
-        if (fe(d)) {
+        if (ze(d)) {
           s++, d === 9 ? c += 4 - c % 4 : c++;
           continue;
         }
@@ -2543,12 +3000,12 @@ var Jt = [
     return e;
   }
   skipSpaces(e) {
-    for (let t = this.src.length; e < t && fe(this.src.charCodeAt(e)); e++) ;
+    for (let t = this.src.length; e < t && ze(this.src.charCodeAt(e)); e++) ;
     return e;
   }
   skipSpacesBack(e, t) {
     if (e <= t) return e;
-    for (; e > t; ) if (!fe(this.src.charCodeAt(--e))) return e + 1;
+    for (; e > t; ) if (!ze(this.src.charCodeAt(--e))) return e + 1;
     return e;
   }
   skipChars(e, t) {
@@ -2567,7 +3024,7 @@ var Jt = [
       let s = 0, c = this.bMarks[o], u = c, p;
       for (p = o + 1 < t || a ? this.eMarks[o] + 1 : this.eMarks[o]; u < p && s < n; ) {
         let d = this.src.charCodeAt(u);
-        if (fe(d)) d === 9 ? s += 4 - (s + this.bsCount[o]) % 4 : s++;
+        if (ze(d)) d === 9 ? s += 4 - (s + this.bsCount[o]) % 4 : s++;
         else if (u - c < this.tShift[o]) s++;
         else break;
         u++;
@@ -2576,17 +3033,17 @@ var Jt = [
     }
     return r.join("");
   }
-}, no = 65536;
-function Wt(e, t) {
+}, Wo = 65536;
+function Xt(e, t) {
   let n = e.bMarks[t] + e.tShift[t], a = e.eMarks[t];
   return e.src.slice(n, a);
 }
-function Jn(e) {
+function aa(e) {
   let t = [], n = e.length, a = 0, r = e.charCodeAt(a), i = !1, o = 0, s = "";
   for (; a < n; ) r === 124 && (i ? (s += e.substring(o, a - 1), o = a) : (t.push(s + e.substring(o, a)), s = "", o = a + 1)), i = r === 92, a++, r = e.charCodeAt(a);
   return t.push(s + e.substring(o)), t;
 }
-function ao(e, t, n, a) {
+function Ho(e, t, n, a) {
   if (t + 2 > n) return !1;
   let r = t + 1;
   if (e.sCount[r] < e.blkIndent || e.sCount[r] - e.blkIndent >= 4) return !1;
@@ -2595,67 +3052,67 @@ function ao(e, t, n, a) {
   let o = e.src.charCodeAt(i++);
   if (o !== 124 && o !== 45 && o !== 58 || i >= e.eMarks[r]) return !1;
   let s = e.src.charCodeAt(i++);
-  if (s !== 124 && s !== 45 && s !== 58 && !fe(s) || o === 45 && fe(s)) return !1;
+  if (s !== 124 && s !== 45 && s !== 58 && !ze(s) || o === 45 && ze(s)) return !1;
   for (; i < e.eMarks[r]; ) {
-    let _ = e.src.charCodeAt(i);
-    if (_ !== 124 && _ !== 45 && _ !== 58 && !fe(_)) return !1;
+    let q = e.src.charCodeAt(i);
+    if (q !== 124 && q !== 45 && q !== 58 && !ze(q)) return !1;
     i++;
   }
-  let c = Wt(e, t + 1), u = c.split("|"), p = [];
-  for (let _ = 0; _ < u.length; _++) {
-    let E = u[_].trim();
-    if (!E) {
-      if (_ === 0 || _ === u.length - 1) continue;
+  let c = Xt(e, t + 1), u = c.split("|"), p = [];
+  for (let q = 0; q < u.length; q++) {
+    let R = u[q].trim();
+    if (!R) {
+      if (q === 0 || q === u.length - 1) continue;
       return !1;
     }
-    if (!/^:?-+:?$/.test(E)) return !1;
-    E.charCodeAt(E.length - 1) === 58 ? p.push(E.charCodeAt(0) === 58 ? "center" : "right") : E.charCodeAt(0) === 58 ? p.push("left") : p.push("");
+    if (!/^:?-+:?$/.test(R)) return !1;
+    R.charCodeAt(R.length - 1) === 58 ? p.push(R.charCodeAt(0) === 58 ? "center" : "right") : R.charCodeAt(0) === 58 ? p.push("left") : p.push("");
   }
-  if (c = Wt(e, t).trim(), c.indexOf("|") === -1 || e.sCount[t] - e.blkIndent >= 4) return !1;
-  u = Jn(c), u.length && u[0] === "" && u.shift(), u.length && u[u.length - 1] === "" && u.pop();
+  if (c = Xt(e, t).trim(), c.indexOf("|") === -1 || e.sCount[t] - e.blkIndent >= 4) return !1;
+  u = aa(c), u.length && u[0] === "" && u.shift(), u.length && u[u.length - 1] === "" && u.pop();
   let d = u.length;
   if (d === 0 || d !== p.length) return !1;
   if (a) return !0;
-  let f = e.parentType;
+  let g = e.parentType;
   e.parentType = "table";
-  let m = e.md.block.ruler.getRules("blockquote"), h = e.push("table_open", "table", 1), x = [t, 0];
-  h.map = x;
-  let k = e.push("thead_open", "thead", 1);
-  k.map = [t, t + 1];
-  let v = e.push("tr_open", "tr", 1);
+  let m = e.md.block.ruler.getRules("blockquote"), h = e.push("table_open", "table", 1), z = [t, 0];
+  h.map = z;
+  let v = e.push("thead_open", "thead", 1);
   v.map = [t, t + 1];
-  for (let _ = 0; _ < u.length; _++) {
-    let E = e.push("th_open", "th", 1);
-    p[_] && (E.attrs = [["style", `text-align:${p[_]}`]]);
-    let b = e.push("inline", "", 0);
-    b.content = u[_].trim(), b.children = [], e.push("th_close", "th", -1);
+  let x = e.push("tr_open", "tr", 1);
+  x.map = [t, t + 1];
+  for (let q = 0; q < u.length; q++) {
+    let R = e.push("th_open", "th", 1);
+    p[q] && (R.attrs = [["style", `text-align:${p[q]}`]]);
+    let k = e.push("inline", "", 0);
+    k.content = u[q].trim(), k.children = [], e.push("th_close", "th", -1);
   }
   e.push("tr_close", "tr", -1), e.push("thead_close", "thead", -1);
-  let q, w = 0;
+  let _, w = 0;
   for (r = t + 2; r < n && !(e.sCount[r] < e.blkIndent); r++) {
-    let _ = !1;
-    for (let b = 0, M = m.length; b < M; b++) if (m[b](e, r, n, !0)) {
-      _ = !0;
+    let q = !1;
+    for (let k = 0, N = m.length; k < N; k++) if (m[k](e, r, n, !0)) {
+      q = !0;
       break;
     }
-    if (_ || (c = Wt(e, r).trim(), !c) || e.sCount[r] - e.blkIndent >= 4 || (u = Jn(c), u.length && u[0] === "" && u.shift(), u.length && u[u.length - 1] === "" && u.pop(), w += d - u.length, w > no)) break;
+    if (q || (c = Xt(e, r).trim(), !c) || e.sCount[r] - e.blkIndent >= 4 || (u = aa(c), u.length && u[0] === "" && u.shift(), u.length && u[u.length - 1] === "" && u.pop(), w += d - u.length, w > Wo)) break;
     if (r === t + 2) {
-      let b = e.push("tbody_open", "tbody", 1);
-      b.map = q = [t + 2, 0];
+      let k = e.push("tbody_open", "tbody", 1);
+      k.map = _ = [t + 2, 0];
     }
-    let E = e.push("tr_open", "tr", 1);
-    E.map = [r, r + 1];
-    for (let b = 0; b < d; b++) {
-      let M = e.push("td_open", "td", 1);
-      p[b] && (M.attrs = [["style", `text-align:${p[b]}`]]);
-      let y = e.push("inline", "", 0);
-      y.content = u[b] ? u[b].trim() : "", y.children = [], e.push("td_close", "td", -1);
+    let R = e.push("tr_open", "tr", 1);
+    R.map = [r, r + 1];
+    for (let k = 0; k < d; k++) {
+      let N = e.push("td_open", "td", 1);
+      p[k] && (N.attrs = [["style", `text-align:${p[k]}`]]);
+      let C = e.push("inline", "", 0);
+      C.content = u[k] ? u[k].trim() : "", C.children = [], e.push("td_close", "td", -1);
     }
     e.push("tr_close", "tr", -1);
   }
-  return q && (e.push("tbody_close", "tbody", -1), q[1] = r), e.push("table_close", "table", -1), x[1] = r, e.parentType = f, e.line = r, !0;
+  return _ && (e.push("tbody_close", "tbody", -1), _[1] = r), e.push("table_close", "table", -1), z[1] = r, e.parentType = g, e.line = r, !0;
 }
-function ro(e, t, n) {
+function Ko(e, t, n) {
   if (e.sCount[t] - e.blkIndent < 4) return !1;
   let a = t + 1, r = a;
   for (; a < n; ) if (e.isEmpty(a)) a++;
@@ -2666,7 +3123,7 @@ function ro(e, t, n) {
   return i.content = e.getLines(t, r, 4 + e.blkIndent, !1) + `
 `, i.map = [t, e.line], !0;
 }
-function io(e, t, n, a) {
+function Zo(e, t, n, a) {
   let r = e.bMarks[t] + e.tShift[t], i = e.eMarks[t];
   if (e.sCount[t] - e.blkIndent >= 4 || r + 3 > i) return !1;
   let o = e.src.charCodeAt(r);
@@ -2678,62 +3135,62 @@ function io(e, t, n, a) {
   let u = e.src.slice(s, r), p = e.src.slice(r, i);
   if (o === 96 && p.indexOf(String.fromCharCode(o)) >= 0) return !1;
   if (a) return !0;
-  let d = t, f = !1;
+  let d = t, g = !1;
   for (; d++, !(d >= n || (r = s = e.bMarks[d] + e.tShift[d], i = e.eMarks[d], r < i && e.sCount[d] < e.blkIndent)); ) if (e.src.charCodeAt(r) === o && !(e.sCount[d] - e.blkIndent >= 4) && (r = e.skipChars(r, o), !(r - s < c) && (r = e.skipSpaces(r), !(r < i)))) {
-    f = !0;
+    g = !0;
     break;
   }
-  c = e.sCount[t], e.line = d + +!!f;
+  c = e.sCount[t], e.line = d + +!!g;
   let m = e.push("fence", "code", 0);
   return m.info = p, m.content = e.getLines(t + 1, d, c, !0), m.markup = u, m.map = [t, e.line], !0;
 }
-function so(e, t, n, a) {
+function Go(e, t, n, a) {
   let r = e.bMarks[t] + e.tShift[t], i = e.eMarks[t], o = e.lineMax;
   if (e.sCount[t] - e.blkIndent >= 4 || e.src.charCodeAt(r) !== 62) return !1;
   if (a) return !0;
-  let s = [], c = [], u = [], p = [], d = e.md.block.ruler.getRules("blockquote"), f = e.parentType;
+  let s = [], c = [], u = [], p = [], d = e.md.block.ruler.getRules("blockquote"), g = e.parentType;
   e.parentType = "blockquote";
   let m = !1, h;
   for (h = t; h < n; h++) {
     let w = e.sCount[h] < e.blkIndent;
     if (r = e.bMarks[h] + e.tShift[h], i = e.eMarks[h], r >= i) break;
     if (e.src.charCodeAt(r++) === 62 && !w) {
-      let E = e.sCount[h] + 1, b, M;
-      e.src.charCodeAt(r) === 32 ? (r++, E++, M = !1, b = !0) : e.src.charCodeAt(r) === 9 ? (b = !0, (e.bsCount[h] + E) % 4 == 3 ? (r++, E++, M = !1) : M = !0) : b = !1;
-      let y = E;
+      let R = e.sCount[h] + 1, k, N;
+      e.src.charCodeAt(r) === 32 ? (r++, R++, N = !1, k = !0) : e.src.charCodeAt(r) === 9 ? (k = !0, (e.bsCount[h] + R) % 4 == 3 ? (r++, R++, N = !1) : N = !0) : k = !1;
+      let C = R;
       for (s.push(e.bMarks[h]), e.bMarks[h] = r; r < i; ) {
-        let T = e.src.charCodeAt(r);
-        if (fe(T)) T === 9 ? y += 4 - (y + e.bsCount[h] + +!!M) % 4 : y++;
+        let D = e.src.charCodeAt(r);
+        if (ze(D)) D === 9 ? C += 4 - (C + e.bsCount[h] + +!!N) % 4 : C++;
         else break;
         r++;
       }
-      m = r >= i, c.push(e.bsCount[h]), e.bsCount[h] = e.sCount[h] + 1 + +!!b, u.push(e.sCount[h]), e.sCount[h] = y - E, p.push(e.tShift[h]), e.tShift[h] = r - e.bMarks[h];
+      m = r >= i, c.push(e.bsCount[h]), e.bsCount[h] = e.sCount[h] + 1 + +!!k, u.push(e.sCount[h]), e.sCount[h] = C - R, p.push(e.tShift[h]), e.tShift[h] = r - e.bMarks[h];
       continue;
     }
     if (m) break;
-    let _ = !1;
-    for (let E = 0, b = d.length; E < b; E++) if (d[E](e, h, n, !0)) {
-      _ = !0;
+    let q = !1;
+    for (let R = 0, k = d.length; R < k; R++) if (d[R](e, h, n, !0)) {
+      q = !0;
       break;
     }
-    if (_) {
+    if (q) {
       e.lineMax = h, e.blkIndent !== 0 && (s.push(e.bMarks[h]), c.push(e.bsCount[h]), p.push(e.tShift[h]), u.push(e.sCount[h]), e.sCount[h] -= e.blkIndent);
       break;
     }
     s.push(e.bMarks[h]), c.push(e.bsCount[h]), p.push(e.tShift[h]), u.push(e.sCount[h]), e.sCount[h] = -1;
   }
-  let x = e.blkIndent;
+  let z = e.blkIndent;
   e.blkIndent = 0;
-  let k = e.push("blockquote_open", "blockquote", 1);
-  k.markup = ">";
-  let v = [t, 0];
-  k.map = v, e.md.block.tokenize(e, t, h);
-  let q = e.push("blockquote_close", "blockquote", -1);
-  q.markup = ">", e.lineMax = o, e.parentType = f, v[1] = e.line;
+  let v = e.push("blockquote_open", "blockquote", 1);
+  v.markup = ">";
+  let x = [t, 0];
+  v.map = x, e.md.block.tokenize(e, t, h);
+  let _ = e.push("blockquote_close", "blockquote", -1);
+  _.markup = ">", e.lineMax = o, e.parentType = g, x[1] = e.line;
   for (let w = 0; w < p.length; w++) e.bMarks[w + t] = s[w], e.tShift[w + t] = p[w], e.sCount[w + t] = u[w], e.bsCount[w + t] = c[w];
-  return e.blkIndent = x, !0;
+  return e.blkIndent = z, !0;
 }
-function oo(e, t, n, a) {
+function Xo(e, t, n, a) {
   let r = e.eMarks[t];
   if (e.sCount[t] - e.blkIndent >= 4) return !1;
   let i = e.bMarks[t] + e.tShift[t], o = e.src.charCodeAt(i++);
@@ -2741,7 +3198,7 @@ function oo(e, t, n, a) {
   let s = 1;
   for (; i < r; ) {
     let u = e.src.charCodeAt(i++);
-    if (u !== o && !fe(u)) return !1;
+    if (u !== o && !ze(u)) return !1;
     u === o && s++;
   }
   if (s < 3) return !1;
@@ -2750,11 +3207,11 @@ function oo(e, t, n, a) {
   let c = e.push("hr", "hr", 0);
   return c.map = [t, e.line], c.markup = Array(s + 1).join(String.fromCharCode(o)), !0;
 }
-function Wn(e, t) {
+function ra(e, t) {
   let n = e.eMarks[t], a = e.bMarks[t] + e.tShift[t], r = e.src.charCodeAt(a++);
-  return r !== 42 && r !== 45 && r !== 43 || a < n && !fe(e.src.charCodeAt(a)) ? -1 : a;
+  return r !== 42 && r !== 45 && r !== 43 || a < n && !ze(e.src.charCodeAt(a)) ? -1 : a;
 }
-function Hn(e, t) {
+function ia(e, t) {
   let n = e.bMarks[t] + e.tShift[t], a = e.eMarks[t], r = n;
   if (r + 1 >= a) return -1;
   let i = e.src.charCodeAt(r++);
@@ -2768,63 +3225,63 @@ function Hn(e, t) {
       return -1;
     }
   }
-  return r < a && (i = e.src.charCodeAt(r), !fe(i)) ? -1 : r;
+  return r < a && (i = e.src.charCodeAt(r), !ze(i)) ? -1 : r;
 }
-function lo(e, t) {
+function Yo(e, t) {
   let n = e.level + 2;
   for (let a = t + 2, r = e.tokens.length - 2; a < r; a++) e.tokens[a].level === n && e.tokens[a].type === "paragraph_open" && (e.tokens[a + 2].hidden = !0, e.tokens[a].hidden = !0, a += 2);
 }
-function co(e, t, n, a) {
+function Vo(e, t, n, a) {
   let r, i, o, s, c = t, u = !0;
   if (e.sCount[c] - e.blkIndent >= 4 || e.listIndent >= 0 && e.sCount[c] - e.listIndent >= 4 && e.sCount[c] < e.blkIndent) return !1;
   let p = !1;
   a && e.parentType === "paragraph" && e.sCount[c] >= e.blkIndent && (p = !0);
-  let d, f, m;
-  if ((m = Hn(e, c)) >= 0) {
-    if (d = !0, o = e.bMarks[c] + e.tShift[c], f = Number(e.src.slice(o, m - 1)), p && f !== 1) return !1;
-  } else if ((m = Wn(e, c)) >= 0) d = !1;
+  let d, g, m;
+  if ((m = ia(e, c)) >= 0) {
+    if (d = !0, o = e.bMarks[c] + e.tShift[c], g = Number(e.src.slice(o, m - 1)), p && g !== 1) return !1;
+  } else if ((m = ra(e, c)) >= 0) d = !1;
   else return !1;
   if (p && e.skipSpaces(m) >= e.eMarks[c]) return !1;
   if (a) return !0;
-  let h = e.src.charCodeAt(m - 1), x = e.tokens.length;
-  d ? (s = e.push("ordered_list_open", "ol", 1), f !== 1 && (s.attrs = [["start", f]])) : s = e.push("bullet_list_open", "ul", 1);
-  let k = [c, 0];
-  s.map = k, s.markup = String.fromCharCode(h);
-  let v = !1, q = e.md.block.ruler.getRules("list"), w = e.parentType;
+  let h = e.src.charCodeAt(m - 1), z = e.tokens.length;
+  d ? (s = e.push("ordered_list_open", "ol", 1), g !== 1 && (s.attrs = [["start", g]])) : s = e.push("bullet_list_open", "ul", 1);
+  let v = [c, 0];
+  s.map = v, s.markup = String.fromCharCode(h);
+  let x = !1, _ = e.md.block.ruler.getRules("list"), w = e.parentType;
   for (e.parentType = "list"; c < n; ) {
     i = m, r = e.eMarks[c];
-    let _ = e.sCount[c] + m - (e.bMarks[c] + e.tShift[c]), E = _;
+    let q = e.sCount[c] + m - (e.bMarks[c] + e.tShift[c]), R = q;
     for (; i < r; ) {
-      let P = e.src.charCodeAt(i);
-      if (P === 9) E += 4 - (E + e.bsCount[c]) % 4;
-      else if (P === 32) E++;
+      let J = e.src.charCodeAt(i);
+      if (J === 9) R += 4 - (R + e.bsCount[c]) % 4;
+      else if (J === 32) R++;
       else break;
       i++;
     }
-    let b = i, M;
-    M = b >= r ? 1 : E - _, M > 4 && (M = 1);
-    let y = _ + M;
+    let k = i, N;
+    N = k >= r ? 1 : R - q, N > 4 && (N = 1);
+    let C = q + N;
     s = e.push("list_item_open", "li", 1), s.markup = String.fromCharCode(h);
-    let T = [c, 0];
-    s.map = T, d && (s.info = e.src.slice(o, m - 1));
-    let U = e.tight, B = e.tShift[c], Y = e.sCount[c], Z = e.listIndent;
-    if (e.listIndent = e.blkIndent, e.blkIndent = y, e.tight = !0, e.tShift[c] = b - e.bMarks[c], e.sCount[c] = E, b >= r && e.isEmpty(c + 1) ? e.line = Math.min(e.line + 2, n) : e.md.block.tokenize(e, c, n), (!e.tight || v) && (u = !1), v = e.line - c > 1 && e.isEmpty(e.line - 1), e.blkIndent = e.listIndent, e.listIndent = Z, e.tShift[c] = B, e.sCount[c] = Y, e.tight = U, s = e.push("list_item_close", "li", -1), s.markup = String.fromCharCode(h), c = e.line, T[1] = c, c >= n || e.sCount[c] < e.blkIndent || e.sCount[c] - e.blkIndent >= 4) break;
-    let ne = !1;
-    for (let P = 0, R = q.length; P < R; P++) if (q[P](e, c, n, !0)) {
-      ne = !0;
+    let D = [c, 0];
+    s.map = D, d && (s.info = e.src.slice(o, m - 1));
+    let U = e.tight, B = e.tShift[c], V = e.sCount[c], Z = e.listIndent;
+    if (e.listIndent = e.blkIndent, e.blkIndent = C, e.tight = !0, e.tShift[c] = k - e.bMarks[c], e.sCount[c] = R, k >= r && e.isEmpty(c + 1) ? e.line = Math.min(e.line + 2, n) : e.md.block.tokenize(e, c, n), (!e.tight || x) && (u = !1), x = e.line - c > 1 && e.isEmpty(e.line - 1), e.blkIndent = e.listIndent, e.listIndent = Z, e.tShift[c] = B, e.sCount[c] = V, e.tight = U, s = e.push("list_item_close", "li", -1), s.markup = String.fromCharCode(h), c = e.line, D[1] = c, c >= n || e.sCount[c] < e.blkIndent || e.sCount[c] - e.blkIndent >= 4) break;
+    let se = !1;
+    for (let J = 0, E = _.length; J < E; J++) if (_[J](e, c, n, !0)) {
+      se = !0;
       break;
     }
-    if (ne) break;
+    if (se) break;
     if (d) {
-      if (m = Hn(e, c), m < 0) break;
+      if (m = ia(e, c), m < 0) break;
       o = e.bMarks[c] + e.tShift[c];
-    } else if (m = Wn(e, c), m < 0) break;
+    } else if (m = ra(e, c), m < 0) break;
     if (h !== e.src.charCodeAt(m - 1)) break;
   }
-  return s = d ? e.push("ordered_list_close", "ol", -1) : e.push("bullet_list_close", "ul", -1), s.markup = String.fromCharCode(h), k[1] = c, e.line = c, e.parentType = w, u && lo(e, x), !0;
+  return s = d ? e.push("ordered_list_close", "ol", -1) : e.push("bullet_list_close", "ul", -1), s.markup = String.fromCharCode(h), v[1] = c, e.line = c, e.parentType = w, u && Yo(e, z), !0;
 }
-var Ht = 999;
-function uo(e) {
+var Yt = 999;
+function Qo(e) {
   let t = e.length;
   for (let n = 0; n < e.length - 1; n++) {
     let a = e.charCodeAt(n);
@@ -2834,7 +3291,7 @@ function uo(e) {
   }
   return t;
 }
-function dt(e, t) {
+function ht(e, t) {
   return Math.min(e.eMarks[t] + 1, e.src.length);
 }
 function _t(e, t) {
@@ -2853,72 +3310,72 @@ function _t(e, t) {
   }
   return e.bMarks[t] + e.tShift[t];
 }
-function ho(e, t, n, a) {
+function el(e, t, n, a) {
   let r = e.src, i = e.bMarks[t] + e.tShift[t], o = t + 1;
   if (e.sCount[t] - e.blkIndent >= 4 || r.charCodeAt(i) !== 91) return !1;
-  let s = dt(e, t), c = "", u = -1, p = ++i;
+  let s = ht(e, t), c = "", u = -1, p = ++i;
   for (; i < s; ) {
-    if (c.length + i - p > Ht * 2) return !1;
-    let b = r.charCodeAt(i);
-    if (b === 91) return !1;
-    if (b === 93) {
+    if (c.length + i - p > Yt * 2) return !1;
+    let k = r.charCodeAt(i);
+    if (k === 91) return !1;
+    if (k === 93) {
       u = i;
       break;
     }
-    if (b === 92 && (b = r.charCodeAt(++i)), b === 10 && i < s) {
-      let M = _t(e, o);
-      if (M < 0) return !1;
-      c += r.slice(p, s), i = p = M, s = dt(e, o++);
+    if (k === 92 && (k = r.charCodeAt(++i)), k === 10 && i < s) {
+      let N = _t(e, o);
+      if (N < 0) return !1;
+      c += r.slice(p, s), i = p = N, s = ht(e, o++);
     } else i++;
   }
-  if (u < 0 || r.charCodeAt(u + 1) !== 58 || (c += r.slice(p, u), c.length > Ht && uo(c) > Ht)) return !1;
+  if (u < 0 || r.charCodeAt(u + 1) !== 58 || (c += r.slice(p, u), c.length > Yt && Qo(c) > Yt)) return !1;
   for (i = u + 2; i < s; ) {
-    let b = r.charCodeAt(i);
-    if (b === 10) {
-      let M = _t(e, o);
-      if (M < 0) break;
-      i = M, s = dt(e, o++);
-    } else if (fe(b)) i++;
+    let k = r.charCodeAt(i);
+    if (k === 10) {
+      let N = _t(e, o);
+      if (N < 0) break;
+      i = N, s = ht(e, o++);
+    } else if (ze(k)) i++;
     else break;
   }
   let d = e.md.helpers.parseLinkDestination(r, i, s);
   if (!d.ok) return !1;
-  let f = e.md.normalizeLink(d.str);
-  if (!e.md.validateLink(f)) return !1;
+  let g = e.md.normalizeLink(d.str);
+  if (!e.md.validateLink(g)) return !1;
   i = d.pos;
-  let m = i, h = s, x = o;
+  let m = i, h = s, z = o;
   for (; i < s; ) {
-    let b = r.charCodeAt(i);
-    if (b === 10) {
-      let M = _t(e, o);
-      if (M < 0) break;
-      i = M, s = dt(e, o++);
-    } else if (fe(b)) i++;
+    let k = r.charCodeAt(i);
+    if (k === 10) {
+      let N = _t(e, o);
+      if (N < 0) break;
+      i = N, s = ht(e, o++);
+    } else if (ze(k)) i++;
     else break;
   }
-  let k = i, v = e.md.helpers.parseLinkTitle(r, i, s);
-  for (; v.can_continue; ) {
-    let b = _t(e, o);
-    if (b < 0) break;
-    i = b, s = dt(e, o++), v = e.md.helpers.parseLinkTitle(r, i, s, v);
+  let v = i, x = e.md.helpers.parseLinkTitle(r, i, s);
+  for (; x.can_continue; ) {
+    let k = _t(e, o);
+    if (k < 0) break;
+    i = k, s = ht(e, o++), x = e.md.helpers.parseLinkTitle(r, i, s, x);
   }
-  let q;
-  for (k !== m && v.ok ? (q = v.str, i = v.pos) : (q = "", i = m, s = h, o = x); i < s && fe(r.charCodeAt(i)); ) i++;
-  if (i < s && r.charCodeAt(i) !== 10 && q) for (q = "", i = m, s = h, o = x; i < s && fe(r.charCodeAt(i)); ) i++;
+  let _;
+  for (v !== m && x.ok ? (_ = x.str, i = x.pos) : (_ = "", i = m, s = h, o = z); i < s && ze(r.charCodeAt(i)); ) i++;
+  if (i < s && r.charCodeAt(i) !== 10 && _) for (_ = "", i = m, s = h, o = z; i < s && ze(r.charCodeAt(i)); ) i++;
   if (i < s && r.charCodeAt(i) !== 10) return !1;
-  let w = Ot(c);
+  let w = jt(c);
   if (!w) return !1;
   if (a) return !0;
   e.env.references === void 0 && (e.env.references = {}), e.env.references[w] === void 0 && (e.env.references[w] = {
-    title: q,
-    href: f
+    title: _,
+    href: g
   });
-  let _ = e.push("reference_definition", "", 0);
-  _.map = [t, o], _.hidden = !0;
-  let E = /* @__PURE__ */ Object.create(null);
-  return E.label = w, _.meta = E, e.line = o, !0;
+  let q = e.push("reference_definition", "", 0);
+  q.map = [t, o], q.hidden = !0;
+  let R = /* @__PURE__ */ Object.create(null);
+  return R.label = w, q.meta = R, e.line = o, !0;
 }
-var po = /* @__PURE__ */ "address.article.aside.base.basefont.blockquote.body.caption.center.col.colgroup.dd.details.dialog.dir.div.dl.dt.fieldset.figcaption.figure.footer.form.frame.frameset.h1.h2.h3.h4.h5.h6.head.header.hr.html.iframe.legend.li.link.main.menu.menuitem.nav.noframes.ol.optgroup.option.p.param.search.section.summary.table.tbody.td.tfoot.th.thead.title.tr.track.ul".split("."), fo = `<[A-Za-z][A-Za-z0-9\\-]*(?:\\s+[a-zA-Z_:][a-zA-Z0-9:._-]*(?:\\s*=\\s*(?:[^"'=<>\`\\x00-\\x20]+|'[^']*'|"[^"]*"))?)*\\s*\\/?>`, go = "<\\/[A-Za-z][A-Za-z0-9\\-]*\\s*>", ar = RegExp(`^(?:${fo}|${go})`), Qe = [
+var tl = /* @__PURE__ */ "address.article.aside.base.basefont.blockquote.body.caption.center.col.colgroup.dd.details.dialog.dir.div.dl.dt.fieldset.figcaption.figure.footer.form.frame.frameset.h1.h2.h3.h4.h5.h6.head.header.hr.html.iframe.legend.li.link.main.menu.menuitem.nav.noframes.ol.optgroup.option.p.param.search.section.summary.table.tbody.td.tfoot.th.thead.title.tr.track.ul".split("."), nl = `<[A-Za-z][A-Za-z0-9\\-]*(?:\\s+[a-zA-Z_:][a-zA-Z0-9:._-]*(?:\\s*=\\s*(?:[^"'=<>\`\\x00-\\x20]+|'[^']*'|"[^"]*"))?)*\\s*\\/?>`, al = "<\\/[A-Za-z][A-Za-z0-9\\-]*\\s*>", kr = RegExp(`^(?:${nl}|${al})`), Qe = [
   [
     /^<(script|pre|style|textarea)(?=(\s|>|$))/i,
     /<\/(script|pre|style|textarea)>/i,
@@ -2945,17 +3402,17 @@ var po = /* @__PURE__ */ "address.article.aside.base.basefont.blockquote.body.ca
     !0
   ],
   [
-    RegExp(`^</?(${po.join("|")})(?=(\\s|/?>|$))`, "i"),
+    RegExp(`^</?(${tl.join("|")})(?=(\\s|/?>|$))`, "i"),
     /^$/,
     !0
   ],
   [
-    RegExp(`${ar.source}\\s*$`),
+    RegExp(`${kr.source}\\s*$`),
     /^$/,
     !1
   ]
 ];
-function mo(e, t, n, a) {
+function rl(e, t, n, a) {
   let r = e.bMarks[t] + e.tShift[t], i = e.eMarks[t];
   if (e.sCount[t] - e.blkIndent >= 4 || !e.md.options.html || e.src.charCodeAt(r) !== 60) return !1;
   let o = e.src.slice(r, i), s = 0;
@@ -2973,26 +3430,26 @@ function mo(e, t, n, a) {
   let p = e.push("html_block", "", 0);
   return p.map = [t, c], p.content = e.getLines(t, c, e.blkIndent, !0), !0;
 }
-function bo(e, t, n, a) {
+function il(e, t, n, a) {
   let r = e.bMarks[t] + e.tShift[t], i = e.eMarks[t];
   if (e.sCount[t] - e.blkIndent >= 4) return !1;
   let o = e.src.charCodeAt(r);
   if (o !== 35 || r >= i) return !1;
   let s = 1;
   for (o = e.src.charCodeAt(++r); o === 35 && r < i && s <= 6; ) s++, o = e.src.charCodeAt(++r);
-  if (s > 6 || r < i && !fe(o)) return !1;
+  if (s > 6 || r < i && !ze(o)) return !1;
   if (a) return !0;
   i = e.skipSpacesBack(i, r);
   let c = e.skipCharsBack(i, 35, r);
-  c > r && fe(e.src.charCodeAt(c - 1)) && (i = c), e.line = t + 1;
+  c > r && ze(e.src.charCodeAt(c - 1)) && (i = c), e.line = t + 1;
   let u = e.push("heading_open", `h${s}`, 1);
   u.markup = "########".slice(0, s), u.map = [t, e.line];
   let p = e.push("inline", "", 0);
-  p.content = Bt(e.src.slice(r, i)), p.map = [t, e.line], p.children = [];
+  p.content = Pt(e.src.slice(r, i)), p.map = [t, e.line], p.children = [];
   let d = e.push("heading_close", `h${s}`, -1);
   return d.markup = "########".slice(0, s), !0;
 }
-function vo(e, t, n) {
+function sl(e, t, n) {
   let a = e.md.block.ruler.getRules("paragraph");
   if (e.sCount[t] - e.blkIndent >= 4) return !1;
   let r = e.parentType;
@@ -3008,15 +3465,15 @@ function vo(e, t, n) {
       }
     }
     if (e.sCount[s] < 0) continue;
-    let f = !1;
+    let g = !1;
     for (let m = 0, h = a.length; m < h; m++) if (a[m](e, s, n, !0)) {
-      f = !0;
+      g = !0;
       break;
     }
-    if (f) break;
+    if (g) break;
   }
   if (!i) return e.parentType = r, !1;
-  let c = Bt(e.getLines(t, s, e.blkIndent, !1));
+  let c = Pt(e.getLines(t, s, e.blkIndent, !1));
   e.line = s + 1;
   let u = e.push("heading_open", `h${i}`, 1);
   u.markup = String.fromCharCode(o), u.map = [t, e.line];
@@ -3025,7 +3482,7 @@ function vo(e, t, n) {
   let d = e.push("heading_close", `h${i}`, -1);
   return d.markup = String.fromCharCode(o), e.parentType = r, !0;
 }
-function zo(e, t, n) {
+function ol(e, t, n) {
   let a = e.md.block.ruler.getRules("paragraph"), r = e.parentType, i = t + 1;
   for (e.parentType = "paragraph"; i < n && !e.isEmpty(i); i++) {
     if (e.sCount[i] - e.blkIndent > 3 || e.sCount[i] < 0) continue;
@@ -3036,23 +3493,23 @@ function zo(e, t, n) {
     }
     if (u) break;
   }
-  let o = Bt(e.getLines(t, i, e.blkIndent, !1));
+  let o = Pt(e.getLines(t, i, e.blkIndent, !1));
   e.line = i;
   let s = e.push("paragraph_open", "p", 1);
   s.map = [t, e.line];
   let c = e.push("inline", "", 0);
   return c.content = o, c.map = [t, e.line], c.children = [], e.push("paragraph_close", "p", -1), e.parentType = r, !0;
 }
-var yt = [
+var Ct = [
   [
     "table",
-    ao,
+    Ho,
     ["paragraph", "reference"]
   ],
-  ["code", ro],
+  ["code", Ko],
   [
     "fence",
-    io,
+    Zo,
     [
       "paragraph",
       "reference",
@@ -3062,7 +3519,7 @@ var yt = [
   ],
   [
     "blockquote",
-    so,
+    Go,
     [
       "paragraph",
       "reference",
@@ -3072,7 +3529,7 @@ var yt = [
   ],
   [
     "hr",
-    oo,
+    Xo,
     [
       "paragraph",
       "reference",
@@ -3082,17 +3539,17 @@ var yt = [
   ],
   [
     "list",
-    co,
+    Vo,
     [
       "paragraph",
       "reference",
       "blockquote"
     ]
   ],
-  ["reference", ho],
+  ["reference", el],
   [
     "html_block",
-    mo,
+    rl,
     [
       "paragraph",
       "reference",
@@ -3101,19 +3558,19 @@ var yt = [
   ],
   [
     "heading",
-    bo,
+    il,
     [
       "paragraph",
       "reference",
       "blockquote"
     ]
   ],
-  ["lheading", vo],
-  ["paragraph", zo]
-], rr = class {
+  ["lheading", sl],
+  ["paragraph", ol]
+], xr = class {
   constructor() {
-    O(this, "ruler", new vt()), O(this, "State", nr);
-    for (let e = 0; e < yt.length; e++) this.ruler.push(yt[e][0], yt[e][1], { alt: (yt[e][2] || []).slice() });
+    j(this, "ruler", new zt()), j(this, "State", zr);
+    for (let e = 0; e < Ct.length; e++) this.ruler.push(Ct[e][0], Ct[e][1], { alt: (Ct[e][2] || []).slice() });
   }
   tokenize(e, t, n) {
     let a = this.ruler.getRules(""), r = a.length, i = e.md.options.maxNesting, o = t, s = !1;
@@ -3136,9 +3593,9 @@ var yt = [
     let r = new this.State(e, t, n, a);
     this.tokenize(r, r.line, r.lineMax);
   }
-}, ir = class {
+}, wr = class {
   constructor(e, t, n, a) {
-    O(this, "pos", 0), O(this, "level", 0), O(this, "pending", ""), O(this, "pendingLevel", 0), O(this, "cache", {}), O(this, "backticks", {}), O(this, "backticksScanned", !1), O(this, "skipHtmlSpecial", !1), O(this, "linkLevel", 0), O(this, "delimiters", []), O(this, "_prev_delimiters", []), O(this, "Token", nt), this.src = e, this.env = n, this.md = t, this.tokens = a, this.tokens_meta = Array(a.length), this.posMax = this.src.length;
+    j(this, "pos", 0), j(this, "level", 0), j(this, "pending", ""), j(this, "pendingLevel", 0), j(this, "cache", {}), j(this, "backticks", {}), j(this, "backticksScanned", !1), j(this, "skipHtmlSpecial", !1), j(this, "linkLevel", 0), j(this, "delimiters", []), j(this, "_prev_delimiters", []), j(this, "Token", nt), this.src = e, this.env = n, this.md = t, this.tokens = a, this.tokens_meta = Array(a.length), this.posMax = this.src.length;
   }
   pushPending() {
     let e = new nt("text", "", 0);
@@ -3164,15 +3621,15 @@ var yt = [
       let h = this.src.charCodeAt(i + 1);
       s = (h & 64512) == 56320 ? 65536 + (s - 55296 << 10) + (h - 56320) : 65533;
     } else (s & 64512) == 56320 && (s = 65533);
-    let c = bt(r) || mt(r), u = bt(s) || mt(s), p = gt(r), d = gt(s), f = !d && (!u || p || c), m = !p && (!c || d || u);
+    let c = vt(r) || bt(r), u = vt(s) || bt(s), p = mt(r), d = mt(s), g = !d && (!u || p || c), m = !p && (!c || d || u);
     return {
-      can_open: f && (t || !m || c),
-      can_close: m && (t || !f || u),
+      can_open: g && (t || !m || c),
+      can_close: m && (t || !g || u),
       length: o
     };
   }
 };
-function ko(e) {
+function ll(e) {
   switch (e) {
     case 10:
     case 33:
@@ -3202,24 +3659,24 @@ function ko(e) {
       return !1;
   }
 }
-function xo(e, t) {
+function cl(e, t) {
   let n = e.pos;
-  for (; n < e.posMax && !ko(e.src.charCodeAt(n)); ) n++;
+  for (; n < e.posMax && !ll(e.src.charCodeAt(n)); ) n++;
   return n !== e.pos && (t || (e.pending += e.src.slice(e.pos, n)), e.pos = n, !0);
 }
-function wo(e) {
+function ul(e) {
   return e >= 65 && e <= 90 || e >= 97 && e <= 122;
 }
-function qo(e) {
+function dl(e) {
   return e >= 65 && e <= 90 || e >= 97 && e <= 122 || e >= 48 && e <= 57 || e === 43 || e === 45 || e === 46;
 }
-function _o(e, t) {
+function hl(e, t) {
   if (!e.md.options.linkify || e.linkLevel > 0) return !1;
   let n = e.pos, a = e.posMax;
   if (n + 3 > a || e.src.charCodeAt(n) !== 58 || e.src.charCodeAt(n + 1) !== 47 || e.src.charCodeAt(n + 2) !== 47) return !1;
   let r = n - Math.min(10, e.pending.length, n), i = n;
-  for (; i > r && qo(e.src.charCodeAt(i - 1)); ) i--;
-  if (i === n || !wo(e.src.charCodeAt(i))) return !1;
+  for (; i > r && dl(e.src.charCodeAt(i - 1)); ) i--;
+  if (i === n || !ul(e.src.charCodeAt(i))) return !1;
   let o = n - i, s = e.md.linkify.matchAtStart(e.src.slice(i));
   if (!s) return !1;
   let c = s.url;
@@ -3233,14 +3690,14 @@ function _o(e, t) {
     e.pending = e.pending.slice(0, -o);
     let d = e.push("link_open", "a", 1);
     d.attrs = [["href", p]], d.markup = "linkify", d.info = "auto";
-    let f = e.push("text", "", 0);
-    f.content = e.md.normalizeLinkText(c);
+    let g = e.push("text", "", 0);
+    g.content = e.md.normalizeLinkText(c);
     let m = e.push("link_close", "a", -1);
     m.markup = "linkify", m.info = "auto";
   }
   return e.pos += c.length - o, !0;
 }
-function yo(e, t) {
+function pl(e, t) {
   let n = e.pos;
   if (e.src.charCodeAt(n) !== 10) return !1;
   let a = e.pending.length - 1, r = e.posMax;
@@ -3252,20 +3709,20 @@ function yo(e, t) {
         e.pending = e.pending.slice(0, i), e.push("hardbreak", "br", 0);
       } else e.pending = e.pending.slice(0, -1), e.push("softbreak", "br", 0);
     else e.push("softbreak", "br", 0);
-  for (n++; n < r && fe(e.src.charCodeAt(n)); ) n++;
+  for (n++; n < r && ze(e.src.charCodeAt(n)); ) n++;
   return e.pos = n, !0;
 }
-var xn = [];
-for (let e = 0; e < 256; e++) xn.push(0);
+var An = [];
+for (let e = 0; e < 256; e++) An.push(0);
 "\\!\"#$%&'()*+,./:;<=>?@[]^_`{|}~-".split("").forEach(function(e) {
-  xn[e.charCodeAt(0)] = 1;
+  An[e.charCodeAt(0)] = 1;
 });
-function Eo(e, t) {
+function fl(e, t) {
   let n = e.pos, a = e.posMax;
   if (e.src.charCodeAt(n) !== 92 || (n++, n >= a)) return !1;
   let r = e.src.charCodeAt(n);
   if (r === 10) {
-    for (t || e.push("hardbreak", "br", 0), n++; n < a && (r = e.src.charCodeAt(n), fe(r)); ) n++;
+    for (t || e.push("hardbreak", "br", 0), n++; n < a && (r = e.src.charCodeAt(n), ze(r)); ) n++;
     return e.pos = n, !0;
   }
   if (r === 32) {
@@ -3283,11 +3740,11 @@ function Eo(e, t) {
   let o = "\\" + i;
   if (!t) {
     let s = e.push("text_special", "", 0);
-    s.content = r < 256 && xn[r] !== 0 ? i : o, s.markup = o, s.info = "escape";
+    s.content = r < 256 && An[r] !== 0 ? i : o, s.markup = o, s.info = "escape";
   }
   return e.pos = n + 1, !0;
 }
-function Ro(e) {
+function gl(e) {
   let t = {}, n = 0;
   for (; (n = e.indexOf("`", n)) !== -1; ) {
     let a = n;
@@ -3296,14 +3753,14 @@ function Ro(e) {
   }
   return t;
 }
-function Co(e, t) {
+function ml(e, t) {
   var n;
   let a = e.pos;
   if (e.src.charCodeAt(a) !== 96) return !1;
   let r = e.posMax, i = a + 1;
   for (; i < r && e.src.charCodeAt(i) === 96; ) i++;
   let o = e.src.slice(a, i), s = o.length;
-  if (e.backticksScanned || (e.backticks = Ro(e.src), e.backticksScanned = !0), ((n = e.backticks[s]) == null ? -1 : n) >= i) {
+  if (e.backticksScanned || (e.backticks = gl(e.src), e.backticksScanned = !0), ((n = e.backticks[s]) == null ? -1 : n) >= i) {
     let c = i, u;
     for (; (u = e.src.indexOf("`", c)) !== -1 && u < r; ) {
       for (c = u + 1; e.src.charCodeAt(c) === 96; ) c++;
@@ -3321,7 +3778,7 @@ function Co(e, t) {
   }
   return t || (e.pending += o), e.pos = i, !0;
 }
-function No(e, t) {
+function bl(e, t) {
   let n = e.pos, a = e.src.charCodeAt(n);
   if (t || a !== 126) return !1;
   let r = e.scanDelims(e.pos, !0), i = r.length, o = String.fromCharCode(a);
@@ -3338,7 +3795,7 @@ function No(e, t) {
   });
   return e.pos += r.length, !0;
 }
-function Zn(e, t) {
+function sa(e, t) {
   let n, a = [], r = t.length;
   for (let i = 0; i < r; i++) {
     let o = t[i];
@@ -3352,20 +3809,20 @@ function Zn(e, t) {
     o--, i !== o && (n = e.tokens[o], e.tokens[o] = e.tokens[i], e.tokens[i] = n);
   }
 }
-function Ao(e) {
+function vl(e) {
   let t = e.tokens_meta, n = e.tokens_meta.length;
-  Zn(e, e.delimiters);
+  sa(e, e.delimiters);
   for (let r = 0; r < n; r++) {
     var a;
     let i = (a = t[r]) == null ? void 0 : a.delimiters;
-    i && Zn(e, i);
+    i && sa(e, i);
   }
 }
-var sr = {
-  tokenize: No,
-  postProcess: Ao
+var qr = {
+  tokenize: bl,
+  postProcess: vl
 };
-function Do(e, t) {
+function zl(e, t) {
   let n = e.pos, a = e.src.charCodeAt(n);
   if (t || a !== 95 && a !== 42) return !1;
   let r = e.scanDelims(e.pos, a === 42);
@@ -3382,7 +3839,7 @@ function Do(e, t) {
   }
   return e.pos += r.length, !0;
 }
-function Kn(e, t) {
+function oa(e, t) {
   let n = t.length;
   for (let a = n - 1; a >= 0; a--) {
     let r = t[a];
@@ -3393,82 +3850,82 @@ function Kn(e, t) {
     u.type = o ? "strong_close" : "em_close", u.tag = o ? "strong" : "em", u.nesting = -1, u.markup = o ? s + s : s, u.content = "", o && (e.tokens[t[a - 1].token].content = "", e.tokens[t[r.end + 1].token].content = "", a--);
   }
 }
-function So(e) {
+function kl(e) {
   let t = e.tokens_meta, n = e.tokens_meta.length;
-  Kn(e, e.delimiters);
+  oa(e, e.delimiters);
   for (let r = 0; r < n; r++) {
     var a;
     let i = (a = t[r]) == null ? void 0 : a.delimiters;
-    i && Kn(e, i);
+    i && oa(e, i);
   }
 }
-var or = {
-  tokenize: Do,
-  postProcess: So
+var yr = {
+  tokenize: zl,
+  postProcess: kl
 };
-function To(e, t) {
+function xl(e, t) {
   let n, a, r, i, o = "", s = "", c = e.pos, u = !0;
   if (e.src.charCodeAt(e.pos) !== 91) return !1;
-  let p = e.pos, d = e.posMax, f = e.pos + 1, m = e.md.helpers.parseLinkLabel(e, e.pos, !0);
+  let p = e.pos, d = e.posMax, g = e.pos + 1, m = e.md.helpers.parseLinkLabel(e, e.pos, !0);
   if (m < 0) return !1;
   let h = m + 1;
   if (h < d && e.src.charCodeAt(h) === 40) {
-    for (u = !1, h++; h < d && (n = e.src.charCodeAt(h), fe(n) || n === 10); h++) ;
+    for (u = !1, h++; h < d && (n = e.src.charCodeAt(h), ze(n) || n === 10); h++) ;
     if (h >= d) return !1;
     if (c = h, r = e.md.helpers.parseLinkDestination(e.src, h, e.posMax), r.ok) {
-      for (o = e.md.normalizeLink(r.str), e.md.validateLink(o) ? h = r.pos : o = "", c = h; h < d && (n = e.src.charCodeAt(h), fe(n) || n === 10); h++) ;
-      if (r = e.md.helpers.parseLinkTitle(e.src, h, e.posMax), h < d && c !== h && r.ok) for (s = r.str, h = r.pos; h < d && (n = e.src.charCodeAt(h), fe(n) || n === 10); h++) ;
+      for (o = e.md.normalizeLink(r.str), e.md.validateLink(o) ? h = r.pos : o = "", c = h; h < d && (n = e.src.charCodeAt(h), ze(n) || n === 10); h++) ;
+      if (r = e.md.helpers.parseLinkTitle(e.src, h, e.posMax), h < d && c !== h && r.ok) for (s = r.str, h = r.pos; h < d && (n = e.src.charCodeAt(h), ze(n) || n === 10); h++) ;
     }
     (h >= d || e.src.charCodeAt(h) !== 41) && (u = !0), h++;
   }
   if (u) {
     if (e.env.references === void 0) return !1;
-    if (h < d && e.src.charCodeAt(h) === 91 ? (c = h + 1, h = e.md.helpers.parseLinkLabel(e, h), h >= 0 ? a = e.src.slice(c, h++) : h = m + 1) : h = m + 1, a || (a = e.src.slice(f, m)), a = Ot(a), i = e.env.references[a], !i) return e.pos = p, !1;
+    if (h < d && e.src.charCodeAt(h) === 91 ? (c = h + 1, h = e.md.helpers.parseLinkLabel(e, h), h >= 0 ? a = e.src.slice(c, h++) : h = m + 1) : h = m + 1, a || (a = e.src.slice(g, m)), a = jt(a), i = e.env.references[a], !i) return e.pos = p, !1;
     o = i.href, s = i.title;
   }
   if (!t) {
-    e.pos = f, e.posMax = m;
-    let x = e.push("link_open", "a", 1), k = [["href", o]];
-    if (x.attrs = k, s && k.push(["title", s]), a) {
-      let v = /* @__PURE__ */ Object.create(null);
-      v.label = a, x.meta = v;
+    e.pos = g, e.posMax = m;
+    let z = e.push("link_open", "a", 1), v = [["href", o]];
+    if (z.attrs = v, s && v.push(["title", s]), a) {
+      let x = /* @__PURE__ */ Object.create(null);
+      x.label = a, z.meta = x;
     }
     e.linkLevel++, e.md.inline.tokenize(e), e.linkLevel--, e.push("link_close", "a", -1);
   }
   return e.pos = h, e.posMax = d, !0;
 }
-function Fo(e, t) {
-  let n, a, r, i, o, s, c, u, p = "", d = e.pos, f = e.posMax;
+function wl(e, t) {
+  let n, a, r, i, o, s, c, u, p = "", d = e.pos, g = e.posMax;
   if (e.src.charCodeAt(e.pos) !== 33 || e.src.charCodeAt(e.pos + 1) !== 91) return !1;
   let m = e.pos + 2, h = e.md.helpers.parseLinkLabel(e, e.pos + 1, !1);
   if (h < 0) return !1;
-  if (i = h + 1, i < f && e.src.charCodeAt(i) === 40) {
-    for (i++; i < f && (n = e.src.charCodeAt(i), fe(n) || n === 10); i++) ;
-    if (i >= f) return !1;
-    for (u = i, s = e.md.helpers.parseLinkDestination(e.src, i, e.posMax), s.ok && (p = e.md.normalizeLink(s.str), e.md.validateLink(p) ? i = s.pos : p = ""), u = i; i < f && (n = e.src.charCodeAt(i), fe(n) || n === 10); i++) ;
-    if (s = e.md.helpers.parseLinkTitle(e.src, i, e.posMax), i < f && u !== i && s.ok) for (c = s.str, i = s.pos; i < f && (n = e.src.charCodeAt(i), fe(n) || n === 10); i++) ;
+  if (i = h + 1, i < g && e.src.charCodeAt(i) === 40) {
+    for (i++; i < g && (n = e.src.charCodeAt(i), ze(n) || n === 10); i++) ;
+    if (i >= g) return !1;
+    for (u = i, s = e.md.helpers.parseLinkDestination(e.src, i, e.posMax), s.ok && (p = e.md.normalizeLink(s.str), e.md.validateLink(p) ? i = s.pos : p = ""), u = i; i < g && (n = e.src.charCodeAt(i), ze(n) || n === 10); i++) ;
+    if (s = e.md.helpers.parseLinkTitle(e.src, i, e.posMax), i < g && u !== i && s.ok) for (c = s.str, i = s.pos; i < g && (n = e.src.charCodeAt(i), ze(n) || n === 10); i++) ;
     else c = "";
-    if (i >= f || e.src.charCodeAt(i) !== 41) return e.pos = d, !1;
+    if (i >= g || e.src.charCodeAt(i) !== 41) return e.pos = d, !1;
     i++;
   } else {
     if (e.env.references === void 0) return !1;
-    if (i < f && e.src.charCodeAt(i) === 91 ? (u = i + 1, i = e.md.helpers.parseLinkLabel(e, i), i >= 0 ? r = e.src.slice(u, i++) : i = h + 1) : i = h + 1, r || (r = e.src.slice(m, h)), r = Ot(r), o = e.env.references[r], !o) return e.pos = d, !1;
+    if (i < g && e.src.charCodeAt(i) === 91 ? (u = i + 1, i = e.md.helpers.parseLinkLabel(e, i), i >= 0 ? r = e.src.slice(u, i++) : i = h + 1) : i = h + 1, r || (r = e.src.slice(m, h)), r = jt(r), o = e.env.references[r], !o) return e.pos = d, !1;
     p = o.href, c = o.title;
   }
   if (!t) {
     a = e.src.slice(m, h);
-    let x = [];
-    e.md.inline.parse(a, e.md, e.env, x);
-    let k = e.push("image", "img", 0), v = [["src", p], ["alt", ""]];
-    if (k.attrs = v, k.children = x, k.content = a, c && v.push(["title", c]), r) {
-      let q = /* @__PURE__ */ Object.create(null);
-      q.label = r, k.meta = q;
+    let z = [];
+    e.md.inline.parse(a, e.md, e.env, z);
+    let v = e.push("image", "img", 0), x = [["src", p], ["alt", ""]];
+    if (v.attrs = x, v.children = z, v.content = a, c && x.push(["title", c]), r) {
+      let _ = /* @__PURE__ */ Object.create(null);
+      _.label = r, v.meta = _;
     }
   }
-  return e.pos = i, e.posMax = f, !0;
+  return e.pos = i, e.posMax = g, !0;
 }
-var Mo = /^([a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*)$/, Io = /^([a-zA-Z][a-zA-Z0-9+.-]{1,31}):([^<>\x00-\x20]*)$/;
-function Oo(e, t) {
+var ql = /^([a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*)$/, yl = /^([a-zA-Z][a-zA-Z0-9+.-]{1,31}):([^<>\x00-\x20]*)$/;
+function _l(e, t) {
   let n = e.pos;
   if (e.src.charCodeAt(n) !== 60) return !1;
   let a = e.pos, r = e.posMax;
@@ -3479,7 +3936,7 @@ function Oo(e, t) {
     if (o === 62) break;
   }
   let i = e.src.slice(a + 1, n);
-  if (Io.test(i)) {
+  if (yl.test(i)) {
     let o = e.md.normalizeLink(i);
     if (!e.md.validateLink(o)) return !1;
     if (!t) {
@@ -3492,7 +3949,7 @@ function Oo(e, t) {
     }
     return e.pos += i.length + 2, !0;
   }
-  if (Mo.test(i)) {
+  if (ql.test(i)) {
     let o = e.md.normalizeLink(`mailto:${i}`);
     if (!e.md.validateLink(o)) return !1;
     if (!t) {
@@ -3507,17 +3964,17 @@ function Oo(e, t) {
   }
   return !1;
 }
-function Bo(e) {
+function Cl(e) {
   return /^<a[>\s]/i.test(e);
 }
-function Lo(e) {
+function El(e) {
   return /^<\/a\s*>/i.test(e);
 }
-function lr(e) {
+function _r(e) {
   let t = e | 32;
   return t >= 97 && t <= 122;
 }
-function $o(e, t) {
+function Rl(e, t) {
   let n = e.src, a, r;
   if (n.startsWith("<!--", t)) {
     if (n.startsWith(">", t + 4)) return t + 5;
@@ -3525,46 +3982,46 @@ function $o(e, t) {
     a = t + 4, r = "-->";
   } else if (n.startsWith("<![CDATA[", t)) a = t + 9, r = "]]>";
   else if (n.charCodeAt(t + 1) === 63) a = t + 2, r = "?>";
-  else if (lr(n.charCodeAt(t + 2))) a = t + 3, r = ">";
+  else if (_r(n.charCodeAt(t + 2))) a = t + 3, r = ">";
   else return -1;
   if (e.skipHtmlSpecial) return -1;
   let i = n.indexOf(r, a);
   return i < 0 ? (e.skipHtmlSpecial = !0, -1) : i + r.length;
 }
-function jo(e, t) {
+function Nl(e, t) {
   if (!e.md.options.html) return !1;
   let n = e.posMax, a = e.pos;
   if (e.src.charCodeAt(a) !== 60 || a + 2 >= n) return !1;
   let r, i = e.src.charCodeAt(a + 1);
-  if (i === 33 || i === 63) r = $o(e, a);
-  else if (i === 47 || lr(i)) {
-    let o = e.src.slice(a).match(ar);
+  if (i === 33 || i === 63) r = Rl(e, a);
+  else if (i === 47 || _r(i)) {
+    let o = e.src.slice(a).match(kr);
     r = o ? a + o[0].length : -1;
   } else return !1;
   if (r < 0) return !1;
   if (!t) {
     let o = e.push("html_inline", "", 0);
-    o.content = e.src.slice(a, r), Bo(o.content) && e.linkLevel++, Lo(o.content) && e.linkLevel--;
+    o.content = e.src.slice(a, r), Cl(o.content) && e.linkLevel++, El(o.content) && e.linkLevel--;
   }
   return e.pos = r, !0;
 }
-var Po = /^&#((?:x[a-f0-9]{1,6}|[0-9]{1,7}));/i, Uo = /^&([a-z][a-z0-9]{1,31});/i;
-function Jo(e, t) {
+var Al = /^&#((?:x[a-f0-9]{1,6}|[0-9]{1,7}));/i, Dl = /^&([a-z][a-z0-9]{1,31});/i;
+function Sl(e, t) {
   let n = e.pos, a = e.posMax;
   if (e.src.charCodeAt(n) !== 38 || n + 1 >= a) return !1;
   if (e.src.charCodeAt(n + 1) === 35) {
-    let r = e.src.slice(n).match(Po);
+    let r = e.src.slice(n).match(Al);
     if (r) {
       if (!t) {
         let i = r[1][0].toLowerCase() === "x" ? parseInt(r[1].slice(1), 16) : parseInt(r[1], 10), o = e.push("text_special", "", 0);
-        o.content = kn(i) ? ft(i) : ft(65533), o.markup = r[0], o.info = "entity";
+        o.content = Nn(i) ? gt(i) : gt(65533), o.markup = r[0], o.info = "entity";
       }
       return e.pos += r[0].length, !0;
     }
   } else {
-    let r = e.src.slice(n).match(Uo);
+    let r = e.src.slice(n).match(Dl);
     if (r) {
-      let i = Ka(r[0]);
+      let i = dr(r[0]);
       if (i !== r[0]) {
         if (!t) {
           let o = e.push("text_special", "", 0);
@@ -3576,7 +4033,7 @@ function Jo(e, t) {
   }
   return !1;
 }
-function Gn(e) {
+function la(e) {
   let t = {}, n = e.length;
   if (!n) return;
   let a = 0, r = -2, i = [];
@@ -3595,8 +4052,8 @@ function Gn(e) {
     for (; u > c; u -= i[u] + 1) {
       let d = e[u];
       if (d.marker === s.marker && d.open && d.end < 0) {
-        let f = !1;
-        if ((d.close || s.open) && (d.length + s.length) % 3 == 0 && (d.length % 3 != 0 || s.length % 3 != 0) && (f = !0), !f) {
+        let g = !1;
+        if ((d.close || s.open) && (d.length + s.length) % 3 == 0 && (d.length % 3 != 0 || s.length % 3 != 0) && (g = !0), !g) {
           let m = u > 0 && !e[u - 1].open ? i[u - 1] + 1 : 0;
           i[o] = o - u + m, i[u] = m, s.open = !1, d.end = o, d.close = !1, p = -1, r = -2;
           break;
@@ -3606,43 +4063,43 @@ function Gn(e) {
     p !== -1 && (t[s.marker][(s.open ? 3 : 0) + (s.length || 0) % 3] = p);
   }
 }
-function Wo(e) {
+function Tl(e) {
   let t = e.tokens_meta, n = e.tokens_meta.length;
-  Gn(e.delimiters);
+  la(e.delimiters);
   for (let r = 0; r < n; r++) {
     var a;
     let i = (a = t[r]) == null ? void 0 : a.delimiters;
-    i && Gn(i);
+    i && la(i);
   }
 }
-function Ho(e) {
+function Fl(e) {
   let t, n, a = 0, r = e.tokens, i = e.tokens.length;
   for (t = n = 0; t < i; t++) r[t].nesting < 0 && a--, r[t].level = a, r[t].nesting > 0 && a++, r[t].type === "text" && t + 1 < i && r[t + 1].type === "text" ? r[t + 1].content = r[t].content + r[t + 1].content : (t !== n && (r[n] = r[t]), n++);
   t !== n && (r.length = n);
 }
-var Zt = [
-  ["text", xo],
-  ["linkify", _o],
-  ["newline", yo],
-  ["escape", Eo],
-  ["backticks", Co],
-  ["strikethrough", sr.tokenize],
-  ["emphasis", or.tokenize],
-  ["link", To],
-  ["image", Fo],
-  ["autolink", Oo],
-  ["html_inline", jo],
-  ["entity", Jo]
-], Kt = [
-  ["balance_pairs", Wo],
-  ["strikethrough", sr.postProcess],
-  ["emphasis", or.postProcess],
-  ["fragments_join", Ho]
-], cr = class {
+var Vt = [
+  ["text", cl],
+  ["linkify", hl],
+  ["newline", pl],
+  ["escape", fl],
+  ["backticks", ml],
+  ["strikethrough", qr.tokenize],
+  ["emphasis", yr.tokenize],
+  ["link", xl],
+  ["image", wl],
+  ["autolink", _l],
+  ["html_inline", Nl],
+  ["entity", Sl]
+], Qt = [
+  ["balance_pairs", Tl],
+  ["strikethrough", qr.postProcess],
+  ["emphasis", yr.postProcess],
+  ["fragments_join", Fl]
+], Cr = class {
   constructor() {
-    O(this, "ruler", new vt()), O(this, "ruler2", new vt()), O(this, "State", ir);
-    for (let e = 0; e < Zt.length; e++) this.ruler.push(Zt[e][0], Zt[e][1]);
-    for (let e = 0; e < Kt.length; e++) this.ruler2.push(Kt[e][0], Kt[e][1]);
+    j(this, "ruler", new zt()), j(this, "ruler2", new zt()), j(this, "State", wr);
+    for (let e = 0; e < Vt.length; e++) this.ruler.push(Vt[e][0], Vt[e][1]);
+    for (let e = 0; e < Qt.length; e++) this.ruler2.push(Qt[e][0], Qt[e][1]);
   }
   skipToken(e) {
     let t = e.pos, n = this.ruler.getRules(""), a = n.length, r = e.md.options.maxNesting, i = e.cache;
@@ -3681,13 +4138,13 @@ var Zt = [
     let i = this.ruler2.getRules(""), o = i.length;
     for (let s = 0; s < o; s++) i[s](r);
   }
-}, Zo = class {
+}, Ml = class {
   constructor(e = {}) {
-    O(this, "src_Any", Pa.source), O(this, "src_Cc", Ua.source), O(this, "src_Z", Wa.source), O(this, "src_P", zn.source), O(this, "src_ZPCc", [
+    j(this, "src_Any", ir.source), j(this, "src_Cc", sr.source), j(this, "src_Z", lr.source), j(this, "src_P", Rn.source), j(this, "src_ZPCc", [
       this.src_Z,
       this.src_P,
       this.src_Cc
-    ].join("|")), O(this, "src_ZCc", [this.src_Z, this.src_Cc].join("|")), O(this, "cache", {}), O(this, "opts", {
+    ].join("|")), j(this, "src_ZCc", [this.src_Z, this.src_Cc].join("|")), j(this, "cache", {}), j(this, "opts", {
       maxLength: 1e4,
       urlAuth: !1,
       schema_names: []
@@ -3832,7 +4289,7 @@ var Zt = [
     var e, t;
     return (t = (e = this.cache).schema_at_start) == null ? e.schema_at_start = RegExp(`^${this.get_schema_search().source}`, "i") : t;
   }
-}, Gt = {
+}, en = {
   validate: (e, t, n) => {
     let a = n.re.get_http_validator();
     a.lastIndex = t;
@@ -3840,10 +4297,10 @@ var Zt = [
     return r ? r[0].length : 0;
   },
   normalize: (e, t) => t.normalize(e)
-}, Ko = {
-  "http:": Gt,
-  "https:": Gt,
-  "ftp:": Gt,
+}, Ol = {
+  "http:": en,
+  "https:": en,
+  "ftp:": en,
   "//": {
     validate: function(e, t, n) {
       let a = n.re.get_relative_proto_validator();
@@ -3862,36 +4319,36 @@ var Zt = [
     },
     normalize: (e, t) => t.normalize(e)
   }
-}, Go = "a:cdefgilmnoqrstuwxz|b:abdefghijmnorstvwyz|c:acdfghiklmnoruvwxyz|d:ejkmoz|e:cegrstu|f:ijkmor|g:abdefghilmnpqrstuwy|h:kmnrtu|i:delmnoqrst|j:emop|k:eghimnprwyz|l:abcikrstuvy|m:acdeghklmnopqrstuvwxyz|n:acefgilopruz|o:m|p:aefghklmnrstwy|q:a|r:eosuw|s:abcdeghijklmnortuvxyz|t:cdfghjklmnortvwz|u:agksyz|v:aceginu|w:fs|y:et|z:amw", Xo = "biz|com|edu|gov|net|org|pro|web|xxx|aero|asia|coop|info|museum|name|shop|рф";
-function Yo() {
-  let e = Xo.split("|");
-  return Go.split("|").forEach((t) => {
+}, Il = "a:cdefgilmnoqrstuwxz|b:abdefghijmnorstvwyz|c:acdfghiklmnoruvwxyz|d:ejkmoz|e:cegrstu|f:ijkmor|g:abdefghilmnpqrstuwy|h:kmnrtu|i:delmnoqrst|j:emop|k:eghimnprwyz|l:abcikrstuvy|m:acdeghklmnopqrstuvwxyz|n:acefgilopruz|o:m|p:aefghklmnrstwy|q:a|r:eosuw|s:abcdeghijklmnortuvxyz|t:cdfghjklmnortvwz|u:agksyz|v:aceginu|w:fs|y:et|z:amw", Bl = "biz|com|edu|gov|net|org|pro|web|xxx|aero|asia|coop|info|museum|name|shop|рф";
+function Ll() {
+  let e = Bl.split("|");
+  return Il.split("|").forEach((t) => {
     let n = t.indexOf(":"), a = t.slice(0, n);
     for (let r of t.slice(n + 1)) e.push(a + r);
   }), e;
 }
-var Vo = {
+var $l = {
   fuzzyLink: !1,
   fuzzyEmail: !0,
   fuzzyIP: !1,
   "---": !1,
-  tlds: Yo(),
+  tlds: Ll(),
   urlAuth: !1,
   maxLength: 1e4
-}, Xn = class {
+}, ca = class {
   constructor(e, t, n, a) {
-    O(this, "schema", void 0), O(this, "index", void 0), O(this, "lastIndex", void 0), O(this, "raw", void 0), O(this, "text", void 0), O(this, "url", void 0);
+    j(this, "schema", void 0), j(this, "index", void 0), j(this, "lastIndex", void 0), j(this, "raw", void 0), j(this, "text", void 0), j(this, "url", void 0);
     let r = e.slice(n, a);
     this.schema = t.toLowerCase(), this.index = n, this.lastIndex = a, this.raw = r, this.text = r, this.url = r;
   }
-}, Qo = class {
+}, jl = class {
   constructor(e = {}) {
-    O(this, "__opts__", void 0), O(this, "__schemas__", void 0), O(this, "re", void 0);
+    j(this, "__opts__", void 0), j(this, "__schemas__", void 0), j(this, "re", void 0);
     let { rebuilder: t, ...n } = e;
     this.__opts__ = {
-      ...Vo,
+      ...$l,
       ...n
-    }, this.__schemas__ = { ...Ko }, this.re = t || new Zo(), this.re.set({
+    }, this.__schemas__ = { ...Ol }, this.re = t || new Ml(), this.re.set({
       ...this.__opts__,
       schema_names: Object.keys(this.__schemas__)
     });
@@ -3937,78 +4394,78 @@ var Vo = {
     return this.__schemas__[t.toLowerCase()] ? this.__schemas__[t.toLowerCase()].validate(e.slice(0, n + this.__opts__.maxLength), n, this) : 0;
   }
   match(e) {
-    let t = [], n = this.re.get_schema_search(), a, r, i, o, s, c, u = !1, p = !1, d = !1, f = 0;
+    let t = [], n = this.re.get_schema_search(), a, r, i, o, s, c, u = !1, p = !1, d = !1, g = 0;
     if (!e.length) return null;
     for (n.lastIndex = 0, this.__opts__.fuzzyLink && this.__schemas__["http:"] && (a = this.re.get_fuzzy_link_search(), a.lastIndex = 0), this.__opts__.fuzzyEmail && this.__schemas__["mailto:"] && (r = this.re.get_fuzzy_mail_host_search(), r.lastIndex = 0, i = this.re.get_mail_name_validator()); ; ) {
-      let m = Math.max(f - 1, 0);
-      if (r && i && !d && (!s || s.index < f)) for (r.lastIndex < m && (r.lastIndex = m); ; ) {
-        let q = r.exec(e);
-        if (!q) {
+      let m = Math.max(g - 1, 0);
+      if (r && i && !d && (!s || s.index < g)) for (r.lastIndex < m && (r.lastIndex = m); ; ) {
+        let _ = r.exec(e);
+        if (!_) {
           d = !0, s = void 0;
           break;
         }
-        let w = i.exec(e.slice(Math.max(0, q.index - 65), q.index));
+        let w = i.exec(e.slice(Math.max(0, _.index - 65), _.index));
         if (w) {
           if (s = {
             schema: "mailto:",
-            index: q.index - w[1].length,
-            lastIndex: q.index + q[0].length
-          }, s.index >= f) break;
+            index: _.index - w[1].length,
+            lastIndex: _.index + _[0].length
+          }, s.index >= g) break;
           r.lastIndex < m && (r.lastIndex = m);
         }
       }
-      if (a && !p && (!o || o.index < f)) for (a.lastIndex < m && (a.lastIndex = m); ; ) {
-        let q = a.exec(e);
-        if (!q) {
+      if (a && !p && (!o || o.index < g)) for (a.lastIndex < m && (a.lastIndex = m); ; ) {
+        let _ = a.exec(e);
+        if (!_) {
           p = !0, o = void 0;
           break;
         }
         if (o = {
           schema: "",
-          index: q.index + q[1].length,
-          lastIndex: q.index + q[0].length
-        }, o.index >= f) break;
+          index: _.index + _[1].length,
+          lastIndex: _.index + _[0].length
+        }, o.index >= g) break;
         a.lastIndex < m && (a.lastIndex = m);
       }
       let h = s;
       (!h || o && (o.index < h.index || o.index === h.index && o.lastIndex > h.lastIndex)) && (h = o);
-      let x;
+      let z;
       if (!u) for (; ; ) {
         if (!c) {
           n.lastIndex < m && (n.lastIndex = m);
-          let _ = n.exec(e);
-          if (!_) {
+          let q = n.exec(e);
+          if (!q) {
             u = !0;
             break;
           }
           c = {
-            schema: _[2],
-            index: _.index + _[1].length,
-            lastIndex: _.index + _[0].length
+            schema: q[2],
+            index: q.index + q[1].length,
+            lastIndex: q.index + q[0].length
           };
         }
-        if (c.index < f) {
+        if (c.index < g) {
           c = void 0;
           continue;
         }
         if (h && c.index > h.index) break;
-        let q = c;
+        let _ = c;
         c = void 0;
-        let w = this.testSchemaAt(e, q.schema, q.lastIndex);
+        let w = this.testSchemaAt(e, _.schema, _.lastIndex);
         if (w) {
-          x = {
-            schema: q.schema,
-            index: q.index,
-            lastIndex: q.lastIndex + w
+          z = {
+            schema: _.schema,
+            index: _.index,
+            lastIndex: _.lastIndex + w
           };
           break;
         }
       }
-      let k = x;
-      if ((!k || s && (s.index < k.index || s.index === k.index && s.lastIndex > k.lastIndex)) && (k = s), (!k || o && (o.index < k.index || o.index === k.index && o.lastIndex > k.lastIndex)) && (k = o), !k) break;
-      k === s ? s = void 0 : k === o && (o = void 0);
-      let v = new Xn(e, k.schema, k.index, k.lastIndex);
-      v.schema ? this.__schemas__[v.schema].normalize(v, this) : this.normalize(v), t.push(v), f = k.lastIndex;
+      let v = z;
+      if ((!v || s && (s.index < v.index || s.index === v.index && s.lastIndex > v.lastIndex)) && (v = s), (!v || o && (o.index < v.index || o.index === v.index && o.lastIndex > v.lastIndex)) && (v = o), !v) break;
+      v === s ? s = void 0 : v === o && (o = void 0);
+      let x = new ca(e, v.schema, v.index, v.lastIndex);
+      x.schema ? this.__schemas__[x.schema].normalize(x, this) : this.normalize(x), t.push(x), g = v.lastIndex;
     }
     return t.length ? t : null;
   }
@@ -4018,7 +4475,7 @@ var Vo = {
     if (!t) return null;
     let n = this.testSchemaAt(e, t[2], t[0].length);
     if (!n) return null;
-    let a = new Xn(e, t[2], t.index + t[1].length, t.index + t[0].length + n);
+    let a = new ca(e, t[2], t.index + t[1].length, t.index + t[0].length + n);
     return this.__schemas__[a.schema].normalize(a, this), a;
   }
   tlds(e, t = !1) {
@@ -4030,26 +4487,26 @@ var Vo = {
   normalize(e) {
     e.schema || (e.url = `http://${e.url}`), e.schema === "mailto:" && !/^mailto:/i.test(e.url) && (e.url = `mailto:${e.url}`);
   }
-}, ot = 2147483647, Pe = 36, ur = 1, Dt = 26, el = 38, tl = 700, dr = 72, hr = 128, pr = "-", nl = /^xn--/, al = /[^\0-\x7F]/, rl = /[\x2E\u3002\uFF0E\uFF61]/g, il = {
+}, ot = 2147483647, Je = 36, Er = 1, Mt = 26, Pl = 38, Ul = 700, Rr = 72, Nr = 128, Ar = "-", Jl = /^xn--/, Wl = /[^\0-\x7F]/, Hl = /[\x2E\u3002\uFF0E\uFF61]/g, Kl = {
   overflow: "Overflow: input needs wider integers to process",
   "not-basic": "Illegal input >= 0x80 (not a basic code point)",
   "invalid-input": "Invalid input"
-}, sl = 35, Be = Math.floor, Xt = String.fromCharCode;
-function He(e) {
-  throw RangeError(il[e]);
+}, Zl = 35, Le = Math.floor, tn = String.fromCharCode;
+function Ke(e) {
+  throw RangeError(Kl[e]);
 }
-function ol(e, t) {
+function Gl(e, t) {
   let n = [], a = e.length;
   for (; a--; ) n[a] = t(e[a]);
   return n;
 }
-function Yn(e, t) {
+function ua(e, t) {
   let n = e.split("@"), a = "";
-  n.length > 1 && (a = n[0] + "@", e = n[1]), e = e.replace(rl, ".");
-  let r = ol(e.split("."), t).join(".");
+  n.length > 1 && (a = n[0] + "@", e = n[1]), e = e.replace(Hl, ".");
+  let r = Gl(e.split("."), t).join(".");
   return a + r;
 }
-function fr(e) {
+function Dr(e) {
   let t = [], n = 0, a = e.length;
   for (; n < a; ) {
     let r = e.charCodeAt(n++);
@@ -4060,76 +4517,76 @@ function fr(e) {
   }
   return t;
 }
-var ll = (e) => String.fromCodePoint(...e), cl = function(e) {
-  return e >= 48 && e < 58 ? 26 + (e - 48) : e >= 65 && e < 91 ? e - 65 : e >= 97 && e < 123 ? e - 97 : Pe;
-}, Vn = function(e, t) {
+var Xl = (e) => String.fromCodePoint(...e), Yl = function(e) {
+  return e >= 48 && e < 58 ? 26 + (e - 48) : e >= 65 && e < 91 ? e - 65 : e >= 97 && e < 123 ? e - 97 : Je;
+}, da = function(e, t) {
   return e + 22 + 75 * (e < 26) - ((t != 0) << 5);
-}, gr = function(e, t, n) {
+}, Sr = function(e, t, n) {
   let a = 0;
-  for (e = n ? Be(e / tl) : e >> 1, e += Be(e / t); e > 455; a += Pe) e = Be(e / sl);
-  return Be(a + 36 * e / (e + el));
-}, Qn = function(e) {
-  let t = [], n = e.length, a = 0, r = hr, i = dr, o = e.lastIndexOf(pr);
+  for (e = n ? Le(e / Ul) : e >> 1, e += Le(e / t); e > 455; a += Je) e = Le(e / Zl);
+  return Le(a + 36 * e / (e + Pl));
+}, ha = function(e) {
+  let t = [], n = e.length, a = 0, r = Nr, i = Rr, o = e.lastIndexOf(Ar);
   o < 0 && (o = 0);
-  for (let s = 0; s < o; ++s) e.charCodeAt(s) >= 128 && He("not-basic"), t.push(e.charCodeAt(s));
+  for (let s = 0; s < o; ++s) e.charCodeAt(s) >= 128 && Ke("not-basic"), t.push(e.charCodeAt(s));
   for (let s = o > 0 ? o + 1 : 0; s < n; ) {
     let c = a;
-    for (let p = 1, d = Pe; ; d += Pe) {
-      s >= n && He("invalid-input");
-      let f = cl(e.charCodeAt(s++));
-      f >= Pe && He("invalid-input"), f > Be((ot - a) / p) && He("overflow"), a += f * p;
-      let m = d <= i ? ur : d >= i + Dt ? Dt : d - i;
-      if (f < m) break;
-      let h = Pe - m;
-      p > Be(ot / h) && He("overflow"), p *= h;
+    for (let p = 1, d = Je; ; d += Je) {
+      s >= n && Ke("invalid-input");
+      let g = Yl(e.charCodeAt(s++));
+      g >= Je && Ke("invalid-input"), g > Le((ot - a) / p) && Ke("overflow"), a += g * p;
+      let m = d <= i ? Er : d >= i + Mt ? Mt : d - i;
+      if (g < m) break;
+      let h = Je - m;
+      p > Le(ot / h) && Ke("overflow"), p *= h;
     }
     let u = t.length + 1;
-    i = gr(a - c, u, c == 0), Be(a / u) > ot - r && He("overflow"), r += Be(a / u), a %= u, t.splice(a++, 0, r);
+    i = Sr(a - c, u, c == 0), Le(a / u) > ot - r && Ke("overflow"), r += Le(a / u), a %= u, t.splice(a++, 0, r);
   }
   return String.fromCodePoint(...t);
-}, ea = function(e) {
+}, pa = function(e) {
   let t = [];
-  e = fr(e);
-  let n = e.length, a = hr, r = 0, i = dr;
-  for (let c of e) c < 128 && t.push(Xt(c));
+  e = Dr(e);
+  let n = e.length, a = Nr, r = 0, i = Rr;
+  for (let c of e) c < 128 && t.push(tn(c));
   let o = t.length, s = o;
-  for (o && t.push(pr); s < n; ) {
+  for (o && t.push(Ar); s < n; ) {
     let c = ot;
     for (let p of e) p >= a && p < c && (c = p);
     let u = s + 1;
-    c - a > Be((ot - r) / u) && He("overflow"), r += (c - a) * u, a = c;
-    for (let p of e) if (p < a && ++r > ot && He("overflow"), p === a) {
+    c - a > Le((ot - r) / u) && Ke("overflow"), r += (c - a) * u, a = c;
+    for (let p of e) if (p < a && ++r > ot && Ke("overflow"), p === a) {
       let d = r;
-      for (let f = Pe; ; f += Pe) {
-        let m = f <= i ? ur : f >= i + Dt ? Dt : f - i;
+      for (let g = Je; ; g += Je) {
+        let m = g <= i ? Er : g >= i + Mt ? Mt : g - i;
         if (d < m) break;
-        let h = d - m, x = Pe - m;
-        t.push(Xt(Vn(m + h % x, 0))), d = Be(h / x);
+        let h = d - m, z = Je - m;
+        t.push(tn(da(m + h % z, 0))), d = Le(h / z);
       }
-      t.push(Xt(Vn(d, 0))), i = gr(r, u, s === o), r = 0, ++s;
+      t.push(tn(da(d, 0))), i = Sr(r, u, s === o), r = 0, ++s;
     }
     ++r, ++a;
   }
   return t.join("");
-}, ta = {
+}, fa = {
   version: "2.3.1",
   ucs2: {
-    decode: fr,
-    encode: ll
+    decode: Dr,
+    encode: Xl
   },
-  decode: Qn,
-  encode: ea,
+  decode: ha,
+  encode: pa,
   toASCII: function(e) {
-    return Yn(e, function(t) {
-      return al.test(t) ? "xn--" + ea(t) : t;
+    return ua(e, function(t) {
+      return Wl.test(t) ? "xn--" + pa(t) : t;
     });
   },
   toUnicode: function(e) {
-    return Yn(e, function(t) {
-      return nl.test(t) ? Qn(t.slice(4).toLowerCase()) : t;
+    return ua(e, function(t) {
+      return Jl.test(t) ? ha(t.slice(4).toLowerCase()) : t;
     });
   }
-}, ul = {
+}, Vl = {
   default: {
     options: {
       html: !1,
@@ -4228,33 +4685,33 @@ var ll = (e) => String.fromCodePoint(...e), cl = function(e) {
       }
     }
   }
-}, dl = /^(vbscript|javascript|file|data):/, hl = /^data:image\/(gif|png|jpeg|webp);/, na = [
+}, Ql = /^(vbscript|javascript|file|data):/, ec = /^data:image\/(gif|png|jpeg|webp);/, ga = [
   "http:",
   "https:",
   "mailto:"
 ], Ie = class {
   validateLink(e) {
     let t = e.trim().toLowerCase();
-    return !dl.test(t) || hl.test(t);
+    return !Ql.test(t) || ec.test(t);
   }
   normalizeLink(e) {
-    let t = on(e, !0);
-    if (t.hostname && (!t.protocol || na.indexOf(t.protocol) >= 0)) try {
-      t.hostname = ta.toASCII(t.hostname);
+    let t = fn(e, !0);
+    if (t.hostname && (!t.protocol || ga.indexOf(t.protocol) >= 0)) try {
+      t.hostname = fa.toASCII(t.hostname);
     } catch {
     }
-    return t.auth && (t.auth = je(t.auth)), t.hostname && (t.hostname = je(t.hostname)), t.pathname && (t.pathname = je(t.pathname)), t.search && (t.search = je(t.search)), t.hash && (t.hash = je(t.hash)), sn(t);
+    return t.auth && (t.auth = Ue(t.auth)), t.hostname && (t.hostname = Ue(t.hostname)), t.pathname && (t.pathname = Ue(t.pathname)), t.search && (t.search = Ue(t.search)), t.hash && (t.hash = Ue(t.hash)), pn(t);
   }
   normalizeLinkText(e) {
-    let t = on(e, !0);
-    if (t.hostname && (!t.protocol || na.indexOf(t.protocol) >= 0)) try {
-      t.hostname = ta.toUnicode(t.hostname);
+    let t = fn(e, !0);
+    if (t.hostname && (!t.protocol || ga.indexOf(t.protocol) >= 0)) try {
+      t.hostname = fa.toUnicode(t.hostname);
     } catch {
     }
-    return lt(sn(t), lt.defaultChars + "%");
+    return ct(pn(t), ct.defaultChars + "%");
   }
   constructor(...e) {
-    O(this, "inline", new cr()), O(this, "block", new rr()), O(this, "core", new tr()), O(this, "renderer", new Va()), O(this, "linkify", new Qo()), O(this, "utils", ms), O(this, "helpers", Object.assign({}, Ss));
+    j(this, "inline", new Cr()), j(this, "block", new xr()), j(this, "core", new vr()), j(this, "renderer", new gr()), j(this, "linkify", new jl()), j(this, "utils", ro), j(this, "helpers", Object.assign({}, xo));
     let [t, n] = e;
     typeof t == "string" ? (this.configure(t), n && this.set(n)) : (this.configure("default"), this.set(t || {}));
   }
@@ -4265,7 +4722,7 @@ var ll = (e) => String.fromCodePoint(...e), cl = function(e) {
     let t;
     if (typeof e == "string") {
       let r = e;
-      if (t = ul[r], !t) throw Error(`Wrong 'markdown-it' preset "${r}", check name`);
+      if (t = Vl[r], !t) throw Error(`Wrong 'markdown-it' preset "${r}", check name`);
     } else t = e;
     if (!t) throw Error("Wrong `markdown-it` preset, can't be empty");
     t.options && (this.options = { ...t.options });
@@ -4331,22 +4788,22 @@ var ll = (e) => String.fromCodePoint(...e), cl = function(e) {
     return this.renderer.render(this.parseInline(e, t), this.options, t);
   }
 };
-O(Ie, "Token", nt), O(Ie, "Ruler", vt), O(Ie, "Renderer", Va), O(Ie, "ParserCore", tr), O(Ie, "StateCore", Qa), O(Ie, "ParserBlock", rr), O(Ie, "StateBlock", nr), O(Ie, "ParserInline", cr), O(Ie, "StateInline", ir);
-var pl = Ga(Ie);
-function fl(e) {
+j(Ie, "Token", nt), j(Ie, "Ruler", zt), j(Ie, "Renderer", gr), j(Ie, "ParserCore", vr), j(Ie, "StateCore", mr), j(Ie, "ParserBlock", xr), j(Ie, "StateBlock", zr), j(Ie, "ParserInline", Cr), j(Ie, "StateInline", wr);
+var tc = hr(Ie);
+function nc(e) {
   return e && e.__esModule && Object.prototype.hasOwnProperty.call(e, "default") ? e.default : e;
 }
-function mr(e) {
+function Tr(e) {
   return e instanceof Map ? e.clear = e.delete = e.set = function() {
     throw new Error("map is read-only");
   } : e instanceof Set && (e.add = e.clear = e.delete = function() {
     throw new Error("set is read-only");
   }), Object.freeze(e), Object.getOwnPropertyNames(e).forEach((t) => {
     const n = e[t], a = typeof n;
-    (a === "object" || a === "function") && !Object.isFrozen(n) && mr(n);
+    (a === "object" || a === "function") && !Object.isFrozen(n) && Tr(n);
   }), e;
 }
-class aa {
+class ma {
   /**
    * @param {CompiledMode} mode
    */
@@ -4357,10 +4814,10 @@ class aa {
     this.isMatchIgnored = !0;
   }
 }
-function br(e) {
+function Fr(e) {
   return e.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
 }
-function Ge(e, ...t) {
+function Xe(e, ...t) {
   const n = /* @__PURE__ */ Object.create(null);
   for (const a in e)
     n[a] = e[a];
@@ -4370,7 +4827,7 @@ function Ge(e, ...t) {
   }), /** @type {T} */
   n;
 }
-const gl = "</span>", ra = (e) => !!e.scope, ml = (e, { prefix: t }) => {
+const ac = "</span>", ba = (e) => !!e.scope, rc = (e, { prefix: t }) => {
   if (e.startsWith("language:"))
     return e.replace("language:", "language-");
   if (e.includes(".")) {
@@ -4382,7 +4839,7 @@ const gl = "</span>", ra = (e) => !!e.scope, ml = (e, { prefix: t }) => {
   }
   return `${t}${e}`;
 };
-class bl {
+class ic {
   /**
    * Creates a new HTMLRenderer
    *
@@ -4397,15 +4854,15 @@ class bl {
    *
    * @param {string} text */
   addText(t) {
-    this.buffer += br(t);
+    this.buffer += Fr(t);
   }
   /**
    * Adds a node open to the output stream (if needed)
    *
    * @param {Node} node */
   openNode(t) {
-    if (!ra(t)) return;
-    const n = ml(
+    if (!ba(t)) return;
+    const n = rc(
       t.scope,
       { prefix: this.classPrefix }
     );
@@ -4416,7 +4873,7 @@ class bl {
    *
    * @param {Node} node */
   closeNode(t) {
-    ra(t) && (this.buffer += gl);
+    ba(t) && (this.buffer += ac);
   }
   /**
    * returns the accumulated buffer
@@ -4433,13 +4890,13 @@ class bl {
     this.buffer += `<span class="${t}">`;
   }
 }
-const ia = (e = {}) => {
+const va = (e = {}) => {
   const t = { children: [] };
   return Object.assign(t, e), t;
 };
-class wn {
+class Dn {
   constructor() {
-    this.rootNode = ia(), this.stack = [this.rootNode];
+    this.rootNode = va(), this.stack = [this.rootNode];
   }
   get top() {
     return this.stack[this.stack.length - 1];
@@ -4453,7 +4910,7 @@ class wn {
   }
   /** @param {string} scope */
   openNode(t) {
-    const n = ia({ scope: t });
+    const n = va({ scope: t });
     this.add(n), this.stack.push(n);
   }
   closeNode() {
@@ -4485,11 +4942,11 @@ class wn {
    */
   static _collapse(t) {
     typeof t != "string" && t.children && (t.children.every((n) => typeof n == "string") ? t.children = [t.children.join("")] : t.children.forEach((n) => {
-      wn._collapse(n);
+      Dn._collapse(n);
     }));
   }
 }
-class vl extends wn {
+class sc extends Dn {
   /**
    * @param {*} options
    */
@@ -4518,50 +4975,50 @@ class vl extends wn {
     n && (a.scope = `language:${n}`), this.add(a);
   }
   toHTML() {
-    return new bl(this, this.options).value();
+    return new ic(this, this.options).value();
   }
   finalize() {
     return this.closeAllNodes(), !0;
   }
 }
-function zt(e) {
+function kt(e) {
   return e ? typeof e == "string" ? e : e.source : null;
 }
-function vr(e) {
+function Mr(e) {
   return rt("(?=", e, ")");
 }
-function zl(e) {
+function oc(e) {
   return rt("(?:", e, ")*");
 }
-function kl(e) {
+function lc(e) {
   return rt("(?:", e, ")?");
 }
 function rt(...e) {
-  return e.map((n) => zt(n)).join("");
+  return e.map((n) => kt(n)).join("");
 }
-function xl(e) {
+function cc(e) {
   const t = e[e.length - 1];
   return typeof t == "object" && t.constructor === Object ? (e.splice(e.length - 1, 1), t) : {};
 }
-function qn(...e) {
-  return "(" + (xl(e).capture ? "" : "?:") + e.map((a) => zt(a)).join("|") + ")";
+function Sn(...e) {
+  return "(" + (cc(e).capture ? "" : "?:") + e.map((a) => kt(a)).join("|") + ")";
 }
-function zr(e) {
+function Or(e) {
   return new RegExp(e.toString() + "|").exec("").length - 1;
 }
-function wl(e, t) {
+function uc(e, t) {
   const n = e && e.exec(t);
   return n && n.index === 0;
 }
-const ql = /\[(?:[^\\\]]|\\.)*\]|\(\??|\\([1-9][0-9]*)|\\./;
-function _n(e, { joinWith: t }) {
+const dc = /\[(?:[^\\\]]|\\.)*\]|\(\??|\\([1-9][0-9]*)|\\./;
+function Tn(e, { joinWith: t }) {
   let n = 0;
   return e.map((a) => {
     n += 1;
     const r = n;
-    let i = zt(a), o = "";
+    let i = kt(a), o = "";
     for (; i.length > 0; ) {
-      const s = ql.exec(i);
+      const s = dc.exec(i);
       if (!s) {
         o += i;
         break;
@@ -4571,14 +5028,14 @@ function _n(e, { joinWith: t }) {
     return o;
   }).map((a) => `(${a})`).join(t);
 }
-const _l = /\b\B/, kr = "[a-zA-Z]\\w*", yn = "[a-zA-Z_]\\w*", xr = "\\b\\d+(\\.\\d+)?", wr = "(-?)(\\b0[xX][a-fA-F0-9]+|(\\b\\d+(\\.\\d*)?|\\.\\d+)([eE][-+]?\\d+)?)", qr = "\\b(0b[01]+)", yl = "!|!=|!==|%|%=|&|&&|&=|\\*|\\*=|\\+|\\+=|,|-|-=|/=|/|:|;|<<|<<=|<=|<|===|==|=|>>>=|>>=|>=|>>>|>>|>|\\?|\\[|\\{|\\(|\\^|\\^=|\\||\\|=|\\|\\||~", El = (e = {}) => {
+const hc = /\b\B/, Ir = "[a-zA-Z]\\w*", Fn = "[a-zA-Z_]\\w*", Br = "\\b\\d+(\\.\\d+)?", Lr = "(-?)(\\b0[xX][a-fA-F0-9]+|(\\b\\d+(\\.\\d*)?|\\.\\d+)([eE][-+]?\\d+)?)", $r = "\\b(0b[01]+)", pc = "!|!=|!==|%|%=|&|&&|&=|\\*|\\*=|\\+|\\+=|,|-|-=|/=|/|:|;|<<|<<=|<=|<|===|==|=|>>>=|>>=|>=|>>>|>>|>|\\?|\\[|\\{|\\(|\\^|\\^=|\\||\\|=|\\|\\||~", fc = (e = {}) => {
   const t = /^#![ ]*\//;
   return e.binary && (e.begin = rt(
     t,
     /.*\b/,
     e.binary,
     /\b.*/
-  )), Ge({
+  )), Xe({
     scope: "meta",
     begin: t,
     end: /$/,
@@ -4588,25 +5045,25 @@ const _l = /\b\B/, kr = "[a-zA-Z]\\w*", yn = "[a-zA-Z_]\\w*", xr = "\\b\\d+(\\.\
       n.index !== 0 && a.ignoreMatch();
     }
   }, e);
-}, kt = {
+}, xt = {
   begin: "\\\\[\\s\\S]",
   relevance: 0
-}, Rl = {
+}, gc = {
   scope: "string",
   begin: "'",
   end: "'",
   illegal: "\\n",
-  contains: [kt]
-}, Cl = {
+  contains: [xt]
+}, mc = {
   scope: "string",
   begin: '"',
   end: '"',
   illegal: "\\n",
-  contains: [kt]
-}, Nl = {
+  contains: [xt]
+}, bc = {
   begin: /\b(a|an|the|are|I'm|isn't|don't|doesn't|won't|but|just|should|pretty|simply|enough|gonna|going|wtf|so|such|will|you|your|they|like|more)\b/
-}, Lt = function(e, t, n = {}) {
-  const a = Ge(
+}, Ut = function(e, t, n = {}) {
+  const a = Xe(
     {
       scope: "comment",
       begin: e,
@@ -4624,7 +5081,7 @@ const _l = /\b\B/, kr = "[a-zA-Z]\\w*", yn = "[a-zA-Z_]\\w*", xr = "\\b\\d+(\\.\
     excludeBegin: !0,
     relevance: 0
   });
-  const r = qn(
+  const r = Sn(
     // list of common 1 and 2 letter words in English
     "I",
     "a",
@@ -4671,44 +5128,44 @@ const _l = /\b\B/, kr = "[a-zA-Z]\\w*", yn = "[a-zA-Z_]\\w*", xr = "\\b\\d+(\\.\
       // look for 3 words in a row
     }
   ), a;
-}, Al = Lt("//", "$"), Dl = Lt("/\\*", "\\*/"), Sl = Lt("#", "$"), Tl = {
+}, vc = Ut("//", "$"), zc = Ut("/\\*", "\\*/"), kc = Ut("#", "$"), xc = {
   scope: "number",
-  begin: xr,
+  begin: Br,
   relevance: 0
-}, Fl = {
+}, wc = {
   scope: "number",
-  begin: wr,
+  begin: Lr,
   relevance: 0
-}, Ml = {
+}, qc = {
   scope: "number",
-  begin: qr,
+  begin: $r,
   relevance: 0
-}, Il = {
+}, yc = {
   scope: "regexp",
   begin: /\/(?=[^/\n]*\/)/,
   end: /\/[gimuy]*/,
   contains: [
-    kt,
+    xt,
     {
       begin: /\[/,
       end: /\]/,
       relevance: 0,
-      contains: [kt]
+      contains: [xt]
     }
   ]
-}, Ol = {
+}, _c = {
   scope: "title",
-  begin: kr,
+  begin: Ir,
   relevance: 0
-}, Bl = {
+}, Cc = {
   scope: "title",
-  begin: yn,
+  begin: Fn,
   relevance: 0
-}, Ll = {
+}, Ec = {
   // excludes method names from keyword processing
-  begin: "\\.\\s*" + yn,
+  begin: "\\.\\s*" + Fn,
   relevance: 0
-}, $l = function(e) {
+}, Rc = function(e) {
   return Object.assign(
     e,
     {
@@ -4725,65 +5182,65 @@ const _l = /\b\B/, kr = "[a-zA-Z]\\w*", yn = "[a-zA-Z_]\\w*", xr = "\\b\\d+(\\.\
 };
 var Et = /* @__PURE__ */ Object.freeze({
   __proto__: null,
-  APOS_STRING_MODE: Rl,
-  BACKSLASH_ESCAPE: kt,
-  BINARY_NUMBER_MODE: Ml,
-  BINARY_NUMBER_RE: qr,
-  COMMENT: Lt,
-  C_BLOCK_COMMENT_MODE: Dl,
-  C_LINE_COMMENT_MODE: Al,
-  C_NUMBER_MODE: Fl,
-  C_NUMBER_RE: wr,
-  END_SAME_AS_BEGIN: $l,
-  HASH_COMMENT_MODE: Sl,
-  IDENT_RE: kr,
-  MATCH_NOTHING_RE: _l,
-  METHOD_GUARD: Ll,
-  NUMBER_MODE: Tl,
-  NUMBER_RE: xr,
-  PHRASAL_WORDS_MODE: Nl,
-  QUOTE_STRING_MODE: Cl,
-  REGEXP_MODE: Il,
-  RE_STARTERS_RE: yl,
-  SHEBANG: El,
-  TITLE_MODE: Ol,
-  UNDERSCORE_IDENT_RE: yn,
-  UNDERSCORE_TITLE_MODE: Bl
+  APOS_STRING_MODE: gc,
+  BACKSLASH_ESCAPE: xt,
+  BINARY_NUMBER_MODE: qc,
+  BINARY_NUMBER_RE: $r,
+  COMMENT: Ut,
+  C_BLOCK_COMMENT_MODE: zc,
+  C_LINE_COMMENT_MODE: vc,
+  C_NUMBER_MODE: wc,
+  C_NUMBER_RE: Lr,
+  END_SAME_AS_BEGIN: Rc,
+  HASH_COMMENT_MODE: kc,
+  IDENT_RE: Ir,
+  MATCH_NOTHING_RE: hc,
+  METHOD_GUARD: Ec,
+  NUMBER_MODE: xc,
+  NUMBER_RE: Br,
+  PHRASAL_WORDS_MODE: bc,
+  QUOTE_STRING_MODE: mc,
+  REGEXP_MODE: yc,
+  RE_STARTERS_RE: pc,
+  SHEBANG: fc,
+  TITLE_MODE: _c,
+  UNDERSCORE_IDENT_RE: Fn,
+  UNDERSCORE_TITLE_MODE: Cc
 });
-function jl(e, t) {
+function Nc(e, t) {
   e.input[e.index - 1] === "." && t.ignoreMatch();
 }
-function Pl(e, t) {
+function Ac(e, t) {
   e.className !== void 0 && (e.scope = e.className, delete e.className);
 }
-function Ul(e, t) {
-  t && e.beginKeywords && (e.begin = "\\b(" + e.beginKeywords.split(" ").join("|") + ")(?!\\.)(?=\\b|\\s)", e.__beforeBegin = jl, e.keywords = e.keywords || e.beginKeywords, delete e.beginKeywords, e.relevance === void 0 && (e.relevance = 0));
+function Dc(e, t) {
+  t && e.beginKeywords && (e.begin = "\\b(" + e.beginKeywords.split(" ").join("|") + ")(?!\\.)(?=\\b|\\s)", e.__beforeBegin = Nc, e.keywords = e.keywords || e.beginKeywords, delete e.beginKeywords, e.relevance === void 0 && (e.relevance = 0));
 }
-function Jl(e, t) {
-  Array.isArray(e.illegal) && (e.illegal = qn(...e.illegal));
+function Sc(e, t) {
+  Array.isArray(e.illegal) && (e.illegal = Sn(...e.illegal));
 }
-function Wl(e, t) {
+function Tc(e, t) {
   if (e.match) {
     if (e.begin || e.end) throw new Error("begin & end are not supported with match");
     e.begin = e.match, delete e.match;
   }
 }
-function Hl(e, t) {
+function Fc(e, t) {
   e.relevance === void 0 && (e.relevance = 1);
 }
-const Zl = (e, t) => {
+const Mc = (e, t) => {
   if (!e.beforeMatch) return;
   if (e.starts) throw new Error("beforeMatch cannot be used with starts");
   const n = Object.assign({}, e);
   Object.keys(e).forEach((a) => {
     delete e[a];
-  }), e.keywords = n.keywords, e.begin = rt(n.beforeMatch, vr(n.begin)), e.starts = {
+  }), e.keywords = n.keywords, e.begin = rt(n.beforeMatch, Mr(n.begin)), e.starts = {
     relevance: 0,
     contains: [
       Object.assign(n, { endsParent: !0 })
     ]
   }, e.relevance = 0, delete n.beforeMatch;
-}, Kl = [
+}, Oc = [
   "of",
   "and",
   "for",
@@ -4798,70 +5255,70 @@ const Zl = (e, t) => {
   // common variable name
   "value"
   // common variable name
-], Gl = "keyword";
-function _r(e, t, n = Gl) {
+], Ic = "keyword";
+function jr(e, t, n = Ic) {
   const a = /* @__PURE__ */ Object.create(null);
   return typeof e == "string" ? r(n, e.split(" ")) : Array.isArray(e) ? r(n, e) : Object.keys(e).forEach(function(i) {
     Object.assign(
       a,
-      _r(e[i], t, i)
+      jr(e[i], t, i)
     );
   }), a;
   function r(i, o) {
     t && (o = o.map((s) => s.toLowerCase())), o.forEach(function(s) {
       const c = s.split("|");
-      a[c[0]] = [i, Xl(c[0], c[1])];
+      a[c[0]] = [i, Bc(c[0], c[1])];
     });
   }
 }
-function Xl(e, t) {
-  return t ? Number(t) : Yl(e) ? 0 : 1;
+function Bc(e, t) {
+  return t ? Number(t) : Lc(e) ? 0 : 1;
 }
-function Yl(e) {
-  return Kl.includes(e.toLowerCase());
+function Lc(e) {
+  return Oc.includes(e.toLowerCase());
 }
-const sa = {}, at = (e) => {
+const za = {}, at = (e) => {
   console.error(e);
-}, oa = (e, ...t) => {
+}, ka = (e, ...t) => {
   console.log(`WARN: ${e}`, ...t);
 }, it = (e, t) => {
-  sa[`${e}/${t}`] || (console.log(`Deprecated as of ${e}. ${t}`), sa[`${e}/${t}`] = !0);
-}, St = new Error();
-function yr(e, t, { key: n }) {
+  za[`${e}/${t}`] || (console.log(`Deprecated as of ${e}. ${t}`), za[`${e}/${t}`] = !0);
+}, Ot = new Error();
+function Pr(e, t, { key: n }) {
   let a = 0;
   const r = e[n], i = {}, o = {};
   for (let s = 1; s <= t.length; s++)
-    o[s + a] = r[s], i[s + a] = !0, a += zr(t[s - 1]);
+    o[s + a] = r[s], i[s + a] = !0, a += Or(t[s - 1]);
   e[n] = o, e[n]._emit = i, e[n]._multi = !0;
 }
-function Vl(e) {
+function $c(e) {
   if (Array.isArray(e.begin)) {
     if (e.skip || e.excludeBegin || e.returnBegin)
-      throw at("skip, excludeBegin, returnBegin not compatible with beginScope: {}"), St;
+      throw at("skip, excludeBegin, returnBegin not compatible with beginScope: {}"), Ot;
     if (typeof e.beginScope != "object" || e.beginScope === null)
-      throw at("beginScope must be object"), St;
-    yr(e, e.begin, { key: "beginScope" }), e.begin = _n(e.begin, { joinWith: "" });
+      throw at("beginScope must be object"), Ot;
+    Pr(e, e.begin, { key: "beginScope" }), e.begin = Tn(e.begin, { joinWith: "" });
   }
 }
-function Ql(e) {
+function jc(e) {
   if (Array.isArray(e.end)) {
     if (e.skip || e.excludeEnd || e.returnEnd)
-      throw at("skip, excludeEnd, returnEnd not compatible with endScope: {}"), St;
+      throw at("skip, excludeEnd, returnEnd not compatible with endScope: {}"), Ot;
     if (typeof e.endScope != "object" || e.endScope === null)
-      throw at("endScope must be object"), St;
-    yr(e, e.end, { key: "endScope" }), e.end = _n(e.end, { joinWith: "" });
+      throw at("endScope must be object"), Ot;
+    Pr(e, e.end, { key: "endScope" }), e.end = Tn(e.end, { joinWith: "" });
   }
 }
-function ec(e) {
+function Pc(e) {
   e.scope && typeof e.scope == "object" && e.scope !== null && (e.beginScope = e.scope, delete e.scope);
 }
-function tc(e) {
-  ec(e), typeof e.beginScope == "string" && (e.beginScope = { _wrap: e.beginScope }), typeof e.endScope == "string" && (e.endScope = { _wrap: e.endScope }), Vl(e), Ql(e);
+function Uc(e) {
+  Pc(e), typeof e.beginScope == "string" && (e.beginScope = { _wrap: e.beginScope }), typeof e.endScope == "string" && (e.endScope = { _wrap: e.endScope }), $c(e), jc(e);
 }
-function nc(e) {
+function Jc(e) {
   function t(o, s) {
     return new RegExp(
-      zt(o),
+      kt(o),
       "m" + (e.case_insensitive ? "i" : "") + (e.unicodeRegex ? "u" : "") + (s ? "g" : "")
     );
   }
@@ -4871,12 +5328,12 @@ function nc(e) {
     }
     // @ts-ignore
     addRule(s, c) {
-      c.position = this.position++, this.matchIndexes[this.matchAt] = c, this.regexes.push([c, s]), this.matchAt += zr(s) + 1;
+      c.position = this.position++, this.matchIndexes[this.matchAt] = c, this.regexes.push([c, s]), this.matchAt += Or(s) + 1;
     }
     compile() {
       this.regexes.length === 0 && (this.exec = () => null);
       const s = this.regexes.map((c) => c[1]);
-      this.matcherRe = t(_n(s, { joinWith: "|" }), !0), this.lastIndex = 0;
+      this.matcherRe = t(Tn(s, { joinWith: "|" }), !0), this.lastIndex = 0;
     }
     /** @param {string} s */
     exec(s) {
@@ -4884,7 +5341,7 @@ function nc(e) {
       const c = this.matcherRe.exec(s);
       if (!c)
         return null;
-      const u = c.findIndex((d, f) => f > 0 && d !== void 0), p = this.matchIndexes[u];
+      const u = c.findIndex((d, g) => g > 0 && d !== void 0), p = this.matchIndexes[u];
       return c.splice(0, u), Object.assign(c, p);
     }
   }
@@ -4931,26 +5388,26 @@ function nc(e) {
     );
     if (o.isCompiled) return c;
     [
-      Pl,
+      Ac,
       // do this early so compiler extensions generally don't have to worry about
       // the distinction between match/begin
-      Wl,
-      tc,
-      Zl
+      Tc,
+      Uc,
+      Mc
     ].forEach((p) => p(o, s)), e.compilerExtensions.forEach((p) => p(o, s)), o.__beforeBegin = null, [
-      Ul,
+      Dc,
       // do this later so compiler extensions that come earlier have access to the
       // raw array if they wanted to perhaps manipulate it, etc.
-      Jl,
+      Sc,
       // default to 1 relevance if not specified
-      Hl
+      Fc
     ].forEach((p) => p(o, s)), o.isCompiled = !0;
     let u = null;
-    return typeof o.keywords == "object" && o.keywords.$pattern && (o.keywords = Object.assign({}, o.keywords), u = o.keywords.$pattern, delete o.keywords.$pattern), u = u || /\w+/, o.keywords && (o.keywords = _r(o.keywords, e.case_insensitive)), c.keywordPatternRe = t(u, !0), s && (o.begin || (o.begin = /\B|\b/), c.beginRe = t(c.begin), !o.end && !o.endsWithParent && (o.end = /\B|\b/), o.end && (c.endRe = t(c.end)), c.terminatorEnd = zt(c.end) || "", o.endsWithParent && s.terminatorEnd && (c.terminatorEnd += (o.end ? "|" : "") + s.terminatorEnd)), o.illegal && (c.illegalRe = t(
+    return typeof o.keywords == "object" && o.keywords.$pattern && (o.keywords = Object.assign({}, o.keywords), u = o.keywords.$pattern, delete o.keywords.$pattern), u = u || /\w+/, o.keywords && (o.keywords = jr(o.keywords, e.case_insensitive)), c.keywordPatternRe = t(u, !0), s && (o.begin || (o.begin = /\B|\b/), c.beginRe = t(c.begin), !o.end && !o.endsWithParent && (o.end = /\B|\b/), o.end && (c.endRe = t(c.end)), c.terminatorEnd = kt(c.end) || "", o.endsWithParent && s.terminatorEnd && (c.terminatorEnd += (o.end ? "|" : "") + s.terminatorEnd)), o.illegal && (c.illegalRe = t(
       /** @type {RegExp | string} */
       o.illegal
     )), o.contains || (o.contains = []), o.contains = [].concat(...o.contains.map(function(p) {
-      return ac(p === "self" ? o : p);
+      return Wc(p === "self" ? o : p);
     })), o.contains.forEach(function(p) {
       i(
         /** @type Mode */
@@ -4961,26 +5418,26 @@ function nc(e) {
   }
   if (e.compilerExtensions || (e.compilerExtensions = []), e.contains && e.contains.includes("self"))
     throw new Error("ERR: contains `self` is not supported at the top-level of a language.  See documentation.");
-  return e.classNameAliases = Ge(e.classNameAliases || {}), i(
+  return e.classNameAliases = Xe(e.classNameAliases || {}), i(
     /** @type Mode */
     e
   );
 }
-function Er(e) {
-  return e ? e.endsWithParent || Er(e.starts) : !1;
+function Ur(e) {
+  return e ? e.endsWithParent || Ur(e.starts) : !1;
 }
-function ac(e) {
+function Wc(e) {
   return e.variants && !e.cachedVariants && (e.cachedVariants = e.variants.map(function(t) {
-    return Ge(e, { variants: null }, t);
-  })), e.cachedVariants ? e.cachedVariants : Er(e) ? Ge(e, { starts: e.starts ? Ge(e.starts) : null }) : Object.isFrozen(e) ? Ge(e) : e;
+    return Xe(e, { variants: null }, t);
+  })), e.cachedVariants ? e.cachedVariants : Ur(e) ? Xe(e, { starts: e.starts ? Xe(e.starts) : null }) : Object.isFrozen(e) ? Xe(e) : e;
 }
-var rc = "11.11.1";
-class ic extends Error {
+var Hc = "11.11.1";
+class Kc extends Error {
   constructor(t, n) {
     super(t), this.name = "HTMLInjectionError", this.html = n;
   }
 }
-const Yt = br, la = Ge, ca = Symbol("nomatch"), sc = 7, Rr = function(e) {
+const nn = Fr, xa = Xe, wa = Symbol("nomatch"), Zc = 7, Jr = function(e) {
   const t = /* @__PURE__ */ Object.create(null), n = /* @__PURE__ */ Object.create(null), a = [];
   let r = !0;
   const i = "Could not find the language '{}', did you forget to load/include a language module?", o = { disableAutodetect: !0, name: "Plain text", contains: [] };
@@ -4994,407 +5451,407 @@ const Yt = br, la = Ge, ca = Symbol("nomatch"), sc = 7, Rr = function(e) {
     languages: null,
     // beta configuration options, subject to change, welcome to discuss
     // https://github.com/highlightjs/highlight.js/issues/1086
-    __emitter: vl
+    __emitter: sc
   };
-  function c(R) {
-    return s.noHighlightRe.test(R);
+  function c(E) {
+    return s.noHighlightRe.test(E);
   }
-  function u(R) {
-    let L = R.className + " ";
-    L += R.parentNode ? R.parentNode.className : "";
-    const D = s.languageDetectRe.exec(L);
-    if (D) {
-      const N = y(D[1]);
-      return N || (oa(i.replace("{}", D[1])), oa("Falling back to no-highlight mode for this block.", R)), N ? D[1] : "no-highlight";
+  function u(E) {
+    let O = E.className + " ";
+    O += E.parentNode ? E.parentNode.className : "";
+    const S = s.languageDetectRe.exec(O);
+    if (S) {
+      const P = C(S[1]);
+      return P || (ka(i.replace("{}", S[1])), ka("Falling back to no-highlight mode for this block.", E)), P ? S[1] : "no-highlight";
     }
-    return L.split(/\s+/).find((N) => c(N) || y(N));
+    return O.split(/\s+/).find((P) => c(P) || C(P));
   }
-  function p(R, L, D) {
-    let N = "", J = "";
-    typeof L == "object" ? (N = R, D = L.ignoreIllegals, J = L.language) : (it("10.7.0", "highlight(lang, code, ...args) has been deprecated."), it("10.7.0", `Please use highlight(code, options) instead.
-https://github.com/highlightjs/highlight.js/issues/2277`), J = R, N = L), D === void 0 && (D = !0);
-    const H = {
-      code: N,
-      language: J
+  function p(E, O, S) {
+    let P = "", K = "";
+    typeof O == "object" ? (P = E, S = O.ignoreIllegals, K = O.language) : (it("10.7.0", "highlight(lang, code, ...args) has been deprecated."), it("10.7.0", `Please use highlight(code, options) instead.
+https://github.com/highlightjs/highlight.js/issues/2277`), K = E, P = O), S === void 0 && (S = !0);
+    const ee = {
+      code: P,
+      language: K
     };
-    ne("before:highlight", H);
-    const V = H.result ? H.result : d(H.language, H.code, D);
-    return V.code = H.code, ne("after:highlight", V), V;
+    se("before:highlight", ee);
+    const W = ee.result ? ee.result : d(ee.language, ee.code, S);
+    return W.code = ee.code, se("after:highlight", W), W;
   }
-  function d(R, L, D, N) {
-    const J = /* @__PURE__ */ Object.create(null);
-    function H(C, A) {
-      return C.keywords[A];
+  function d(E, O, S, P) {
+    const K = /* @__PURE__ */ Object.create(null);
+    function ee(I, A) {
+      return I.keywords[A];
     }
-    function V() {
-      if (!K.keywords) {
-        ge.addText(ie);
+    function W() {
+      if (!G.keywords) {
+        $.addText(H);
         return;
       }
-      let C = 0;
-      K.keywordPatternRe.lastIndex = 0;
-      let A = K.keywordPatternRe.exec(ie), I = "";
+      let I = 0;
+      G.keywordPatternRe.lastIndex = 0;
+      let A = G.keywordPatternRe.exec(H), y = "";
       for (; A; ) {
-        I += ie.substring(C, A.index);
-        const z = se.case_insensitive ? A[0].toLowerCase() : A[0], $ = H(K, z);
-        if ($) {
-          const [G, Q] = $;
-          if (ge.addText(I), I = "", J[z] = (J[z] || 0) + 1, J[z] <= sc && (Se += Q), G.startsWith("_"))
-            I += A[0];
+        y += H.substring(I, A.index);
+        const b = de.case_insensitive ? A[0].toLowerCase() : A[0], L = ee(G, b);
+        if (L) {
+          const [Y, te] = L;
+          if ($.addText(y), y = "", K[b] = (K[b] || 0) + 1, K[b] <= Zc && (fe += te), Y.startsWith("_"))
+            y += A[0];
           else {
-            const X = se.classNameAliases[G] || G;
-            he(A[0], X);
+            const Q = de.classNameAliases[Y] || Y;
+            pe(A[0], Q);
           }
         } else
-          I += A[0];
-        C = K.keywordPatternRe.lastIndex, A = K.keywordPatternRe.exec(ie);
+          y += A[0];
+        I = G.keywordPatternRe.lastIndex, A = G.keywordPatternRe.exec(H);
       }
-      I += ie.substring(C), ge.addText(I);
+      y += H.substring(I), $.addText(y);
     }
-    function ue() {
-      if (ie === "") return;
-      let C = null;
-      if (typeof K.subLanguage == "string") {
-        if (!t[K.subLanguage]) {
-          ge.addText(ie);
+    function oe() {
+      if (H === "") return;
+      let I = null;
+      if (typeof G.subLanguage == "string") {
+        if (!t[G.subLanguage]) {
+          $.addText(H);
           return;
         }
-        C = d(K.subLanguage, ie, !0, Fe[K.subLanguage]), Fe[K.subLanguage] = /** @type {CompiledMode} */
-        C._top;
+        I = d(G.subLanguage, H, !0, Ne[G.subLanguage]), Ne[G.subLanguage] = /** @type {CompiledMode} */
+        I._top;
       } else
-        C = m(ie, K.subLanguage.length ? K.subLanguage : null);
-      K.relevance > 0 && (Se += C.relevance), ge.__addSublanguage(C._emitter, C.language);
+        I = m(H, G.subLanguage.length ? G.subLanguage : null);
+      G.relevance > 0 && (fe += I.relevance), $.__addSublanguage(I._emitter, I.language);
     }
-    function ce() {
-      K.subLanguage != null ? ue() : V(), ie = "";
+    function re() {
+      G.subLanguage != null ? oe() : W(), H = "";
     }
-    function he(C, A) {
-      C !== "" && (ge.startScope(A), ge.addText(C), ge.endScope());
+    function pe(I, A) {
+      I !== "" && ($.startScope(A), $.addText(I), $.endScope());
     }
-    function ae(C, A) {
-      let I = 1;
-      const z = A.length - 1;
-      for (; I <= z; ) {
-        if (!C._emit[I]) {
-          I++;
+    function M(I, A) {
+      let y = 1;
+      const b = A.length - 1;
+      for (; y <= b; ) {
+        if (!I._emit[y]) {
+          y++;
           continue;
         }
-        const $ = se.classNameAliases[C[I]] || C[I], G = A[I];
-        $ ? he(G, $) : (ie = G, V(), ie = ""), I++;
+        const L = de.classNameAliases[I[y]] || I[y], Y = A[y];
+        L ? pe(Y, L) : (H = Y, W(), H = ""), y++;
       }
     }
-    function ze(C, A) {
-      return C.scope && typeof C.scope == "string" && ge.openNode(se.classNameAliases[C.scope] || C.scope), C.beginScope && (C.beginScope._wrap ? (he(ie, se.classNameAliases[C.beginScope._wrap] || C.beginScope._wrap), ie = "") : C.beginScope._multi && (ae(C.beginScope, A), ie = "")), K = Object.create(C, { parent: { value: K } }), K;
+    function ce(I, A) {
+      return I.scope && typeof I.scope == "string" && $.openNode(de.classNameAliases[I.scope] || I.scope), I.beginScope && (I.beginScope._wrap ? (pe(H, de.classNameAliases[I.beginScope._wrap] || I.beginScope._wrap), H = "") : I.beginScope._multi && (M(I.beginScope, A), H = "")), G = Object.create(I, { parent: { value: G } }), G;
     }
-    function ke(C, A, I) {
-      let z = wl(C.endRe, I);
-      if (z) {
-        if (C["on:end"]) {
-          const $ = new aa(C);
-          C["on:end"](A, $), $.isMatchIgnored && (z = !1);
+    function le(I, A, y) {
+      let b = uc(I.endRe, y);
+      if (b) {
+        if (I["on:end"]) {
+          const L = new ma(I);
+          I["on:end"](A, L), L.isMatchIgnored && (b = !1);
         }
-        if (z) {
-          for (; C.endsParent && C.parent; )
-            C = C.parent;
-          return C;
+        if (b) {
+          for (; I.endsParent && I.parent; )
+            I = I.parent;
+          return I;
         }
       }
-      if (C.endsWithParent)
-        return ke(C.parent, A, I);
+      if (I.endsWithParent)
+        return le(I.parent, A, y);
     }
-    function F(C) {
-      return K.matcher.regexIndex === 0 ? (ie += C[0], 1) : (j = !0, 0);
+    function F(I) {
+      return G.matcher.regexIndex === 0 ? (H += I[0], 1) : (xe = !0, 0);
     }
-    function W(C) {
-      const A = C[0], I = C.rule, z = new aa(I), $ = [I.__beforeBegin, I["on:begin"]];
-      for (const G of $)
-        if (G && (G(C, z), z.isMatchIgnored))
+    function X(I) {
+      const A = I[0], y = I.rule, b = new ma(y), L = [y.__beforeBegin, y["on:begin"]];
+      for (const Y of L)
+        if (Y && (Y(I, b), b.isMatchIgnored))
           return F(A);
-      return I.skip ? ie += A : (I.excludeBegin && (ie += A), ce(), !I.returnBegin && !I.excludeBegin && (ie = A)), ze(I, C), I.returnBegin ? 0 : A.length;
+      return y.skip ? H += A : (y.excludeBegin && (H += A), re(), !y.returnBegin && !y.excludeBegin && (H = A)), ce(y, I), y.returnBegin ? 0 : A.length;
     }
-    function de(C) {
-      const A = C[0], I = L.substring(C.index), z = ke(K, C, I);
-      if (!z)
-        return ca;
-      const $ = K;
-      K.endScope && K.endScope._wrap ? (ce(), he(A, K.endScope._wrap)) : K.endScope && K.endScope._multi ? (ce(), ae(K.endScope, C)) : $.skip ? ie += A : ($.returnEnd || $.excludeEnd || (ie += A), ce(), $.excludeEnd && (ie = A));
+    function me(I) {
+      const A = I[0], y = O.substring(I.index), b = le(G, I, y);
+      if (!b)
+        return wa;
+      const L = G;
+      G.endScope && G.endScope._wrap ? (re(), pe(A, G.endScope._wrap)) : G.endScope && G.endScope._multi ? (re(), M(G.endScope, I)) : L.skip ? H += A : (L.returnEnd || L.excludeEnd || (H += A), re(), L.excludeEnd && (H = A));
       do
-        K.scope && ge.closeNode(), !K.skip && !K.subLanguage && (Se += K.relevance), K = K.parent;
-      while (K !== z.parent);
-      return z.starts && ze(z.starts, C), $.returnEnd ? 0 : A.length;
+        G.scope && $.closeNode(), !G.skip && !G.subLanguage && (fe += G.relevance), G = G.parent;
+      while (G !== b.parent);
+      return b.starts && ce(b.starts, I), L.returnEnd ? 0 : A.length;
     }
-    function De() {
-      const C = [];
-      for (let A = K; A !== se; A = A.parent)
-        A.scope && C.unshift(A.scope);
-      C.forEach((A) => ge.openNode(A));
+    function Me() {
+      const I = [];
+      for (let A = G; A !== de; A = A.parent)
+        A.scope && I.unshift(A.scope);
+      I.forEach((A) => $.openNode(A));
     }
-    let ee = {};
-    function pe(C, A) {
-      const I = A && A[0];
-      if (ie += C, I == null)
-        return ce(), 0;
-      if (ee.type === "begin" && A.type === "end" && ee.index === A.index && I === "") {
-        if (ie += L.slice(A.index, A.index + 1), !r) {
-          const z = new Error(`0 width match regex (${R})`);
-          throw z.languageName = R, z.badRule = ee.rule, z;
+    let ie = {};
+    function qe(I, A) {
+      const y = A && A[0];
+      if (H += I, y == null)
+        return re(), 0;
+      if (ie.type === "begin" && A.type === "end" && ie.index === A.index && y === "") {
+        if (H += O.slice(A.index, A.index + 1), !r) {
+          const b = new Error(`0 width match regex (${E})`);
+          throw b.languageName = E, b.badRule = ie.rule, b;
         }
         return 1;
       }
-      if (ee = A, A.type === "begin")
-        return W(A);
-      if (A.type === "illegal" && !D) {
-        const z = new Error('Illegal lexeme "' + I + '" for mode "' + (K.scope || "<unnamed>") + '"');
-        throw z.mode = K, z;
+      if (ie = A, A.type === "begin")
+        return X(A);
+      if (A.type === "illegal" && !S) {
+        const b = new Error('Illegal lexeme "' + y + '" for mode "' + (G.scope || "<unnamed>") + '"');
+        throw b.mode = G, b;
       } else if (A.type === "end") {
-        const z = de(A);
-        if (z !== ca)
-          return z;
+        const b = me(A);
+        if (b !== wa)
+          return b;
       }
-      if (A.type === "illegal" && I === "")
-        return ie += `
+      if (A.type === "illegal" && y === "")
+        return H += `
 `, 1;
-      if (Ee > 1e5 && Ee > A.index * 3)
+      if (be > 1e5 && be > A.index * 3)
         throw new Error("potential infinite loop, way more iterations than matches");
-      return ie += I, I.length;
+      return H += y, y.length;
     }
-    const se = y(R);
-    if (!se)
-      throw at(i.replace("{}", R)), new Error('Unknown language: "' + R + '"');
-    const Ae = nc(se);
-    let xe = "", K = N || Ae;
-    const Fe = {}, ge = new s.__emitter(s);
-    De();
-    let ie = "", Se = 0, qe = 0, Ee = 0, j = !1;
+    const de = C(E);
+    if (!de)
+      throw at(i.replace("{}", E)), new Error('Unknown language: "' + E + '"');
+    const ke = Jc(de);
+    let ge = "", G = P || ke;
+    const Ne = {}, $ = new s.__emitter(s);
+    Me();
+    let H = "", fe = 0, ve = 0, be = 0, xe = !1;
     try {
-      if (se.__emitTokens)
-        se.__emitTokens(L, ge);
+      if (de.__emitTokens)
+        de.__emitTokens(O, $);
       else {
-        for (K.matcher.considerAll(); ; ) {
-          Ee++, j ? j = !1 : K.matcher.considerAll(), K.matcher.lastIndex = qe;
-          const C = K.matcher.exec(L);
-          if (!C) break;
-          const A = L.substring(qe, C.index), I = pe(A, C);
-          qe = C.index + I;
+        for (G.matcher.considerAll(); ; ) {
+          be++, xe ? xe = !1 : G.matcher.considerAll(), G.matcher.lastIndex = ve;
+          const I = G.matcher.exec(O);
+          if (!I) break;
+          const A = O.substring(ve, I.index), y = qe(A, I);
+          ve = I.index + y;
         }
-        pe(L.substring(qe));
+        qe(O.substring(ve));
       }
-      return ge.finalize(), xe = ge.toHTML(), {
-        language: R,
-        value: xe,
-        relevance: Se,
+      return $.finalize(), ge = $.toHTML(), {
+        language: E,
+        value: ge,
+        relevance: fe,
         illegal: !1,
-        _emitter: ge,
-        _top: K
+        _emitter: $,
+        _top: G
       };
-    } catch (C) {
-      if (C.message && C.message.includes("Illegal"))
+    } catch (I) {
+      if (I.message && I.message.includes("Illegal"))
         return {
-          language: R,
-          value: Yt(L),
+          language: E,
+          value: nn(O),
           illegal: !0,
           relevance: 0,
           _illegalBy: {
-            message: C.message,
-            index: qe,
-            context: L.slice(qe - 100, qe + 100),
-            mode: C.mode,
-            resultSoFar: xe
+            message: I.message,
+            index: ve,
+            context: O.slice(ve - 100, ve + 100),
+            mode: I.mode,
+            resultSoFar: ge
           },
-          _emitter: ge
+          _emitter: $
         };
       if (r)
         return {
-          language: R,
-          value: Yt(L),
+          language: E,
+          value: nn(O),
           illegal: !1,
           relevance: 0,
-          errorRaised: C,
-          _emitter: ge,
-          _top: K
+          errorRaised: I,
+          _emitter: $,
+          _top: G
         };
-      throw C;
+      throw I;
     }
   }
-  function f(R) {
-    const L = {
-      value: Yt(R),
+  function g(E) {
+    const O = {
+      value: nn(E),
       illegal: !1,
       relevance: 0,
       _top: o,
       _emitter: new s.__emitter(s)
     };
-    return L._emitter.addText(R), L;
+    return O._emitter.addText(E), O;
   }
-  function m(R, L) {
-    L = L || s.languages || Object.keys(t);
-    const D = f(R), N = L.filter(y).filter(U).map(
-      (ce) => d(ce, R, !1)
+  function m(E, O) {
+    O = O || s.languages || Object.keys(t);
+    const S = g(E), P = O.filter(C).filter(U).map(
+      (re) => d(re, E, !1)
     );
-    N.unshift(D);
-    const J = N.sort((ce, he) => {
-      if (ce.relevance !== he.relevance) return he.relevance - ce.relevance;
-      if (ce.language && he.language) {
-        if (y(ce.language).supersetOf === he.language)
+    P.unshift(S);
+    const K = P.sort((re, pe) => {
+      if (re.relevance !== pe.relevance) return pe.relevance - re.relevance;
+      if (re.language && pe.language) {
+        if (C(re.language).supersetOf === pe.language)
           return 1;
-        if (y(he.language).supersetOf === ce.language)
+        if (C(pe.language).supersetOf === re.language)
           return -1;
       }
       return 0;
-    }), [H, V] = J, ue = H;
-    return ue.secondBest = V, ue;
+    }), [ee, W] = K, oe = ee;
+    return oe.secondBest = W, oe;
   }
-  function h(R, L, D) {
-    const N = L && n[L] || D;
-    R.classList.add("hljs"), R.classList.add(`language-${N}`);
+  function h(E, O, S) {
+    const P = O && n[O] || S;
+    E.classList.add("hljs"), E.classList.add(`language-${P}`);
   }
-  function x(R) {
-    let L = null;
-    const D = u(R);
-    if (c(D)) return;
-    if (ne(
+  function z(E) {
+    let O = null;
+    const S = u(E);
+    if (c(S)) return;
+    if (se(
       "before:highlightElement",
-      { el: R, language: D }
-    ), R.dataset.highlighted) {
-      console.log("Element previously highlighted. To highlight again, first unset `dataset.highlighted`.", R);
+      { el: E, language: S }
+    ), E.dataset.highlighted) {
+      console.log("Element previously highlighted. To highlight again, first unset `dataset.highlighted`.", E);
       return;
     }
-    if (R.children.length > 0 && (s.ignoreUnescapedHTML || (console.warn("One of your code blocks includes unescaped HTML. This is a potentially serious security risk."), console.warn("https://github.com/highlightjs/highlight.js/wiki/security"), console.warn("The element with unescaped HTML:"), console.warn(R)), s.throwUnescapedHTML))
-      throw new ic(
+    if (E.children.length > 0 && (s.ignoreUnescapedHTML || (console.warn("One of your code blocks includes unescaped HTML. This is a potentially serious security risk."), console.warn("https://github.com/highlightjs/highlight.js/wiki/security"), console.warn("The element with unescaped HTML:"), console.warn(E)), s.throwUnescapedHTML))
+      throw new Kc(
         "One of your code blocks includes unescaped HTML.",
-        R.innerHTML
+        E.innerHTML
       );
-    L = R;
-    const N = L.textContent, J = D ? p(N, { language: D, ignoreIllegals: !0 }) : m(N);
-    R.innerHTML = J.value, R.dataset.highlighted = "yes", h(R, D, J.language), R.result = {
-      language: J.language,
+    O = E;
+    const P = O.textContent, K = S ? p(P, { language: S, ignoreIllegals: !0 }) : m(P);
+    E.innerHTML = K.value, E.dataset.highlighted = "yes", h(E, S, K.language), E.result = {
+      language: K.language,
       // TODO: remove with version 11.0
-      re: J.relevance,
-      relevance: J.relevance
-    }, J.secondBest && (R.secondBest = {
-      language: J.secondBest.language,
-      relevance: J.secondBest.relevance
-    }), ne("after:highlightElement", { el: R, result: J, text: N });
+      re: K.relevance,
+      relevance: K.relevance
+    }, K.secondBest && (E.secondBest = {
+      language: K.secondBest.language,
+      relevance: K.secondBest.relevance
+    }), se("after:highlightElement", { el: E, result: K, text: P });
   }
-  function k(R) {
-    s = la(s, R);
+  function v(E) {
+    s = xa(s, E);
   }
-  const v = () => {
-    _(), it("10.6.0", "initHighlighting() deprecated.  Use highlightAll() now.");
+  const x = () => {
+    q(), it("10.6.0", "initHighlighting() deprecated.  Use highlightAll() now.");
   };
-  function q() {
-    _(), it("10.6.0", "initHighlightingOnLoad() deprecated.  Use highlightAll() now.");
+  function _() {
+    q(), it("10.6.0", "initHighlightingOnLoad() deprecated.  Use highlightAll() now.");
   }
   let w = !1;
-  function _() {
-    function R() {
-      _();
+  function q() {
+    function E() {
+      q();
     }
     if (document.readyState === "loading") {
-      w || window.addEventListener("DOMContentLoaded", R, !1), w = !0;
+      w || window.addEventListener("DOMContentLoaded", E, !1), w = !0;
       return;
     }
-    document.querySelectorAll(s.cssSelector).forEach(x);
+    document.querySelectorAll(s.cssSelector).forEach(z);
   }
-  function E(R, L) {
-    let D = null;
+  function R(E, O) {
+    let S = null;
     try {
-      D = L(e);
-    } catch (N) {
-      if (at("Language definition for '{}' could not be registered.".replace("{}", R)), r)
-        at(N);
+      S = O(e);
+    } catch (P) {
+      if (at("Language definition for '{}' could not be registered.".replace("{}", E)), r)
+        at(P);
       else
-        throw N;
-      D = o;
+        throw P;
+      S = o;
     }
-    D.name || (D.name = R), t[R] = D, D.rawDefinition = L.bind(null, e), D.aliases && T(D.aliases, { languageName: R });
+    S.name || (S.name = E), t[E] = S, S.rawDefinition = O.bind(null, e), S.aliases && D(S.aliases, { languageName: E });
   }
-  function b(R) {
-    delete t[R];
-    for (const L of Object.keys(n))
-      n[L] === R && delete n[L];
+  function k(E) {
+    delete t[E];
+    for (const O of Object.keys(n))
+      n[O] === E && delete n[O];
   }
-  function M() {
+  function N() {
     return Object.keys(t);
   }
-  function y(R) {
-    return R = (R || "").toLowerCase(), t[R] || t[n[R]];
+  function C(E) {
+    return E = (E || "").toLowerCase(), t[E] || t[n[E]];
   }
-  function T(R, { languageName: L }) {
-    typeof R == "string" && (R = [R]), R.forEach((D) => {
-      n[D.toLowerCase()] = L;
+  function D(E, { languageName: O }) {
+    typeof E == "string" && (E = [E]), E.forEach((S) => {
+      n[S.toLowerCase()] = O;
     });
   }
-  function U(R) {
-    const L = y(R);
-    return L && !L.disableAutodetect;
+  function U(E) {
+    const O = C(E);
+    return O && !O.disableAutodetect;
   }
-  function B(R) {
-    R["before:highlightBlock"] && !R["before:highlightElement"] && (R["before:highlightElement"] = (L) => {
-      R["before:highlightBlock"](
-        Object.assign({ block: L.el }, L)
+  function B(E) {
+    E["before:highlightBlock"] && !E["before:highlightElement"] && (E["before:highlightElement"] = (O) => {
+      E["before:highlightBlock"](
+        Object.assign({ block: O.el }, O)
       );
-    }), R["after:highlightBlock"] && !R["after:highlightElement"] && (R["after:highlightElement"] = (L) => {
-      R["after:highlightBlock"](
-        Object.assign({ block: L.el }, L)
+    }), E["after:highlightBlock"] && !E["after:highlightElement"] && (E["after:highlightElement"] = (O) => {
+      E["after:highlightBlock"](
+        Object.assign({ block: O.el }, O)
       );
     });
   }
-  function Y(R) {
-    B(R), a.push(R);
+  function V(E) {
+    B(E), a.push(E);
   }
-  function Z(R) {
-    const L = a.indexOf(R);
-    L !== -1 && a.splice(L, 1);
+  function Z(E) {
+    const O = a.indexOf(E);
+    O !== -1 && a.splice(O, 1);
   }
-  function ne(R, L) {
-    const D = R;
-    a.forEach(function(N) {
-      N[D] && N[D](L);
+  function se(E, O) {
+    const S = E;
+    a.forEach(function(P) {
+      P[S] && P[S](O);
     });
   }
-  function P(R) {
-    return it("10.7.0", "highlightBlock will be removed entirely in v12.0"), it("10.7.0", "Please use highlightElement now."), x(R);
+  function J(E) {
+    return it("10.7.0", "highlightBlock will be removed entirely in v12.0"), it("10.7.0", "Please use highlightElement now."), z(E);
   }
   Object.assign(e, {
     highlight: p,
     highlightAuto: m,
-    highlightAll: _,
-    highlightElement: x,
+    highlightAll: q,
+    highlightElement: z,
     // TODO: Remove with v12 API
-    highlightBlock: P,
-    configure: k,
-    initHighlighting: v,
-    initHighlightingOnLoad: q,
-    registerLanguage: E,
-    unregisterLanguage: b,
-    listLanguages: M,
-    getLanguage: y,
-    registerAliases: T,
+    highlightBlock: J,
+    configure: v,
+    initHighlighting: x,
+    initHighlightingOnLoad: _,
+    registerLanguage: R,
+    unregisterLanguage: k,
+    listLanguages: N,
+    getLanguage: C,
+    registerAliases: D,
     autoDetection: U,
-    inherit: la,
-    addPlugin: Y,
+    inherit: xa,
+    addPlugin: V,
     removePlugin: Z
   }), e.debugMode = function() {
     r = !1;
   }, e.safeMode = function() {
     r = !0;
-  }, e.versionString = rc, e.regex = {
+  }, e.versionString = Hc, e.regex = {
     concat: rt,
-    lookahead: vr,
-    either: qn,
-    optional: kl,
-    anyNumberOfTimes: zl
+    lookahead: Mr,
+    either: Sn,
+    optional: lc,
+    anyNumberOfTimes: oc
   };
-  for (const R in Et)
-    typeof Et[R] == "object" && mr(Et[R]);
+  for (const E in Et)
+    typeof Et[E] == "object" && Tr(Et[E]);
   return Object.assign(e, Et), e;
-}, ut = Rr({});
-ut.newInstance = () => Rr({});
-var oc = ut;
-ut.HighlightJS = ut;
-ut.default = ut;
-const lc = /* @__PURE__ */ fl(oc), ua = "[A-Za-z$_][0-9A-Za-z$_]*", cc = [
+}, dt = Jr({});
+dt.newInstance = () => Jr({});
+var Gc = dt;
+dt.HighlightJS = dt;
+dt.default = dt;
+const Xc = /* @__PURE__ */ nc(Gc), qa = "[A-Za-z$_][0-9A-Za-z$_]*", Yc = [
   "as",
   // for exports
   "in",
@@ -5439,14 +5896,14 @@ const lc = /* @__PURE__ */ fl(oc), ua = "[A-Za-z$_][0-9A-Za-z$_]*", cc = [
   "extends",
   // It's reached stage 3, which is "recommended for implementation":
   "using"
-], uc = [
+], Vc = [
   "true",
   "false",
   "null",
   "undefined",
   "NaN",
   "Infinity"
-], Cr = [
+], Wr = [
   // Fundamental objects
   "Object",
   "Function",
@@ -5496,7 +5953,7 @@ const lc = /* @__PURE__ */ fl(oc), ua = "[A-Za-z$_][0-9A-Za-z$_]*", cc = [
   "Intl",
   // WebAssembly
   "WebAssembly"
-], Nr = [
+], Hr = [
   "Error",
   "EvalError",
   "InternalError",
@@ -5505,7 +5962,7 @@ const lc = /* @__PURE__ */ fl(oc), ua = "[A-Za-z$_][0-9A-Za-z$_]*", cc = [
   "SyntaxError",
   "TypeError",
   "URIError"
-], Ar = [
+], Kr = [
   "setInterval",
   "setTimeout",
   "clearInterval",
@@ -5523,7 +5980,7 @@ const lc = /* @__PURE__ */ fl(oc), ua = "[A-Za-z$_][0-9A-Za-z$_]*", cc = [
   "encodeURIComponent",
   "escape",
   "unescape"
-], dc = [
+], Qc = [
   "arguments",
   "this",
   "super",
@@ -5535,16 +5992,16 @@ const lc = /* @__PURE__ */ fl(oc), ua = "[A-Za-z$_][0-9A-Za-z$_]*", cc = [
   "module",
   "global"
   // Node.js
-], hc = [].concat(
-  Ar,
-  Cr,
-  Nr
+], eu = [].concat(
+  Kr,
+  Wr,
+  Hr
 );
-function pc(e) {
-  const t = e.regex, n = (D, { after: N }) => {
-    const J = "</" + D[0].slice(1);
-    return D.input.indexOf(J, N) !== -1;
-  }, a = ua, r = {
+function tu(e) {
+  const t = e.regex, n = (S, { after: P }) => {
+    const K = "</" + S[0].slice(1);
+    return S.input.indexOf(K, P) !== -1;
+  }, a = qa, r = {
     begin: "<>",
     end: "</>"
   }, i = /<[A-Za-z0-9\\._:-]+\s*\/>/, o = {
@@ -5554,37 +6011,37 @@ function pc(e) {
      * @param {RegExpMatchArray} match
      * @param {CallbackResponse} response
      */
-    isTrulyOpeningTag: (D, N) => {
-      const J = D[0].length + D.index, H = D.input[J];
+    isTrulyOpeningTag: (S, P) => {
+      const K = S[0].length + S.index, ee = S.input[K];
       if (
         // HTML should not include another raw `<` inside a tag
         // nested type?
         // `<Array<Array<number>>`, etc.
-        H === "<" || // the , gives away that this is not HTML
+        ee === "<" || // the , gives away that this is not HTML
         // `<T, A extends keyof T, V>`
-        H === ","
+        ee === ","
       ) {
-        N.ignoreMatch();
+        P.ignoreMatch();
         return;
       }
-      H === ">" && (n(D, { after: J }) || N.ignoreMatch());
-      let V;
-      const ue = D.input.substring(J);
-      if (V = ue.match(/^\s*=/)) {
-        N.ignoreMatch();
+      ee === ">" && (n(S, { after: K }) || P.ignoreMatch());
+      let W;
+      const oe = S.input.substring(K);
+      if (W = oe.match(/^\s*=/)) {
+        P.ignoreMatch();
         return;
       }
-      if ((V = ue.match(/^\s+extends\s+/)) && V.index === 0) {
-        N.ignoreMatch();
+      if ((W = oe.match(/^\s+extends\s+/)) && W.index === 0) {
+        P.ignoreMatch();
         return;
       }
     }
   }, s = {
-    $pattern: ua,
-    keyword: cc,
-    literal: uc,
-    built_in: hc,
-    "variable.language": dc
+    $pattern: qa,
+    keyword: Yc,
+    literal: Vc,
+    built_in: eu,
+    "variable.language": Qc
   }, c = "[0-9](_?[0-9])*", u = `\\.(${c})`, p = "0|[1-9](_?[0-9])*|0[0-7]*[89][0-9]*", d = {
     className: "number",
     variants: [
@@ -5602,7 +6059,7 @@ function pc(e) {
       { begin: "\\b0[0-7]+n?\\b" }
     ],
     relevance: 0
-  }, f = {
+  }, g = {
     className: "subst",
     begin: "\\$\\{",
     end: "\\}",
@@ -5617,7 +6074,7 @@ function pc(e) {
       returnEnd: !1,
       contains: [
         e.BACKSLASH_ESCAPE,
-        f
+        g
       ],
       subLanguage: "xml"
     }
@@ -5629,11 +6086,11 @@ function pc(e) {
       returnEnd: !1,
       contains: [
         e.BACKSLASH_ESCAPE,
-        f
+        g
       ],
       subLanguage: "css"
     }
-  }, x = {
+  }, z = {
     begin: ".?gql`",
     end: "",
     starts: {
@@ -5641,19 +6098,19 @@ function pc(e) {
       returnEnd: !1,
       contains: [
         e.BACKSLASH_ESCAPE,
-        f
+        g
       ],
       subLanguage: "graphql"
     }
-  }, k = {
+  }, v = {
     className: "string",
     begin: "`",
     end: "`",
     contains: [
       e.BACKSLASH_ESCAPE,
-      f
+      g
     ]
-  }, q = {
+  }, _ = {
     className: "comment",
     variants: [
       e.COMMENT(
@@ -5703,8 +6160,8 @@ function pc(e) {
     e.QUOTE_STRING_MODE,
     m,
     h,
-    x,
-    k,
+    z,
+    v,
     // Skip numbers when they are part of a variable name
     { match: /\$\d+/ },
     d
@@ -5712,7 +6169,7 @@ function pc(e) {
     // See https://github.com/highlightjs/highlight.js/issues/3288
     // hljs.REGEXP_MODE
   ];
-  f.contains = w.concat({
+  g.contains = w.concat({
     // we need to pair up {} inside our subst to prevent
     // it from ending too early by matching another }
     begin: /\{/,
@@ -5722,15 +6179,15 @@ function pc(e) {
       "self"
     ].concat(w)
   });
-  const _ = [].concat(q, f.contains), E = _.concat([
+  const q = [].concat(_, g.contains), R = q.concat([
     // eat recursive parens in sub expressions
     {
       begin: /(\s*)\(/,
       end: /\)/,
       keywords: s,
-      contains: ["self"].concat(_)
+      contains: ["self"].concat(q)
     }
-  ]), b = {
+  ]), k = {
     className: "params",
     // convert this to negative lookbehind in v12
     begin: /(\s*)\(/,
@@ -5739,8 +6196,8 @@ function pc(e) {
     excludeBegin: !0,
     excludeEnd: !0,
     keywords: s,
-    contains: E
-  }, M = {
+    contains: R
+  }, N = {
     variants: [
       // class Car extends vehicle
       {
@@ -5773,7 +6230,7 @@ function pc(e) {
         }
       }
     ]
-  }, y = {
+  }, C = {
     relevance: 0,
     match: t.either(
       // Hard coded exceptions
@@ -5793,11 +6250,11 @@ function pc(e) {
     keywords: {
       _: [
         // se we still get relevance credit for JS library classes
-        ...Cr,
-        ...Nr
+        ...Wr,
+        ...Hr
       ]
     }
-  }, T = {
+  }, D = {
     label: "use_strict",
     className: "meta",
     relevance: 10,
@@ -5825,30 +6282,30 @@ function pc(e) {
       3: "title.function"
     },
     label: "func.def",
-    contains: [b],
+    contains: [k],
     illegal: /%/
   }, B = {
     relevance: 0,
     match: /\b[A-Z][A-Z_0-9]+\b/,
     className: "variable.constant"
   };
-  function Y(D) {
-    return t.concat("(?!", D.join("|"), ")");
+  function V(S) {
+    return t.concat("(?!", S.join("|"), ")");
   }
   const Z = {
     match: t.concat(
       /\b/,
-      Y([
-        ...Ar,
+      V([
+        ...Kr,
         "super",
         "import"
-      ].map((D) => `${D}\\s*\\(`)),
+      ].map((S) => `${S}\\s*\\(`)),
       a,
       t.lookahead(/\s*\(/)
     ),
     className: "title.function",
     relevance: 0
-  }, ne = {
+  }, se = {
     begin: t.concat(/\./, t.lookahead(
       t.concat(a, /(?![0-9A-Za-z$_(])/)
     )),
@@ -5857,7 +6314,7 @@ function pc(e) {
     keywords: "prototype",
     className: "property",
     relevance: 0
-  }, P = {
+  }, J = {
     match: [
       /get|set/,
       /\s+/,
@@ -5873,9 +6330,9 @@ function pc(e) {
         // eat to avoid empty params
         begin: /\(\)/
       },
-      b
+      k
     ]
-  }, R = "(\\([^()]*(\\([^()]*(\\([^()]*\\)[^()]*)*\\)[^()]*)*\\)|" + e.UNDERSCORE_IDENT_RE + ")\\s*=>", L = {
+  }, E = "(\\([^()]*(\\([^()]*(\\([^()]*\\)[^()]*)*\\)[^()]*)*\\)|" + e.UNDERSCORE_IDENT_RE + ")\\s*=>", O = {
     match: [
       /const|var|let/,
       /\s+/,
@@ -5884,7 +6341,7 @@ function pc(e) {
       /=\s*/,
       /(async\s*)?/,
       // async is optional
-      t.lookahead(R)
+      t.lookahead(E)
     ],
     keywords: "async",
     className: {
@@ -5892,7 +6349,7 @@ function pc(e) {
       3: "title.function"
     },
     contains: [
-      b
+      k
     ]
   };
   return {
@@ -5900,7 +6357,7 @@ function pc(e) {
     aliases: ["js", "jsx", "mjs", "cjs"],
     keywords: s,
     // this will be extended by TypeScript
-    exports: { PARAMS_CONTAINS: E, CLASS_REFERENCE: y },
+    exports: { PARAMS_CONTAINS: R, CLASS_REFERENCE: C },
     illegal: /#(?![$_A-z])/,
     contains: [
       e.SHEBANG({
@@ -5908,38 +6365,38 @@ function pc(e) {
         binary: "node",
         relevance: 5
       }),
-      T,
+      D,
       e.APOS_STRING_MODE,
       e.QUOTE_STRING_MODE,
       m,
       h,
-      x,
-      k,
-      q,
+      z,
+      v,
+      _,
       // Skip numbers when they are part of a variable name
       { match: /\$\d+/ },
       d,
-      y,
+      C,
       {
         scope: "attr",
         match: a + t.lookahead(":"),
         relevance: 0
       },
-      L,
+      O,
       {
         // "value" container
         begin: "(" + e.RE_STARTERS_RE + "|\\b(case|return|throw)\\b)\\s*",
         keywords: "return throw case",
         relevance: 0,
         contains: [
-          q,
+          _,
           e.REGEXP_MODE,
           {
             className: "function",
             // we have to count the parens to make sure we actually have the
             // correct bounding ( ) before the =>.  There could be any number of
             // sub-expressions inside also surrounded by parens.
-            begin: R,
+            begin: E,
             returnBegin: !0,
             end: "\\s*=>",
             contains: [
@@ -5961,7 +6418,7 @@ function pc(e) {
                     excludeBegin: !0,
                     excludeEnd: !0,
                     keywords: s,
-                    contains: E
+                    contains: R
                   }
                 ]
               }
@@ -6016,7 +6473,7 @@ function pc(e) {
         returnBegin: !0,
         label: "func.def",
         contains: [
-          b,
+          k,
           e.inherit(e.TITLE_MODE, { begin: a, className: "title.function" })
         ]
       },
@@ -6025,7 +6482,7 @@ function pc(e) {
         match: /\.\.\./,
         relevance: 0
       },
-      ne,
+      se,
       // hack: prevents detection of keywords in some circumstances
       // .keyword()
       // $keyword = x
@@ -6036,12 +6493,12 @@ function pc(e) {
       {
         match: [/\bconstructor(?=\s*\()/],
         className: { 1: "title.function" },
-        contains: [b]
+        contains: [k]
       },
       Z,
       B,
-      M,
-      P,
+      N,
+      J,
       {
         match: /\$[(.]/
         // relevance booster for a pattern common to JS libs: `$(something)` and `$.something`
@@ -6049,7 +6506,7 @@ function pc(e) {
     ]
   };
 }
-const Tt = "[A-Za-z$_][0-9A-Za-z$_]*", Dr = [
+const It = "[A-Za-z$_][0-9A-Za-z$_]*", Zr = [
   "as",
   // for exports
   "in",
@@ -6094,14 +6551,14 @@ const Tt = "[A-Za-z$_][0-9A-Za-z$_]*", Dr = [
   "extends",
   // It's reached stage 3, which is "recommended for implementation":
   "using"
-], Sr = [
+], Gr = [
   "true",
   "false",
   "null",
   "undefined",
   "NaN",
   "Infinity"
-], Tr = [
+], Xr = [
   // Fundamental objects
   "Object",
   "Function",
@@ -6151,7 +6608,7 @@ const Tt = "[A-Za-z$_][0-9A-Za-z$_]*", Dr = [
   "Intl",
   // WebAssembly
   "WebAssembly"
-], Fr = [
+], Yr = [
   "Error",
   "EvalError",
   "InternalError",
@@ -6160,7 +6617,7 @@ const Tt = "[A-Za-z$_][0-9A-Za-z$_]*", Dr = [
   "SyntaxError",
   "TypeError",
   "URIError"
-], Mr = [
+], Vr = [
   "setInterval",
   "setTimeout",
   "clearInterval",
@@ -6178,7 +6635,7 @@ const Tt = "[A-Za-z$_][0-9A-Za-z$_]*", Dr = [
   "encodeURIComponent",
   "escape",
   "unescape"
-], Ir = [
+], Qr = [
   "arguments",
   "this",
   "super",
@@ -6190,16 +6647,16 @@ const Tt = "[A-Za-z$_][0-9A-Za-z$_]*", Dr = [
   "module",
   "global"
   // Node.js
-], Or = [].concat(
-  Mr,
-  Tr,
-  Fr
+], ei = [].concat(
+  Vr,
+  Xr,
+  Yr
 );
-function fc(e) {
-  const t = e.regex, n = (D, { after: N }) => {
-    const J = "</" + D[0].slice(1);
-    return D.input.indexOf(J, N) !== -1;
-  }, a = Tt, r = {
+function nu(e) {
+  const t = e.regex, n = (S, { after: P }) => {
+    const K = "</" + S[0].slice(1);
+    return S.input.indexOf(K, P) !== -1;
+  }, a = It, r = {
     begin: "<>",
     end: "</>"
   }, i = /<[A-Za-z0-9\\._:-]+\s*\/>/, o = {
@@ -6209,37 +6666,37 @@ function fc(e) {
      * @param {RegExpMatchArray} match
      * @param {CallbackResponse} response
      */
-    isTrulyOpeningTag: (D, N) => {
-      const J = D[0].length + D.index, H = D.input[J];
+    isTrulyOpeningTag: (S, P) => {
+      const K = S[0].length + S.index, ee = S.input[K];
       if (
         // HTML should not include another raw `<` inside a tag
         // nested type?
         // `<Array<Array<number>>`, etc.
-        H === "<" || // the , gives away that this is not HTML
+        ee === "<" || // the , gives away that this is not HTML
         // `<T, A extends keyof T, V>`
-        H === ","
+        ee === ","
       ) {
-        N.ignoreMatch();
+        P.ignoreMatch();
         return;
       }
-      H === ">" && (n(D, { after: J }) || N.ignoreMatch());
-      let V;
-      const ue = D.input.substring(J);
-      if (V = ue.match(/^\s*=/)) {
-        N.ignoreMatch();
+      ee === ">" && (n(S, { after: K }) || P.ignoreMatch());
+      let W;
+      const oe = S.input.substring(K);
+      if (W = oe.match(/^\s*=/)) {
+        P.ignoreMatch();
         return;
       }
-      if ((V = ue.match(/^\s+extends\s+/)) && V.index === 0) {
-        N.ignoreMatch();
+      if ((W = oe.match(/^\s+extends\s+/)) && W.index === 0) {
+        P.ignoreMatch();
         return;
       }
     }
   }, s = {
-    $pattern: Tt,
-    keyword: Dr,
-    literal: Sr,
-    built_in: Or,
-    "variable.language": Ir
+    $pattern: It,
+    keyword: Zr,
+    literal: Gr,
+    built_in: ei,
+    "variable.language": Qr
   }, c = "[0-9](_?[0-9])*", u = `\\.(${c})`, p = "0|[1-9](_?[0-9])*|0[0-7]*[89][0-9]*", d = {
     className: "number",
     variants: [
@@ -6257,7 +6714,7 @@ function fc(e) {
       { begin: "\\b0[0-7]+n?\\b" }
     ],
     relevance: 0
-  }, f = {
+  }, g = {
     className: "subst",
     begin: "\\$\\{",
     end: "\\}",
@@ -6272,7 +6729,7 @@ function fc(e) {
       returnEnd: !1,
       contains: [
         e.BACKSLASH_ESCAPE,
-        f
+        g
       ],
       subLanguage: "xml"
     }
@@ -6284,11 +6741,11 @@ function fc(e) {
       returnEnd: !1,
       contains: [
         e.BACKSLASH_ESCAPE,
-        f
+        g
       ],
       subLanguage: "css"
     }
-  }, x = {
+  }, z = {
     begin: ".?gql`",
     end: "",
     starts: {
@@ -6296,19 +6753,19 @@ function fc(e) {
       returnEnd: !1,
       contains: [
         e.BACKSLASH_ESCAPE,
-        f
+        g
       ],
       subLanguage: "graphql"
     }
-  }, k = {
+  }, v = {
     className: "string",
     begin: "`",
     end: "`",
     contains: [
       e.BACKSLASH_ESCAPE,
-      f
+      g
     ]
-  }, q = {
+  }, _ = {
     className: "comment",
     variants: [
       e.COMMENT(
@@ -6358,8 +6815,8 @@ function fc(e) {
     e.QUOTE_STRING_MODE,
     m,
     h,
-    x,
-    k,
+    z,
+    v,
     // Skip numbers when they are part of a variable name
     { match: /\$\d+/ },
     d
@@ -6367,7 +6824,7 @@ function fc(e) {
     // See https://github.com/highlightjs/highlight.js/issues/3288
     // hljs.REGEXP_MODE
   ];
-  f.contains = w.concat({
+  g.contains = w.concat({
     // we need to pair up {} inside our subst to prevent
     // it from ending too early by matching another }
     begin: /\{/,
@@ -6377,15 +6834,15 @@ function fc(e) {
       "self"
     ].concat(w)
   });
-  const _ = [].concat(q, f.contains), E = _.concat([
+  const q = [].concat(_, g.contains), R = q.concat([
     // eat recursive parens in sub expressions
     {
       begin: /(\s*)\(/,
       end: /\)/,
       keywords: s,
-      contains: ["self"].concat(_)
+      contains: ["self"].concat(q)
     }
-  ]), b = {
+  ]), k = {
     className: "params",
     // convert this to negative lookbehind in v12
     begin: /(\s*)\(/,
@@ -6394,8 +6851,8 @@ function fc(e) {
     excludeBegin: !0,
     excludeEnd: !0,
     keywords: s,
-    contains: E
-  }, M = {
+    contains: R
+  }, N = {
     variants: [
       // class Car extends vehicle
       {
@@ -6428,7 +6885,7 @@ function fc(e) {
         }
       }
     ]
-  }, y = {
+  }, C = {
     relevance: 0,
     match: t.either(
       // Hard coded exceptions
@@ -6448,11 +6905,11 @@ function fc(e) {
     keywords: {
       _: [
         // se we still get relevance credit for JS library classes
-        ...Tr,
-        ...Fr
+        ...Xr,
+        ...Yr
       ]
     }
-  }, T = {
+  }, D = {
     label: "use_strict",
     className: "meta",
     relevance: 10,
@@ -6480,30 +6937,30 @@ function fc(e) {
       3: "title.function"
     },
     label: "func.def",
-    contains: [b],
+    contains: [k],
     illegal: /%/
   }, B = {
     relevance: 0,
     match: /\b[A-Z][A-Z_0-9]+\b/,
     className: "variable.constant"
   };
-  function Y(D) {
-    return t.concat("(?!", D.join("|"), ")");
+  function V(S) {
+    return t.concat("(?!", S.join("|"), ")");
   }
   const Z = {
     match: t.concat(
       /\b/,
-      Y([
-        ...Mr,
+      V([
+        ...Vr,
         "super",
         "import"
-      ].map((D) => `${D}\\s*\\(`)),
+      ].map((S) => `${S}\\s*\\(`)),
       a,
       t.lookahead(/\s*\(/)
     ),
     className: "title.function",
     relevance: 0
-  }, ne = {
+  }, se = {
     begin: t.concat(/\./, t.lookahead(
       t.concat(a, /(?![0-9A-Za-z$_(])/)
     )),
@@ -6512,7 +6969,7 @@ function fc(e) {
     keywords: "prototype",
     className: "property",
     relevance: 0
-  }, P = {
+  }, J = {
     match: [
       /get|set/,
       /\s+/,
@@ -6528,9 +6985,9 @@ function fc(e) {
         // eat to avoid empty params
         begin: /\(\)/
       },
-      b
+      k
     ]
-  }, R = "(\\([^()]*(\\([^()]*(\\([^()]*\\)[^()]*)*\\)[^()]*)*\\)|" + e.UNDERSCORE_IDENT_RE + ")\\s*=>", L = {
+  }, E = "(\\([^()]*(\\([^()]*(\\([^()]*\\)[^()]*)*\\)[^()]*)*\\)|" + e.UNDERSCORE_IDENT_RE + ")\\s*=>", O = {
     match: [
       /const|var|let/,
       /\s+/,
@@ -6539,7 +6996,7 @@ function fc(e) {
       /=\s*/,
       /(async\s*)?/,
       // async is optional
-      t.lookahead(R)
+      t.lookahead(E)
     ],
     keywords: "async",
     className: {
@@ -6547,7 +7004,7 @@ function fc(e) {
       3: "title.function"
     },
     contains: [
-      b
+      k
     ]
   };
   return {
@@ -6555,7 +7012,7 @@ function fc(e) {
     aliases: ["js", "jsx", "mjs", "cjs"],
     keywords: s,
     // this will be extended by TypeScript
-    exports: { PARAMS_CONTAINS: E, CLASS_REFERENCE: y },
+    exports: { PARAMS_CONTAINS: R, CLASS_REFERENCE: C },
     illegal: /#(?![$_A-z])/,
     contains: [
       e.SHEBANG({
@@ -6563,38 +7020,38 @@ function fc(e) {
         binary: "node",
         relevance: 5
       }),
-      T,
+      D,
       e.APOS_STRING_MODE,
       e.QUOTE_STRING_MODE,
       m,
       h,
-      x,
-      k,
-      q,
+      z,
+      v,
+      _,
       // Skip numbers when they are part of a variable name
       { match: /\$\d+/ },
       d,
-      y,
+      C,
       {
         scope: "attr",
         match: a + t.lookahead(":"),
         relevance: 0
       },
-      L,
+      O,
       {
         // "value" container
         begin: "(" + e.RE_STARTERS_RE + "|\\b(case|return|throw)\\b)\\s*",
         keywords: "return throw case",
         relevance: 0,
         contains: [
-          q,
+          _,
           e.REGEXP_MODE,
           {
             className: "function",
             // we have to count the parens to make sure we actually have the
             // correct bounding ( ) before the =>.  There could be any number of
             // sub-expressions inside also surrounded by parens.
-            begin: R,
+            begin: E,
             returnBegin: !0,
             end: "\\s*=>",
             contains: [
@@ -6616,7 +7073,7 @@ function fc(e) {
                     excludeBegin: !0,
                     excludeEnd: !0,
                     keywords: s,
-                    contains: E
+                    contains: R
                   }
                 ]
               }
@@ -6671,7 +7128,7 @@ function fc(e) {
         returnBegin: !0,
         label: "func.def",
         contains: [
-          b,
+          k,
           e.inherit(e.TITLE_MODE, { begin: a, className: "title.function" })
         ]
       },
@@ -6680,7 +7137,7 @@ function fc(e) {
         match: /\.\.\./,
         relevance: 0
       },
-      ne,
+      se,
       // hack: prevents detection of keywords in some circumstances
       // .keyword()
       // $keyword = x
@@ -6691,12 +7148,12 @@ function fc(e) {
       {
         match: [/\bconstructor(?=\s*\()/],
         className: { 1: "title.function" },
-        contains: [b]
+        contains: [k]
       },
       Z,
       B,
-      M,
-      P,
+      N,
+      J,
       {
         match: /\$[(.]/
         // relevance booster for a pattern common to JS libs: `$(something)` and `$.something`
@@ -6704,8 +7161,8 @@ function fc(e) {
     ]
   };
 }
-function gc(e) {
-  const t = e.regex, n = fc(e), a = Tt, r = [
+function au(e) {
+  const t = e.regex, n = nu(e), a = It, r = [
     "any",
     "void",
     "number",
@@ -6754,30 +7211,30 @@ function gc(e) {
     "override",
     "satisfies"
   ], u = {
-    $pattern: Tt,
-    keyword: Dr.concat(c),
-    literal: Sr,
-    built_in: Or.concat(r),
-    "variable.language": Ir
+    $pattern: It,
+    keyword: Zr.concat(c),
+    literal: Gr,
+    built_in: ei.concat(r),
+    "variable.language": Qr
   }, p = {
     className: "meta",
     begin: "@" + a
-  }, d = (x, k, v) => {
-    const q = x.contains.findIndex((w) => w.label === k);
-    if (q === -1)
+  }, d = (z, v, x) => {
+    const _ = z.contains.findIndex((w) => w.label === v);
+    if (_ === -1)
       throw new Error("can not find mode to replace");
-    x.contains.splice(q, 1, v);
+    z.contains.splice(_, 1, x);
   };
   Object.assign(n.keywords, u), n.exports.PARAMS_CONTAINS.push(p);
-  const f = n.contains.find((x) => x.scope === "attr"), m = Object.assign(
+  const g = n.contains.find((z) => z.scope === "attr"), m = Object.assign(
     {},
-    f,
+    g,
     { match: t.concat(a, t.lookahead(/\s*\?:/)) }
   );
   n.exports.PARAMS_CONTAINS.push([
     n.exports.CLASS_REFERENCE,
     // class reference for highlighting the params types
-    f,
+    g,
     // highlight the params key
     m
     // Added for optional property assignment highlighting
@@ -6788,7 +7245,7 @@ function gc(e) {
     m
     // Added for optional property assignment highlighting
   ]), d(n, "shebang", e.SHEBANG()), d(n, "use_strict", s);
-  const h = n.contains.find((x) => x.label === "func.def");
+  const h = n.contains.find((z) => z.label === "func.def");
   return h.relevance = 0, Object.assign(n, {
     name: "TypeScript",
     aliases: [
@@ -6799,7 +7256,7 @@ function gc(e) {
     ]
   }), n;
 }
-function mc(e) {
+function ru(e) {
   const t = {
     className: "attr",
     begin: /"(\\.|[^\\"\r\n])*"(?=\s*:)/,
@@ -6834,7 +7291,7 @@ function mc(e) {
     illegal: "\\S"
   };
 }
-const bc = (e) => ({
+const iu = (e) => ({
   IMPORTANT: {
     scope: "meta",
     begin: "!important"
@@ -6867,7 +7324,7 @@ const bc = (e) => ({
     className: "attr",
     begin: /--[A-Za-z_][A-Za-z0-9_-]*/
   }
-}), vc = [
+}), su = [
   "a",
   "abbr",
   "address",
@@ -6945,7 +7402,7 @@ const bc = (e) => ({
   "ul",
   "var",
   "video"
-], zc = [
+], ou = [
   "defs",
   "g",
   "marker",
@@ -6987,10 +7444,10 @@ const bc = (e) => ({
   "tspan",
   "foreignObject",
   "clipPath"
-], kc = [
-  ...vc,
-  ...zc
-], xc = [
+], lu = [
+  ...su,
+  ...ou
+], cu = [
   "any-hover",
   "any-pointer",
   "aspect-ratio",
@@ -7025,7 +7482,7 @@ const bc = (e) => ({
   "max-width",
   "min-height",
   "max-height"
-].sort().reverse(), wc = [
+].sort().reverse(), uu = [
   "active",
   "any-link",
   "blank",
@@ -7099,7 +7556,7 @@ const bc = (e) => ({
   "visited",
   "where"
   // where()
-].sort().reverse(), qc = [
+].sort().reverse(), du = [
   "after",
   "backdrop",
   "before",
@@ -7114,7 +7571,7 @@ const bc = (e) => ({
   "selection",
   "slotted",
   "spelling-error"
-].sort().reverse(), _c = [
+].sort().reverse(), hu = [
   "accent-color",
   "align-content",
   "align-items",
@@ -7631,8 +8088,8 @@ const bc = (e) => ({
   "z-index",
   "zoom"
 ].sort().reverse();
-function yc(e) {
-  const t = e.regex, n = bc(e), a = { begin: /-(webkit|moz|ms|o)-(?=[a-z])/ }, r = "and or not only", i = /@-?\w[\w]*(-\w+)*/, o = "[a-zA-Z-][a-zA-Z0-9_-]*", s = [
+function pu(e) {
+  const t = e.regex, n = iu(e), a = { begin: /-(webkit|moz|ms|o)-(?=[a-z])/ }, r = "and or not only", i = /@-?\w[\w]*(-\w+)*/, o = "[a-zA-Z-][a-zA-Z0-9_-]*", s = [
     e.APOS_STRING_MODE,
     e.QUOTE_STRING_MODE
   ];
@@ -7666,8 +8123,8 @@ function yc(e) {
       {
         className: "selector-pseudo",
         variants: [
-          { begin: ":(" + wc.join("|") + ")" },
-          { begin: ":(:)?(" + qc.join("|") + ")" }
+          { begin: ":(" + uu.join("|") + ")" },
+          { begin: ":(:)?(" + du.join("|") + ")" }
         ]
       },
       // we may actually need this (12/2020)
@@ -7679,7 +8136,7 @@ function yc(e) {
       n.CSS_VARIABLE,
       {
         className: "attribute",
-        begin: "\\b(" + _c.join("|") + ")\\b"
+        begin: "\\b(" + hu.join("|") + ")\\b"
       },
       // attribute values
       {
@@ -7734,7 +8191,7 @@ function yc(e) {
             keywords: {
               $pattern: /[a-z-]+/,
               keyword: r,
-              attribute: xc.join(" ")
+              attribute: cu.join(" ")
             },
             contains: [
               {
@@ -7749,12 +8206,12 @@ function yc(e) {
       },
       {
         className: "selector-tag",
-        begin: "\\b(" + kc.join("|") + ")\\b"
+        begin: "\\b(" + lu.join("|") + ")\\b"
       }
     ]
   };
 }
-function Ec(e) {
+function fu(e) {
   const t = e.regex, n = t.concat(/[\p{L}_]/u, t.optional(/[\p{L}0-9_.-]*:/u), /[\p{L}0-9_.-]*/u), a = /[\p{L}0-9._:-]+/u, r = {
     className: "symbol",
     begin: /&[a-z]+;|&#[0-9]+;|&#x[a-f0-9]+;/
@@ -7970,7 +8427,7 @@ function Ec(e) {
     ]
   };
 }
-function Rc(e) {
+function gu(e) {
   const t = e.regex, n = new RegExp("[\\p{XID_Start}_]\\p{XID_Continue}*", "u"), a = [
     "and",
     "as",
@@ -8196,7 +8653,7 @@ function Rc(e) {
       e.APOS_STRING_MODE,
       e.QUOTE_STRING_MODE
     ]
-  }, f = "[0-9](_?[0-9])*", m = `(\\b(${f}))?\\.(${f})|\\b(${f})\\.`, h = `\\b|${a.join("|")}`, x = {
+  }, g = "[0-9](_?[0-9])*", m = `(\\b(${g}))?\\.(${g})|\\b(${g})\\.`, h = `\\b|${a.join("|")}`, z = {
     className: "number",
     relevance: 0,
     variants: [
@@ -8211,7 +8668,7 @@ function Rc(e) {
       // because both MUST contain a decimal point and so cannot be confused with
       // the interior part of an identifier
       {
-        begin: `(\\b(${f})|(${m}))[eE][+-]?(${f})[jJ]?(?=${h})`
+        begin: `(\\b(${g})|(${m}))[eE][+-]?(${g})[jJ]?(?=${h})`
       },
       {
         begin: `(${m})[jJ]?`
@@ -8237,10 +8694,10 @@ function Rc(e) {
       // imagnumber (digitpart-based)
       // https://docs.python.org/3.9/reference/lexical_analysis.html#imaginary-literals
       {
-        begin: `\\b(${f})[jJ](?=${h})`
+        begin: `\\b(${g})[jJ](?=${h})`
       }
     ]
-  }, k = {
+  }, v = {
     className: "comment",
     begin: t.lookahead(/# type:/),
     end: /$/,
@@ -8257,7 +8714,7 @@ function Rc(e) {
         endsWithParent: !0
       }
     ]
-  }, v = {
+  }, x = {
     className: "params",
     variants: [
       // Exclude params in functions without params
@@ -8275,7 +8732,7 @@ function Rc(e) {
         contains: [
           "self",
           c,
-          x,
+          z,
           d,
           e.HASH_COMMENT_MODE
         ]
@@ -8284,7 +8741,7 @@ function Rc(e) {
   };
   return u.contains = [
     d,
-    x,
+    z,
     c
   ], {
     name: "Python",
@@ -8298,7 +8755,7 @@ function Rc(e) {
     illegal: /(<\/|\?)|=>/,
     contains: [
       c,
-      x,
+      z,
       {
         // very common convention
         scope: "variable.language",
@@ -8312,7 +8769,7 @@ function Rc(e) {
       },
       { match: /\bor\b/, scope: "keyword" },
       d,
-      k,
+      v,
       e.HASH_COMMENT_MODE,
       {
         match: [
@@ -8324,7 +8781,7 @@ function Rc(e) {
           1: "keyword",
           3: "title.function"
         },
-        contains: [v]
+        contains: [x]
       },
       {
         variants: [
@@ -8358,15 +8815,15 @@ function Rc(e) {
         begin: /^[\t ]*@/,
         end: /(?=#)|$/,
         contains: [
+          z,
           x,
-          v,
           d
         ]
       }
     ]
   };
 }
-function Cc(e) {
+function mu(e) {
   const t = e.regex, n = {}, a = {
     begin: /\$\{/,
     end: /\}/,
@@ -8446,7 +8903,7 @@ function Cc(e) {
       e.NUMBER_MODE,
       n
     ]
-  }, f = [
+  }, g = [
     "fish",
     "bash",
     "zsh",
@@ -8457,7 +8914,7 @@ function Cc(e) {
     "dash",
     "scsh"
   ], m = e.SHEBANG({
-    binary: `(${f.join("|")})`,
+    binary: `(${g.join("|")})`,
     relevance: 10
   }), h = {
     className: "function",
@@ -8465,7 +8922,7 @@ function Cc(e) {
     returnBegin: !0,
     contains: [e.inherit(e.TITLE_MODE, { begin: /\w[\w\d_]*/ })],
     relevance: 0
-  }, x = [
+  }, z = [
     "if",
     "then",
     "else",
@@ -8483,10 +8940,10 @@ function Cc(e) {
     "coproc",
     "function",
     "select"
-  ], k = [
+  ], v = [
     "true",
     "false"
-  ], v = { match: /(\/[a-z._-]+)+/ }, q = [
+  ], x = { match: /(\/[a-z._-]+)+/ }, _ = [
     "break",
     "cd",
     "continue",
@@ -8528,7 +8985,7 @@ function Cc(e) {
     "typeset",
     "ulimit",
     "unalias"
-  ], _ = [
+  ], q = [
     "autoload",
     "bg",
     "bindkey",
@@ -8597,7 +9054,7 @@ function Cc(e) {
     "zsocket",
     "zstyle",
     "ztcp"
-  ], E = [
+  ], R = [
     "chcon",
     "chgrp",
     "chown",
@@ -8710,16 +9167,16 @@ function Cc(e) {
     ],
     keywords: {
       $pattern: /\b[a-z][a-z0-9._-]+\b/,
-      keyword: x,
-      literal: k,
+      keyword: z,
+      literal: v,
       built_in: [
-        ...q,
+        ..._,
         ...w,
         // Shell modifiers
         "set",
         "shopt",
-        ..._,
-        ...E
+        ...q,
+        ...R
       ]
     },
     contains: [
@@ -8731,7 +9188,7 @@ function Cc(e) {
       d,
       i,
       o,
-      v,
+      x,
       s,
       c,
       u,
@@ -8740,7 +9197,7 @@ function Cc(e) {
     ]
   };
 }
-function Nc(e) {
+function bu(e) {
   const t = "true false yes no null", n = "[\\w#;/?:@&=+$,.~*'()[\\]]+", a = {
     className: "attr",
     variants: [
@@ -8811,7 +9268,7 @@ function Nc(e) {
       end: /"/
     },
     { begin: /[^\s,{}[\]]+/ }
-  ] }), f = {
+  ] }), g = {
     className: "number",
     begin: "\\b" + "[0-9]{4}(-[0-9][0-9]){0,2}" + "([Tt \\t][0-9][0-9]?(:[0-9][0-9]){2})?" + "(\\.[0-9]*)?" + "([ \\t])*(Z|[-+][0-9][0-9]?(:[0-9][0-9])?)?" + "\\b"
   }, m = {
@@ -8826,13 +9283,13 @@ function Nc(e) {
     contains: [m],
     illegal: "\\n",
     relevance: 0
-  }, x = {
+  }, z = {
     begin: "\\[",
     end: "\\]",
     contains: [m],
     illegal: "\\n",
     relevance: 0
-  }, k = [
+  }, v = [
     a,
     {
       className: "meta",
@@ -8900,7 +9357,7 @@ function Nc(e) {
       beginKeywords: t,
       keywords: { literal: t }
     },
-    f,
+    g,
     // numbers are any valid C-style number that
     // sit isolated from other words
     {
@@ -8909,18 +9366,18 @@ function Nc(e) {
       relevance: 0
     },
     h,
-    x,
+    z,
     i,
     o
-  ], v = [...k];
-  return v.pop(), v.push(s), m.contains = v, {
+  ], x = [...v];
+  return x.pop(), x.push(s), m.contains = x, {
     name: "YAML",
     case_insensitive: !0,
     aliases: ["yml"],
-    contains: k
+    contains: v
   };
 }
-function Ac(e) {
+function vu(e) {
   const t = e.regex, n = e.COMMENT("--", "$"), a = {
     scope: "string",
     variants: [
@@ -9452,7 +9909,7 @@ function Ac(e) {
     "localtime",
     "current_timestamp",
     "localtimestamp"
-  ], f = [
+  ], g = [
     "create table",
     "insert into",
     "primary key",
@@ -9472,36 +9929,36 @@ function Ac(e) {
   ], m = p, h = [
     ...u,
     ...c
-  ].filter((E) => !p.includes(E)), x = {
+  ].filter((R) => !p.includes(R)), z = {
     scope: "variable",
     match: /@[a-z0-9][a-z0-9_]*/
-  }, k = {
+  }, v = {
     scope: "operator",
     match: /[-+*/=%^~]|&&?|\|\|?|!=?|<(?:=>?|<|>)?|>[>=]?/,
     relevance: 0
-  }, v = {
+  }, x = {
     match: t.concat(/\b/, t.either(...m), /\s*\(/),
     relevance: 0,
     keywords: { built_in: m }
   };
-  function q(E) {
+  function _(R) {
     return t.concat(
       /\b/,
-      t.either(...E.map((b) => b.replace(/\s+/, "\\s+"))),
+      t.either(...R.map((k) => k.replace(/\s+/, "\\s+"))),
       /\b/
     );
   }
   const w = {
     scope: "keyword",
-    match: q(f),
+    match: _(g),
     relevance: 0
   };
-  function _(E, {
-    exceptions: b,
-    when: M
+  function q(R, {
+    exceptions: k,
+    when: N
   } = {}) {
-    const y = M;
-    return b = b || [], E.map((T) => T.match(/\|\d+$/) || b.includes(T) ? T : y(T) ? `${T}|0` : T);
+    const C = N;
+    return k = k || [], R.map((D) => D.match(/\|\d+$/) || k.includes(D) ? D : C(D) ? `${D}|0` : D);
   }
   return {
     name: "SQL",
@@ -9510,7 +9967,7 @@ function Ac(e) {
     illegal: /[{}]|<\//,
     keywords: {
       $pattern: /\b[\w\.]+/,
-      keyword: _(h, { when: (E) => E.length < 3 }),
+      keyword: q(h, { when: (R) => R.length < 3 }),
       literal: i,
       type: s,
       built_in: d
@@ -9518,21 +9975,21 @@ function Ac(e) {
     contains: [
       {
         scope: "type",
-        match: q(o)
+        match: _(o)
       },
       w,
-      v,
       x,
+      z,
       a,
       r,
       e.C_NUMBER_MODE,
       e.C_BLOCK_COMMENT_MODE,
       n,
-      k
+      v
     ]
   };
 }
-function Dc(e) {
+function zu(e) {
   const t = /* @__PURE__ */ new Map(), n = /* @__PURE__ */ new Map(), a = /* @__PURE__ */ new Map(), r = (i, o, s) => {
     const c = o.toLowerCase(), u = i.get(c);
     i.set(c, u === void 0 || (u == null ? void 0 : u.path) === s.path ? s : null);
@@ -9549,11 +10006,11 @@ function Dc(e) {
     return u === void 0 ? n.get(c) ?? null : u;
   };
 }
-const Sc = /^\[\[([^\[\]\r\n]{1,256})\]\]/;
-function Tc(e) {
+const ku = /^\[\[([^\[\]\r\n]{1,256})\]\]/;
+function xu(e) {
   e.inline.ruler.after("image", "wikilink", (t, n) => {
     if (n || t.linkLevel || !t.src.startsWith("[[", t.pos)) return !1;
-    const a = Sc.exec(t.src.slice(t.pos, Math.min(t.posMax, t.pos + 260)));
+    const a = ku.exec(t.src.slice(t.pos, Math.min(t.posMax, t.pos + 260)));
     if (!a) return !1;
     const r = a[1].indexOf("|"), i = (r < 0 ? a[1] : a[1].slice(0, r)).trim();
     if (!i) return !1;
@@ -9568,16 +10025,16 @@ function Tc(e) {
     return typeof i == "string" ? `<button type="button" class="qz-wikilink" data-note-path="${e.utils.escapeHtml(i)}">${r}</button>` : r;
   };
 }
-const cn = lc.newInstance();
-for (const [e, t] of Object.entries({ javascript: pc, typescript: gc, json: mc, css: yc, xml: Ec, python: Rc, bash: Cc, yaml: Nc, sql: Ac }))
-  cn.registerLanguage(e, t);
-const Le = new pl({ html: !1, highlight: (e, t) => e.length <= 32768 && cn.getLanguage(t) ? cn.highlight(e, { language: t, ignoreIllegals: !0 }).value : "" });
-Tc(Le);
-Le.validateLink = (e) => /^(https?:\/\/|mailto:)/i.test(e);
-Le.renderer.rules.image = (e, t) => `<span class="qz-note-image">[image: ${Le.utils.escapeHtml(e[t].content || "image")}]</span>`;
-Le.renderer.rules.link_open = (e, t, n, a, r) => (e[t].attrSet("target", "_blank"), e[t].attrSet("rel", "noopener noreferrer nofollow"), r.renderToken(e, t, n));
-Le.renderer.rules.note_task = (e, t, n, a, r) => r.renderToken(e, t, n) + " ";
-Le.core.ruler.push("note_tasks", (e) => {
+const mn = Xc.newInstance();
+for (const [e, t] of Object.entries({ javascript: tu, typescript: au, json: ru, css: pu, xml: fu, python: gu, bash: mu, yaml: bu, sql: vu }))
+  mn.registerLanguage(e, t);
+const $e = new tc({ html: !1, highlight: (e, t) => e.length <= 32768 && mn.getLanguage(t) ? mn.highlight(e, { language: t, ignoreIllegals: !0 }).value : "" });
+xu($e);
+$e.validateLink = (e) => /^(https?:\/\/|mailto:)/i.test(e);
+$e.renderer.rules.image = (e, t) => `<span class="qz-note-image">[image: ${$e.utils.escapeHtml(e[t].content || "image")}]</span>`;
+$e.renderer.rules.link_open = (e, t, n, a, r) => (e[t].attrSet("target", "_blank"), e[t].attrSet("rel", "noopener noreferrer nofollow"), r.renderToken(e, t, n));
+$e.renderer.rules.note_task = (e, t, n, a, r) => r.renderToken(e, t, n) + " ";
+$e.core.ruler.push("note_tasks", (e) => {
   const { tokens: t, env: n } = e, a = typeof n.lineOffset == "number" ? n.lineOffset : 0, r = e.src.split(`
 `);
   for (let i = 0; i < t.length; i++) {
@@ -9585,42 +10042,42 @@ Le.core.ruler.push("note_tasks", (e) => {
     if (o.type !== "list_item_open" || !o.map) continue;
     const s = o.map[0], c = /^[ \t]*- \[([ x])\] (.*)$/.exec(r[s] || "");
     if (!c) continue;
-    const u = t[i + 1], p = t[i + 2], d = p == null ? void 0 : p.children, f = d == null ? void 0 : d[0], m = `[${c[1]}]`;
-    if ((u == null ? void 0 : u.type) !== "paragraph_open" || (p == null ? void 0 : p.type) !== "inline" || !d || (f == null ? void 0 : f.type) !== "text" || f.content !== m && !f.content.startsWith(`${m} `)) continue;
+    const u = t[i + 1], p = t[i + 2], d = p == null ? void 0 : p.children, g = d == null ? void 0 : d[0], m = `[${c[1]}]`;
+    if ((u == null ? void 0 : u.type) !== "paragraph_open" || (p == null ? void 0 : p.type) !== "inline" || !d || (g == null ? void 0 : g.type) !== "text" || g.content !== m && !g.content.startsWith(`${m} `)) continue;
     const h = new e.Token("note_task", "input", 0);
     h.attrSet("type", "checkbox"), h.attrSet("class", "qz-note-task-checkbox"), h.attrSet("data-note-task-line", String(s + a)), h.attrSet("aria-label", c[2].trim() || "Task"), n.editable || h.attrSet("disabled", "");
-    const x = c[1] === "x";
-    x && h.attrSet("checked", ""), o.attrJoin("class", x ? "qz-note-task qz-note-task-completed" : "qz-note-task"), f.content = f.content.slice(4);
-    const k = new e.Token("span_open", "span", 1);
-    k.attrSet("class", "qz-note-task-text"), d.unshift(h, k), d.push(new e.Token("span_close", "span", -1));
+    const z = c[1] === "x";
+    z && h.attrSet("checked", ""), o.attrJoin("class", z ? "qz-note-task qz-note-task-completed" : "qz-note-task"), g.content = g.content.slice(4);
+    const v = new e.Token("span_open", "span", 1);
+    v.attrSet("class", "qz-note-task-text"), d.unshift(h, v), d.push(new e.Token("span_close", "span", -1));
   }
 });
-function Fc(e, t, n = {}) {
+function wu(e, t, n = {}) {
   let a = e, r = 0;
   const i = /^---[ \t]*\n/.exec(e);
   if (i) {
     const p = /^---[ \t]*(?:\n|$)/gm;
     p.lastIndex = i[0].length, p.test(e) && (r = (e.slice(0, p.lastIndex).match(/\n/g) || []).length, a = e.slice(p.lastIndex));
   }
-  const o = { resolveWikilink: t, editable: n.editable === !0, lineOffset: r }, s = Le.parse(a, o), c = a.split(`
+  const o = { resolveWikilink: t, editable: n.editable === !0, lineOffset: r }, s = $e.parse(a, o), c = a.split(`
 `), u = [];
   for (let p = 0; p < s.length; ) {
-    const d = p, f = s[p++];
-    if (f.nesting === 1) {
-      let x = 1;
-      for (; p < s.length && x > 0; ) x += s[p++].nesting;
+    const d = p, g = s[p++];
+    if (g.nesting === 1) {
+      let z = 1;
+      for (; p < s.length && z > 0; ) z += s[p++].nesting;
     }
-    const m = f.map, h = { html: Le.renderer.render(s.slice(d, p), Le.options, o) };
+    const m = g.map, h = { html: $e.renderer.render(s.slice(d, p), $e.options, o) };
     if (m) {
-      let x = m[1];
-      for (; x > m[0] + 1 && /^[ \t]*$/.test(c[x - 1] ?? ""); ) x--;
-      h.start = m[0] + r, h.end = x + r;
+      let z = m[1];
+      for (; z > m[0] + 1 && /^[ \t]*$/.test(c[z - 1] ?? ""); ) z--;
+      h.start = m[0] + r, h.end = z + r;
     }
     u.push(h);
   }
   return u;
 }
-function Mc(e) {
+function qu(e) {
   const t = { folders: /* @__PURE__ */ new Map(), notes: [] };
   for (const n of e) {
     let a = t;
@@ -9632,7 +10089,7 @@ function Mc(e) {
   }
   return t;
 }
-function un(e) {
+function bn(e) {
   const t = e.content.startsWith("\uFEFF") ? "\uFEFF" : "", n = e.content.slice(t.length), a = n.replace(/\r\n/g, ""), r = a.length !== n.length, i = a.includes("\r") || r && a.includes(`
 `) ? "mixed" : r ? `\r
 ` : `
@@ -9640,12 +10097,12 @@ function un(e) {
   return { source: e, text: n.replace(/\r\n?/g, `
 `), bom: t, lineEnding: i };
 }
-function Br(e) {
+function ti(e) {
   return e.lineEnding === "mixed" ? e.source.content : e.bom + (e.lineEnding === `\r
 ` ? e.text.replace(/\n/g, `\r
 `) : e.text);
 }
-function Lr(e, t, n) {
+function ni(e, t, n) {
   const a = e.split(`
 `);
   if (!Number.isInteger(t) || !Number.isInteger(n) || t < 0 || n <= t || n > a.length) return null;
@@ -9655,21 +10112,21 @@ function Lr(e, t, n) {
   for (let o = t + 1; o < n; o++) i += 1 + a[o].length;
   return { from: r, to: i };
 }
-function Ic(e, t, n) {
-  const a = Lr(e, t, t + 1);
+function yu(e, t, n) {
+  const a = ni(e, t, t + 1);
   if (!a) return e;
   const r = /^([ \t]*- \[)( |x)(\] )/.exec(e.slice(a.from, a.to));
   if (!r) return e;
   const i = a.from + r[1].length;
   return e.slice(0, i) + (n ? "x" : " ") + e.slice(i + 1);
 }
-const st = { lastNote: null, expanded: [], limit: 500, pinned: [] }, Oc = { color: "theme", emoji: "" }, Bc = {
-  appearance: Sa,
+const st = { lastNote: null, expanded: [], limit: 500, pinned: [] }, _u = { color: "theme", emoji: "" }, Cu = {
+  appearance: Ga,
   accent: "theme",
   highContrast: !1,
   largerInterfaceText: !1,
   motion: "system",
-  startOn: "last",
+  startOn: "chat",
   lastTab: "tasks",
   workspaceId: null,
   noteView: "rendered",
@@ -9686,456 +10143,472 @@ const st = { lastNote: null, expanded: [], limit: 500, pinned: [] }, Oc = { colo
   laneSort: {},
   todoScope: "all",
   todoState: "open",
-  todoFilters: []
-}, Lc = {
+  todoFilters: [],
+  conversations: {}
+}, Eu = {
   narrow: "Narrow",
   standard: "Standard",
   wide: "Wide",
   full: "Full width"
-}, da = ["tasks", "todos", "notes", "settings"];
-function Ue(e) {
+}, ya = ["chat", "tasks", "todos", "notes", "settings"];
+function Te(e) {
   return e && typeof e == "object" && !Array.isArray(e) ? e : {};
 }
-function Ne(e, t, n) {
+function Se(e, t, n) {
   return t.includes(e) ? e : n;
 }
-function En(e) {
+function Mn(e) {
   return typeof e == "number" && Number.isSafeInteger(e) && e > 0 ? e : null;
 }
-function $r(e) {
-  const t = Ue(e);
+function ai(e) {
+  const t = Te(e);
   return {
-    headingColor: Xe(t.headingColor),
-    headingLines: Ta(t.headingLines),
-    lineColor: Xe(t.lineColor)
+    headingColor: Ye(t.headingColor),
+    headingLines: Xa(t.headingLines),
+    lineColor: Ye(t.lineColor)
   };
 }
-function ha(e, t) {
-  return Object.fromEntries(Object.entries(Ue(e)).filter(([n]) => /^[1-9]\d*$/.test(n) && En(Number(n)) !== null).map(([n, a]) => [n, t(Ue(a))]));
+function _a(e, t) {
+  return Object.fromEntries(Object.entries(Te(e)).filter(([n]) => /^[1-9]\d*$/.test(n) && Mn(Number(n)) !== null).map(([n, a]) => [n, t(Te(a))]));
 }
-const jr = (e) => typeof e == "string" && e.length > 0 && (e.length <= 1024 || Array.from(e).length <= 1024), pa = (e) => Array.isArray(e) ? [...new Set(e.filter(jr))] : [], fa = (e) => Ne(e, ["all", "workspace"], "all"), ga = (e) => Ne(e, ["open", "done", "all"], "open");
-function Pr(e) {
+const ri = (e) => typeof e == "string" && e.length > 0 && (e.length <= 1024 || Array.from(e).length <= 1024), Ca = (e) => Array.isArray(e) ? [...new Set(e.filter(ri))] : [], Ea = (e) => Se(e, ["all", "workspace"], "all"), Ra = (e) => Se(e, ["open", "done", "all"], "open");
+function ii(e) {
   return Array.from(e.replace(/[\u0000-\u001f\u007f]/g, "").trim()).slice(0, 8).join("");
 }
-function Ft(e) {
-  const t = Ue(e), n = Ue(t.boardFields), a = Xe(t.accent);
+function Ru(e) {
+  return Object.fromEntries(Object.entries(Te(e)).flatMap(([t, n]) => {
+    const { key: a, path: r, context: i } = Te(n);
+    return !/^[0-9a-f]{32}$/.test(t) || typeof a != "string" || typeof r != "string" || typeof i != "string" || i.length > 64 ? [] : a !== "" && !(new RegExp(`^quartizo-w${t}-[0-9a-z]+-[0-9a-z]{6}$`).test(a) && r !== "") ? [] : [[t, { key: a, path: r, context: i }]];
+  }));
+}
+function Bt(e) {
+  const t = Te(e), n = Te(t.boardFields), a = Ye(t.accent);
   return {
-    appearance: $r(t.appearance),
+    appearance: ai(t.appearance),
     accent: a === "accent" ? "theme" : a,
     highContrast: t.highContrast === !0,
     largerInterfaceText: t.largerInterfaceText === !0,
-    motion: Ne(t.motion, ["system", "reduced"], "system"),
-    startOn: Ne(t.startOn, ["last", ...da], "last"),
-    lastTab: Ne(t.lastTab, da, "tasks"),
-    workspaceId: En(t.workspaceId),
-    noteView: Ne(t.noteView, ["rendered", "raw"], "rendered"),
-    noteWidth: Ne(t.noteWidth, ["narrow", "standard", "wide", "full"], "standard"),
-    noteTextSize: Ne(t.noteTextSize, ["small", "medium", "large"], "medium"),
-    rawTextSize: Ne(t.rawTextSize, ["small", "medium", "large"], "medium"),
-    noteLineHeight: Ne(t.noteLineHeight, ["compact", "normal", "relaxed"], "normal"),
-    noteFont: Ne(t.noteFont, ["theme", "mono"], "theme"),
-    noteFolders: ha(t.noteFolders, (r) => ({
-      lastNote: jr(r.lastNote) ? r.lastNote : null,
-      expanded: pa(r.expanded),
+    motion: Se(t.motion, ["system", "reduced"], "system"),
+    startOn: Se(t.startOn, ["last", ...ya], "chat"),
+    lastTab: Se(t.lastTab, ya, "tasks"),
+    workspaceId: Mn(t.workspaceId),
+    noteView: Se(t.noteView, ["rendered", "raw"], "rendered"),
+    noteWidth: Se(t.noteWidth, ["narrow", "standard", "wide", "full"], "standard"),
+    noteTextSize: Se(t.noteTextSize, ["small", "medium", "large"], "medium"),
+    rawTextSize: Se(t.rawTextSize, ["small", "medium", "large"], "medium"),
+    noteLineHeight: Se(t.noteLineHeight, ["compact", "normal", "relaxed"], "normal"),
+    noteFont: Se(t.noteFont, ["theme", "mono"], "theme"),
+    noteFolders: _a(t.noteFolders, (r) => ({
+      lastNote: ri(r.lastNote) ? r.lastNote : null,
+      expanded: Ca(r.expanded),
       limit: typeof r.limit == "number" && Number.isSafeInteger(r.limit) ? Math.min(5e4, Math.max(st.limit, r.limit)) : st.limit,
-      pinned: pa(r.pinned)
+      pinned: Ca(r.pinned)
     })),
-    folderAppearance: ha(t.folderAppearance, (r) => ({
-      color: Xe(r.color),
-      emoji: typeof r.emoji == "string" ? Pr(r.emoji) : ""
+    folderAppearance: _a(t.folderAppearance, (r) => ({
+      color: Ye(r.color),
+      emoji: typeof r.emoji == "string" ? ii(r.emoji) : ""
     })),
-    boardDensity: Ne(t.boardDensity, ["comfortable", "compact"], "comfortable"),
+    boardDensity: Se(t.boardDensity, ["comfortable", "compact"], "comfortable"),
     boardFields: { progress: n.progress !== !1, path: n.path !== !1, badges: n.badges !== !1 },
     hideEmptyLanes: t.hideEmptyLanes === !0,
-    laneSort: Object.fromEntries(Object.entries(Ue(t.laneSort)).filter(([r]) => /^\d+:[a-z][a-z0-9_]{0,31}$/.test(r)).map(([r, i]) => [r, Ne(i, ["manual", "title"], "manual")])),
-    todoScope: fa(t.todoScope),
-    todoState: ga(t.todoState),
+    laneSort: Object.fromEntries(Object.entries(Te(t.laneSort)).filter(([r]) => /^\d+:[a-z][a-z0-9_]{0,31}$/.test(r)).map(([r, i]) => [r, Se(i, ["manual", "title"], "manual")])),
+    todoScope: Ea(t.todoScope),
+    todoState: Ra(t.todoState),
     todoFilters: Array.isArray(t.todoFilters) ? t.todoFilters.flatMap((r) => {
-      const i = Ue(r);
+      const i = Te(r);
       return typeof i.name != "string" || !i.name.trim() ? [] : [{
         name: i.name.trim().slice(0, 40),
-        scope: fa(i.scope),
-        state: ga(i.state),
+        scope: Ea(i.scope),
+        state: Ra(i.state),
         search: typeof i.search == "string" ? i.search.slice(0, 200) : ""
       }];
-    }).slice(0, 20) : []
+    }).slice(0, 20) : [],
+    conversations: Ru(t.conversations)
   };
 }
-function ma(e) {
-  const t = Ue(e), n = Ft(t);
+function Na(e) {
+  const t = Te(e), n = Bt(t);
   return Object.fromEntries(Object.entries(n).filter(([a]) => Object.hasOwn(t, a)));
 }
-const Ur = "quartizo-preferences-v1";
-function Ct(e) {
+const si = "quartizo-preferences-v1";
+function At(e) {
   var t;
   try {
-    return ((t = Ra()) == null ? void 0 : t.getItem(e)) ?? null;
+    return ((t = Ja()) == null ? void 0 : t.getItem(e)) ?? null;
   } catch {
     return null;
   }
 }
-function ba(e) {
+function Aa(e) {
   try {
-    return JSON.parse(Ct(e) ?? "null");
+    return JSON.parse(At(e) ?? "null");
   } catch {
     return null;
   }
 }
-function $c() {
-  const e = ba(Ur);
+function an(e) {
+  const { startOn: t, ...n } = Te(e);
+  return t === void 0 || t === "last" ? n : { ...n, startOn: t };
+}
+function Nu() {
+  const e = Aa(si);
   if (e && typeof e == "object") {
-    const { values: o, pending: s, legacy: c } = Ue(e);
-    return { values: Ft(o), pending: ma(s), legacy: ma(c) };
+    const { chatStartMigrated: o, ...s } = Te(e), { values: c, pending: u, legacy: p } = o === !0 ? s : { values: an(s.values), pending: an(s.pending), legacy: an(s.legacy) };
+    return { values: Bt(c), pending: Na(u), legacy: Na(p) };
   }
-  const t = {}, n = ba("quartizo-notes-appearance"), a = Ct("quartizo-notes-view"), r = Ct("quartizo-notes-full-width"), i = En(Number(Ct("quartizo:workspace")));
-  return n && (t.appearance = $r(n)), (a === "raw" || a === "rendered") && (t.noteView = a), (r === "true" || r === "false") && (t.noteWidth = r === "true" ? "full" : "standard"), i !== null && (t.workspaceId = i), { values: { ...Bc, ...t }, pending: {}, legacy: t };
+  const t = {}, n = Aa("quartizo-notes-appearance"), a = At("quartizo-notes-view"), r = At("quartizo-notes-full-width"), i = Mn(Number(At("quartizo:workspace")));
+  return n && (t.appearance = ai(n)), (a === "raw" || a === "rendered") && (t.noteView = a), (r === "true" || r === "false") && (t.noteWidth = r === "true" ? "full" : "standard"), i !== null && (t.workspaceId = i), { values: { ...Cu, ...t }, pending: {}, legacy: t };
 }
-function va(e) {
+function Da(e) {
   try {
-    const t = Ra();
-    return t ? (t.setItem(Ur, JSON.stringify(e)), !0) : !1;
+    const t = Ja();
+    return t ? (t.setItem(si, JSON.stringify({ ...e, chatStartMigrated: !0 })), !0) : !1;
   } catch {
     return !1;
   }
 }
-function Vt(e) {
-  return e && (e.conflict || Br(e) !== e.source.content) ? e : void 0;
+function rn(e) {
+  return e && (e.conflict || ti(e) !== e.source.content) ? e : void 0;
 }
-function dn(e) {
+function vn(e) {
   return `${e.workspaceId}:${e.path}`;
 }
-function jc(e, t) {
-  const [n, a] = S(() => /* @__PURE__ */ new Map()), r = re(n), i = re(/* @__PURE__ */ new Map());
+function Au(e, t) {
+  const [n, a] = T(() => /* @__PURE__ */ new Map()), r = ae(n), i = ae(/* @__PURE__ */ new Map());
   function o(p, d) {
-    const f = new Map(r.current);
-    f.set(p, d(f.get(p) ?? {})), r.current = f, a(f);
+    const g = new Map(r.current);
+    g.set(p, d(g.get(p) ?? {})), r.current = g, a(g);
   }
-  function s(p, d, f) {
+  function s(p, d, g) {
     var m;
-    f !== void 0 && (((m = r.current.get(p)) == null ? void 0 : m.draft) ?? null) !== f || o(p, (h) => {
-      const x = h.draft ?? h.saved, k = d && x ? { ...d, source: x.source, conflict: x.conflict } : d ?? void 0;
-      return { ...h, draft: h.saving ? k : Vt(k), didSave: !1, failure: d ? h.failure : void 0 };
+    g !== void 0 && (((m = r.current.get(p)) == null ? void 0 : m.draft) ?? null) !== g || o(p, (h) => {
+      const z = h.draft ?? h.saved, v = d && z ? { ...d, source: z.source, conflict: z.conflict } : d ?? void 0;
+      return { ...h, draft: h.saving ? v : rn(v), didSave: !1, failure: d ? h.failure : void 0 };
     });
   }
   function c(p, d) {
-    var f;
-    d && ((f = r.current.get(p)) == null ? void 0 : f.saved) === d && o(p, (m) => ({ ...m, saved: void 0 }));
+    var g;
+    d && ((g = r.current.get(p)) == null ? void 0 : g.saved) === d && o(p, (m) => ({ ...m, saved: void 0 }));
   }
   async function u(p) {
-    var x, k;
-    const d = dn(p), f = (x = r.current.get(d)) == null ? void 0 : x.draft;
-    if (!f || f.conflict || f.lineEnding === "mixed") return;
+    var z, v;
+    const d = vn(p), g = (z = r.current.get(d)) == null ? void 0 : z.draft;
+    if (!g || g.conflict || g.lineEnding === "mixed") return;
     const m = i.current.get(d);
     if (m) {
-      m.next = f;
+      m.next = g;
       return;
     }
-    const h = { next: f };
-    i.current.set(d, h), o(d, (v) => ({ ...v, saving: !0, didSave: !1, failure: void 0 }));
+    const h = { next: g };
+    i.current.set(d, h), o(d, (x) => ({ ...x, saving: !0, didSave: !1, failure: void 0 }));
     try {
-      let v;
-      for (; v = h.next; ) {
+      let x;
+      for (; x = h.next; ) {
         h.next = void 0;
-        const q = Br(v);
-        if (q === v.source.content) continue;
-        const w = await _e(bi(e, p.workspaceId, p.path, q, v.source.hash)), _ = un({ ...w, content: q }), E = (k = i.current.get(d)) == null ? void 0 : k.next;
-        E && (h.next = { ...E, source: _.source }), o(d, (b) => ({
-          ...b,
-          saved: _,
-          draft: Vt(b.draft && { ...b.draft, source: _.source }),
+        const _ = ti(x);
+        if (_ === x.source.content) continue;
+        const w = await Ee(is(e, p.workspaceId, p.path, _, x.source.hash)), q = bn({ ...w, content: _ }), R = (v = i.current.get(d)) == null ? void 0 : v.next;
+        R && (h.next = { ...R, source: q.source }), o(d, (k) => ({
+          ...k,
+          saved: q,
+          draft: rn(k.draft && { ...k.draft, source: q.source }),
           didSave: !0
         })), t();
       }
-    } catch (v) {
-      const q = Ce(v);
-      o(d, (w) => q.code === "conflict" && w.draft ? { ...w, draft: { ...w.draft, conflict: !0 } } : { ...w, failure: q });
+    } catch (x) {
+      const _ = De(x);
+      o(d, (w) => _.code === "conflict" && w.draft ? { ...w, draft: { ...w.draft, conflict: !0 } } : { ...w, failure: _ });
     } finally {
-      i.current.delete(d), o(d, (v) => ({ ...v, saving: !1, draft: Vt(v.draft) }));
+      i.current.delete(d), o(d, (x) => ({ ...x, saving: !1, draft: rn(x.draft) }));
     }
   }
   return { edits: n, edit: s, loaded: c, save: u };
 }
-const Pc = 3e3, Uc = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform), Qt = [], hn = 25, Jc = 5e4;
-function za(e, t) {
+const Du = 3e3, Su = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform), sn = [], zn = 25, Tu = 5e4;
+function Sa(e, t) {
   const n = t.split("/").slice(0, -1), a = n.map((r, i) => `${n.slice(0, i + 1).join("/")}/`);
   return [...e.filter((r) => !a.includes(r)), ...a].slice(-50);
 }
-function Wc(e, t, n) {
-  const a = Ca(), [r, i] = S(null), [o, s] = S(null), [c, u] = S(null), [p, d] = S(0);
-  oe(() => {
+function Fu(e, t, n) {
+  const a = wn(), [r, i] = T(null), [o, s] = T(null), [c, u] = T(null), [p, d] = T(0);
+  ue(() => {
     if (!t || !a) return;
-    let m = !1, h, x, k;
-    const v = async () => {
+    let m = !1, h, z, v;
+    const x = async () => {
       try {
-        const q = await _e(Mt(e));
+        const _ = await Ee(Lt(e));
         if (m) return;
-        const w = q.workspaces.filter((b) => b.workspace.companion), _ = JSON.stringify(w);
-        k !== _ && (i(w), k = _);
-        const E = w.find((b) => b.workspace.id === n);
-        if (!q.available) throw new Error(q.error ?? "The Markdown index is unavailable.");
-        if (E) {
-          const b = `${E.workspace.id}:${E.index.indexedAt ?? ""}`;
-          if (b !== x) {
-            const M = await _e(fi(e, E.workspace.id));
+        const w = _.workspaces.filter((k) => k.workspace.companion), q = JSON.stringify(w);
+        v !== q && (i(w), v = q);
+        const R = w.find((k) => k.workspace.id === n);
+        if (!_.available) throw new Error(_.error ?? "The Markdown index is unavailable.");
+        if (R) {
+          const k = `${R.workspace.id}:${R.index.indexedAt ?? ""}`;
+          if (k !== z) {
+            const N = await Ee(ns(e, R.workspace.id));
             if (m) return;
-            s({ workspaceId: E.workspace.id, notes: M.notes }), x = b;
+            s({ workspaceId: R.workspace.id, notes: N.notes }), z = k;
           }
         } else
           s(null);
         u(null);
-      } catch (q) {
-        m || u(Ce(q));
+      } catch (_) {
+        m || u(De(_));
       } finally {
-        m || (h = setTimeout(v, Pc));
+        m || (h = setTimeout(x, Du));
       }
     };
-    return v(), () => {
+    return x(), () => {
       m = !0, clearTimeout(h);
     };
   }, [t, e, p, a, n]);
-  const f = r == null ? void 0 : r.find((m) => m.workspace.id === n);
+  const g = r == null ? void 0 : r.find((m) => m.workspace.id === n);
   return {
-    current: f,
+    current: g,
     failure: c,
     workspaces: r,
-    notes: f && (o == null ? void 0 : o.workspaceId) === f.workspace.id ? o.notes : null,
+    notes: g && (o == null ? void 0 : o.workspaceId) === g.workspace.id ? o.notes : null,
     refresh: () => d((m) => m + 1),
     visible: a
   };
 }
-function Hc({ api: e, active: t, workspaceId: n, request: a, preferences: r, onPreferencesChange: i, onSettings: o }) {
-  var Ee;
-  const [s, c] = S(null), [u, p] = S(""), [d, f] = S(!1), [m, h] = S(""), [x, k] = S(null), [v, q] = S(!1), w = re(!1), { workspaces: _, current: E, notes: b, failure: M, refresh: y, visible: T } = Wc(e, t, n), { edits: U, edit: B, loaded: Y, save: Z } = jc(e, y), ne = re(null), P = re(null), R = re(null), L = re(null), D = re(r.noteFolders), N = re(n), J = re("standard"), H = r.noteFolders[String(n)] ?? st, { limit: V } = H, ue = Oe(() => new Set(H.pinned), [H.pinned]), ce = Oe(() => new Set(H.expanded), [H.expanded]), he = Gr(u.trim().toLowerCase()), ae = Oe(() => he ? (b ?? Qt).filter((j) => j.title.toLowerCase().includes(he) || j.path.toLowerCase().includes(he)) : b ?? Qt, [b, he]), ze = Oe(() => ae.filter((j) => ue.has(j.path)), [ae, ue]), ke = Oe(() => ae.filter((j) => !ue.has(j.path)), [ae, ue]), F = Oe(() => Mc(ke.slice(0, V)), [ke, V]), W = (Ee = E == null ? void 0 : E.index.writeBlocked) == null ? void 0 : Ee.message;
-  Ea(() => {
-    D.current = r.noteFolders, N.current = n, r.noteWidth !== "full" && (J.current = r.noteWidth);
+function Mu({ api: e, active: t, workspaceId: n, request: a, preferences: r, onPreferencesChange: i, onSettings: o, onAskChat: s, onUnsavedChange: c }) {
+  var A;
+  const [u, p] = T(null), [d, g] = T(""), [m, h] = T(!1), [z, v] = T(""), [x, _] = T(null), [w, q] = T(!1), R = ae(!1), { workspaces: k, current: N, notes: C, failure: D, refresh: U, visible: B } = Fu(e, t, n), { edits: V, edit: Z, loaded: se, save: J } = Au(e, U), E = [...V].filter(([, y]) => y.draft || y.saving).map(([y]) => y).join(`
+`);
+  ue(() => c(new Set(E ? E.split(`
+`) : [])), [c, E]);
+  const O = ae(null), S = ae(null), P = ae(null), K = ae(null), ee = ae(r.noteFolders), W = ae(n), oe = ae("standard"), re = r.noteFolders[String(n)] ?? st, { limit: pe } = re, M = Be(() => new Set(re.pinned), [re.pinned]), ce = Be(() => new Set(re.expanded), [re.expanded]), le = fi(d.trim().toLowerCase()), F = Be(() => le ? (C ?? sn).filter((y) => y.title.toLowerCase().includes(le) || y.path.toLowerCase().includes(le)) : C ?? sn, [C, le]), X = Be(() => F.filter((y) => M.has(y.path)), [F, M]), me = Be(() => F.filter((y) => !M.has(y.path)), [F, M]), Me = Be(() => qu(me.slice(0, pe)), [me, pe]), ie = (A = N == null ? void 0 : N.index.writeBlocked) == null ? void 0 : A.message;
+  kn(() => {
+    ee.current = r.noteFolders, W.current = n, r.noteWidth !== "full" && (oe.current = r.noteWidth);
   }, [r.noteFolders, r.noteWidth, n]);
-  const de = Ye((j, C) => {
-    const A = D.current[j] ?? st, I = C(A);
-    D.current = { ...D.current, [j]: I }, i({ noteFolders: { [j]: I } });
-  }, [i]), De = Ye((j, C = !1) => {
-    c(C ? dn(j) : null), de(j.workspaceId, (A) => ({
-      ...A,
-      lastNote: j.path,
-      expanded: za(A.expanded, j.path)
+  const qe = je((y, b) => {
+    const L = ee.current[y] ?? st, Y = b(L);
+    ee.current = { ...ee.current, [y]: Y }, i({ noteFolders: { [y]: Y } });
+  }, [i]), de = je((y, b = !1) => {
+    p(b ? vn(y) : null), qe(y.workspaceId, (L) => ({
+      ...L,
+      lastNote: y.path,
+      expanded: Sa(L.expanded, y.path)
     }));
-  }, [de]);
-  if (oe(() => {
-    p(""), f(!1), h(""), k(null), c(null);
-  }, [n]), oe(() => {
-    !t || !a || a.workspaceId !== n || a === L.current || (L.current = a, De(a), p(""), f(!1));
-  }, [t, a, De, n]), oe(() => {
-    var j;
-    d && ((j = P.current) == null || j.focus());
-  }, [d]), oe(() => {
-    if (!t || !E) return;
-    const j = (C) => {
-      var I, z, $, G;
-      if (C.defaultPrevented || C.isComposing || C.altKey) return;
-      const A = C.target instanceof Element ? C.target : null;
-      if (!(A && A !== document.body && !((z = (I = ne.current) == null ? void 0 : I.closest(".qz-app")) != null && z.contains(A)))) {
-        if (C.key === "/" && !C.metaKey && !C.ctrlKey) {
-          if (A != null && A.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
-          C.preventDefault(), ($ = R.current) == null || $.focus();
+  }, [qe]);
+  if (ue(() => {
+    g(""), h(!1), v(""), _(null), p(null);
+  }, [n]), ue(() => {
+    !t || !a || a.workspaceId !== n || a === K.current || (K.current = a, de(a), g(""), h(!1));
+  }, [t, a, de, n]), ue(() => {
+    var y;
+    m && ((y = S.current) == null || y.focus());
+  }, [m]), ue(() => {
+    if (!t || !N) return;
+    const y = (b) => {
+      var Y, te, Q, he;
+      if (b.defaultPrevented || b.isComposing || b.altKey) return;
+      const L = b.target instanceof Element ? b.target : null;
+      if (!(L && L !== document.body && !((te = (Y = O.current) == null ? void 0 : Y.closest(".qz-app")) != null && te.contains(L)))) {
+        if (b.key === "/" && !b.metaKey && !b.ctrlKey) {
+          if (L != null && L.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+          b.preventDefault(), (Q = P.current) == null || Q.focus();
         }
-        !C.shiftKey && C.key.toLowerCase() === "n" && (C.metaKey || C.ctrlKey) && !v && !W && (C.preventDefault(), f(!0), k(null), (G = P.current) == null || G.focus());
+        !b.shiftKey && b.key.toLowerCase() === "n" && (b.metaKey || b.ctrlKey) && !w && !ie && (b.preventDefault(), h(!0), _(null), (he = S.current) == null || he.focus());
       }
     };
-    return document.addEventListener("keydown", j), () => document.removeEventListener("keydown", j);
-  }, [t, v, E, W]), !_) return M ? /* @__PURE__ */ l(me, { failure: M }) : /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading folders…" });
-  if (!E) return /* @__PURE__ */ g("div", { className: "qz-stack", children: [
-    /* @__PURE__ */ l(me, { failure: M }),
-    /* @__PURE__ */ g("div", { className: "qz-empty", children: [
-      /* @__PURE__ */ l("span", { className: "qz-empty-icon", children: /* @__PURE__ */ l(te, { name: "folder" }) }),
+    return document.addEventListener("keydown", y), () => document.removeEventListener("keydown", y);
+  }, [t, w, N, ie]), !k) return D ? /* @__PURE__ */ l(we, { failure: D }) : /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading folders…" });
+  if (!N) return /* @__PURE__ */ f("div", { className: "qz-stack", children: [
+    /* @__PURE__ */ l(we, { failure: D }),
+    /* @__PURE__ */ f("div", { className: "qz-empty", children: [
+      /* @__PURE__ */ l("span", { className: "qz-empty-icon", children: /* @__PURE__ */ l(ne, { name: "folder" }) }),
       /* @__PURE__ */ l("h2", { children: "Connect a notes folder" }),
       /* @__PURE__ */ l("p", { children: "Add a folder of Markdown files in Settings to browse and edit your notes." }),
       /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "primary", onClick: o, children: "Open Settings" })
     ] })
   ] });
-  const ee = E.workspace.id, pe = H.lastNote ? { workspaceId: ee, path: H.lastNote } : null, se = pe ? dn(pe) : "", Ae = (j) => De({ workspaceId: ee, path: j }), xe = r.folderAppearance[ee], K = xe && Ke(xe.color), Fe = bn(E.index), ge = (j) => de(ee, (C) => ({
-    ...C,
-    expanded: C.expanded.includes(j) ? C.expanded.filter((A) => A !== j) : za(C.expanded, j)
-  })), ie = (j) => de(ee, (C) => ({
-    ...C,
-    pinned: C.pinned.includes(j) ? C.pinned.filter((A) => A !== j) : [...C.pinned, j].slice(0, hn)
-  })), Se = () => de(ee, (j) => ({
-    ...j,
-    limit: Math.min(Jc, j.limit + st.limit)
-  })), qe = async () => {
-    const j = m.trim();
-    if (!(!j || w.current || W)) {
-      w.current = !0, q(!0), k(null);
+  const ke = N.workspace.id, ge = re.lastNote ? { workspaceId: ke, path: re.lastNote } : null, G = ge ? vn(ge) : "", Ne = (y) => de({ workspaceId: ke, path: y }), $ = r.folderAppearance[ke], H = $ && Ge($.color), fe = Cn(N.index), ve = (y) => qe(ke, (b) => ({
+    ...b,
+    expanded: b.expanded.includes(y) ? b.expanded.filter((L) => L !== y) : Sa(b.expanded, y)
+  })), be = (y) => qe(ke, (b) => ({
+    ...b,
+    pinned: b.pinned.includes(y) ? b.pinned.filter((L) => L !== y) : [...b.pinned, y].slice(0, zn)
+  })), xe = () => qe(ke, (y) => ({
+    ...y,
+    limit: Math.min(Tu, y.limit + st.limit)
+  })), I = async () => {
+    const y = z.trim();
+    if (!(!y || R.current || ie)) {
+      R.current = !0, q(!0), _(null);
       try {
-        const C = await _e(mi(e, ee, j));
-        N.current === ee && (h(""), f(!1), (D.current[ee] ?? st).lastNote === H.lastNote && De({ workspaceId: ee, path: C.path }, !0)), y();
-      } catch (C) {
-        N.current === ee && k(Ce(C));
+        const b = await Ee(rs(e, ke, y));
+        W.current === ke && (v(""), h(!1), (ee.current[ke] ?? st).lastNote === re.lastNote && de({ workspaceId: ke, path: b.path }, !0)), U();
+      } catch (b) {
+        W.current === ke && _(De(b));
       } finally {
-        w.current = !1, q(!1);
+        R.current = !1, q(!1);
       }
     }
   };
-  return /* @__PURE__ */ g("section", { ref: ne, className: "qz-stack qz-notes-view", "aria-label": "Notes", children: [
-    /* @__PURE__ */ g("div", { className: "qz-view-heading", children: [
+  return /* @__PURE__ */ f("section", { ref: O, className: "qz-stack qz-notes-view", "aria-label": "Notes", children: [
+    /* @__PURE__ */ f("div", { className: "qz-view-heading", children: [
       /* @__PURE__ */ l("h2", { className: "qz-section-title", children: "Notes" }),
-      /* @__PURE__ */ g("div", { className: "qz-actions", children: [
-        E && /* @__PURE__ */ l(pn, { workspace: E.workspace, variant: "quiet" }),
-        /* @__PURE__ */ g(
+      /* @__PURE__ */ f("div", { className: "qz-actions", children: [
+        /* @__PURE__ */ l(Wa, { workspace: N.workspace, variant: "quiet", onAsk: () => s(N.workspace, (ge == null ? void 0 : ge.path) ?? null) }),
+        /* @__PURE__ */ f(
           "button",
           {
             type: "button",
             className: "qz-button",
             "data-variant": "primary",
-            "aria-expanded": d,
+            "aria-expanded": m,
             "aria-keyshortcuts": "Meta+N Control+N",
             title: "New note (Cmd/Ctrl+N)",
             onClick: () => {
-              f((j) => !j), k(null);
+              h((y) => !y), _(null);
             },
-            disabled: v || !!W,
+            disabled: w || !!ie,
             children: [
-              /* @__PURE__ */ l(te, { name: "plus" }),
+              /* @__PURE__ */ l(ne, { name: "plus" }),
               "New note"
             ]
           }
         )
       ] })
     ] }),
-    /* @__PURE__ */ l(me, { failure: M }),
-    Fe && /* @__PURE__ */ l("div", { className: "qz-notice", role: "note", children: Fe }),
-    d && /* @__PURE__ */ g("form", { className: "qz-note-create qz-panel-surface", onSubmit: (j) => {
-      j.preventDefault(), qe();
+    /* @__PURE__ */ l(we, { failure: D }),
+    fe && /* @__PURE__ */ l("div", { className: "qz-notice", role: "note", children: fe }),
+    m && /* @__PURE__ */ f("form", { className: "qz-note-create qz-panel-surface", onSubmit: (y) => {
+      y.preventDefault(), I();
     }, children: [
-      /* @__PURE__ */ g("label", { className: "qz-field", children: [
+      /* @__PURE__ */ f("label", { className: "qz-field", children: [
         "Note path",
         /* @__PURE__ */ l(
           "input",
           {
-            ref: P,
+            ref: S,
             className: "qz-input",
-            value: m,
+            value: z,
             placeholder: "projects/launch.md",
-            disabled: v,
-            onChange: (j) => h(j.target.value),
+            disabled: w,
+            onChange: (y) => v(y.target.value),
             required: !0
           }
         )
       ] }),
-      /* @__PURE__ */ g("div", { className: "qz-actions", children: [
-        /* @__PURE__ */ l("button", { type: "submit", className: "qz-button", "data-variant": "primary", disabled: !m.trim() || v || !!W, children: "Create note" }),
-        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: v, onClick: () => f(!1), children: "Cancel" })
+      /* @__PURE__ */ f("div", { className: "qz-actions", children: [
+        /* @__PURE__ */ l("button", { type: "submit", className: "qz-button", "data-variant": "primary", disabled: !z.trim() || w || !!ie, children: "Create note" }),
+        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: w, onClick: () => h(!1), children: "Cancel" })
       ] }),
-      /* @__PURE__ */ l(me, { failure: x })
+      /* @__PURE__ */ l(we, { failure: x })
     ] }),
-    /* @__PURE__ */ g("div", { className: "qz-notes-layout", "data-note-open": pe ? "" : void 0, children: [
-      pe && /* @__PURE__ */ g(
+    /* @__PURE__ */ f("div", { className: "qz-notes-layout", "data-note-open": ge ? "" : void 0, children: [
+      ge && /* @__PURE__ */ f(
         "button",
         {
           type: "button",
           className: "qz-button qz-notes-back",
           "data-variant": "quiet",
-          onClick: () => de(ee, (j) => ({ ...j, lastNote: null })),
+          onClick: () => qe(ke, (y) => ({ ...y, lastNote: null })),
           children: [
-            /* @__PURE__ */ l(te, { name: "back" }),
+            /* @__PURE__ */ l(ne, { name: "back" }),
             "All notes"
           ]
         }
       ),
-      /* @__PURE__ */ g("aside", { className: "qz-note-browser qz-panel-surface", "aria-label": "Notes browser", children: [
-        /* @__PURE__ */ g("h3", { className: "qz-note-browser-heading", children: [
-          K && /* @__PURE__ */ l("span", { className: "qz-folder-dot", "aria-hidden": "true", style: { backgroundColor: K } }),
-          /* @__PURE__ */ l("span", { className: "qz-note-browser-icon", "aria-hidden": "true", style: { color: K }, children: (xe == null ? void 0 : xe.emoji) || /* @__PURE__ */ l(te, { name: "folder" }) }),
-          E.workspace.name
+      /* @__PURE__ */ f("aside", { className: "qz-note-browser qz-panel-surface", "aria-label": "Notes browser", children: [
+        /* @__PURE__ */ f("h3", { className: "qz-note-browser-heading", children: [
+          H && /* @__PURE__ */ l("span", { className: "qz-folder-dot", "aria-hidden": "true", style: { backgroundColor: H } }),
+          /* @__PURE__ */ l("span", { className: "qz-note-browser-icon", "aria-hidden": "true", style: { color: H }, children: ($ == null ? void 0 : $.emoji) || /* @__PURE__ */ l(ne, { name: "folder" }) }),
+          N.workspace.name
         ] }),
-        /* @__PURE__ */ g("label", { className: "qz-field", children: [
+        /* @__PURE__ */ f("label", { className: "qz-field", children: [
           "Search notes",
           /* @__PURE__ */ l(
             "input",
             {
-              ref: R,
+              ref: P,
               type: "search",
               className: "qz-input",
-              value: u,
+              value: d,
               placeholder: "Title or path (press / to focus)",
               "aria-keyshortcuts": "/",
-              onChange: (j) => p(j.target.value)
+              onChange: (y) => g(y.target.value)
             }
           )
         ] }),
-        b === null && !M && /* @__PURE__ */ l("p", { role: "status", className: "qz-muted qz-loading", children: "Loading notes…" }),
-        b !== null && ae.length === 0 && /* @__PURE__ */ l("p", { className: "qz-muted", children: he ? "No notes match your search." : E.index.state === "scanning" ? "Indexing notes…" : "No notes in this folder yet." }),
-        ze.length > 0 && /* @__PURE__ */ g("section", { className: "qz-note-pins", "aria-labelledby": "qz-pinned-notes", children: [
+        C === null && !D && /* @__PURE__ */ l("p", { role: "status", className: "qz-muted qz-loading", children: "Loading notes…" }),
+        C !== null && F.length === 0 && /* @__PURE__ */ l("p", { className: "qz-muted", children: le ? "No notes match your search." : N.index.state === "scanning" ? "Indexing notes…" : "No notes in this folder yet." }),
+        X.length > 0 && /* @__PURE__ */ f("section", { className: "qz-note-pins", "aria-labelledby": "qz-pinned-notes", children: [
           /* @__PURE__ */ l("h4", { id: "qz-pinned-notes", children: "Pinned notes" }),
-          /* @__PURE__ */ l("ul", { className: "qz-note-tree", children: ze.map((j) => /* @__PURE__ */ l(Jr, { note: j, icon: "pin", selected: pe == null ? void 0 : pe.path, onOpen: Ae }, j.path)) })
+          /* @__PURE__ */ l("ul", { className: "qz-note-tree", children: X.map((y) => /* @__PURE__ */ l(oi, { note: y, icon: "pin", selected: ge == null ? void 0 : ge.path, onOpen: Ne }, y.path)) })
         ] }),
-        ke.length > 0 && /* @__PURE__ */ l(
-          Wr,
+        me.length > 0 && /* @__PURE__ */ l(
+          li,
           {
-            branch: F,
+            branch: Me,
             prefix: "",
-            selected: pe == null ? void 0 : pe.path,
-            searching: !!he,
+            selected: ge == null ? void 0 : ge.path,
+            searching: !!le,
             expanded: ce,
-            onOpen: Ae,
-            onToggle: ge
+            onOpen: Ne,
+            onToggle: ve
           },
-          he ? "search" : "browse"
+          le ? "search" : "browse"
         ),
-        ke.length > V && /* @__PURE__ */ g(
+        me.length > pe && /* @__PURE__ */ f(
           "button",
           {
             type: "button",
             className: "qz-button",
             "data-variant": "quiet",
-            onClick: Se,
+            onClick: xe,
             children: [
               "Show more notes (",
-              Math.min(V, ke.length),
+              Math.min(pe, me.length),
               " of ",
-              ke.length,
+              me.length,
               " shown)"
             ]
           }
         )
       ] }),
-      pe ? /* @__PURE__ */ l(
-        Zc,
+      ge ? /* @__PURE__ */ l(
+        Ou,
         {
           api: e,
           active: t,
-          location: pe,
-          edits: U.get(se),
-          onDraft: (j, C) => B(se, j, C),
-          onLoaded: (j) => Y(se, j),
+          location: ge,
+          edits: V.get(G),
+          onDraft: (y, b) => Z(G, y, b),
+          onLoaded: (y) => se(G, y),
           onSave: () => {
-            W || Z(pe);
+            ie || J(ge);
           },
-          writeBlocked: !!W,
-          notes: b ?? Qt,
-          onOpen: Ae,
-          loadBacklinks: t && T,
-          indexRevision: E.index.indexedAt,
-          view: s === se ? "raw" : r.noteView,
-          focusEditor: s === se,
+          writeBlocked: !!ie,
+          notes: C ?? sn,
+          onOpen: Ne,
+          loadBacklinks: t && B,
+          indexRevision: N.index.indexedAt,
+          view: u === G ? "raw" : r.noteView,
+          focusEditor: u === G,
           width: r.noteWidth,
-          pinned: ue.has(pe.path),
-          pinLimitReached: H.pinned.length >= hn,
-          onPin: () => ie(pe.path),
-          onViewChange: (j) => {
-            c(null), i({ noteView: j });
+          pinned: M.has(ge.path),
+          pinLimitReached: re.pinned.length >= zn,
+          onPin: () => be(ge.path),
+          onViewChange: (y) => {
+            p(null), i({ noteView: y });
           },
-          onWidthChange: () => i({ noteWidth: r.noteWidth === "full" ? J.current : "full" })
+          onWidthChange: () => i({ noteWidth: r.noteWidth === "full" ? oe.current : "full" })
         },
-        se
-      ) : /* @__PURE__ */ g("div", { className: "qz-empty", children: [
-        /* @__PURE__ */ l("span", { className: "qz-empty-icon", children: /* @__PURE__ */ l(te, { name: "note" }) }),
+        G
+      ) : /* @__PURE__ */ f("div", { className: "qz-empty", children: [
+        /* @__PURE__ */ l("span", { className: "qz-empty-icon", children: /* @__PURE__ */ l(ne, { name: "note" }) }),
         /* @__PURE__ */ l("h3", { children: "Open a note" }),
         /* @__PURE__ */ l("p", { children: "Choose one from the folder tree or create a new note." })
       ] })
     ] })
   ] });
 }
-function Jr({ note: e, icon: t = "note", selected: n, onOpen: a }) {
-  return /* @__PURE__ */ l("li", { children: /* @__PURE__ */ g(
+function oi({ note: e, icon: t = "note", selected: n, onOpen: a }) {
+  return /* @__PURE__ */ l("li", { children: /* @__PURE__ */ f(
     "button",
     {
       type: "button",
@@ -10143,26 +10616,26 @@ function Jr({ note: e, icon: t = "note", selected: n, onOpen: a }) {
       title: e.path,
       onClick: () => a(e.path),
       children: [
-        /* @__PURE__ */ l(te, { name: t }),
+        /* @__PURE__ */ l(ne, { name: t }),
         e.title
       ]
     }
   ) });
 }
-function Wr({ branch: e, prefix: t, selected: n, searching: a, expanded: r, onOpen: i, onToggle: o }) {
-  return /* @__PURE__ */ g("ul", { className: "qz-note-tree", children: [
+function li({ branch: e, prefix: t, selected: n, searching: a, expanded: r, onOpen: i, onToggle: o }) {
+  return /* @__PURE__ */ f("ul", { className: "qz-note-tree", children: [
     [...e.folders].map(([s, c]) => {
       const u = `${t}${s}/`;
-      return /* @__PURE__ */ l("li", { children: /* @__PURE__ */ g("details", { open: a || r.has(u), children: [
-        /* @__PURE__ */ g("summary", { title: s, onClick: (p) => {
+      return /* @__PURE__ */ l("li", { children: /* @__PURE__ */ f("details", { open: a || r.has(u), children: [
+        /* @__PURE__ */ f("summary", { title: s, onClick: (p) => {
           a || (p.preventDefault(), o(u));
         }, children: [
-          /* @__PURE__ */ l("span", { className: "qz-note-tree-arrow", children: /* @__PURE__ */ l(te, { name: "down" }) }),
-          /* @__PURE__ */ l(te, { name: "folder" }),
+          /* @__PURE__ */ l("span", { className: "qz-note-tree-arrow", children: /* @__PURE__ */ l(ne, { name: "down" }) }),
+          /* @__PURE__ */ l(ne, { name: "folder" }),
           /* @__PURE__ */ l("span", { className: "qz-note-tree-name", children: s })
         ] }),
         /* @__PURE__ */ l(
-          Wr,
+          li,
           {
             branch: c,
             prefix: u,
@@ -10175,77 +10648,77 @@ function Wr({ branch: e, prefix: t, selected: n, searching: a, expanded: r, onOp
         )
       ] }) }, u);
     }),
-    e.notes.map((s) => /* @__PURE__ */ l(Jr, { note: s, selected: n, onOpen: i }, s.path))
+    e.notes.map((s) => /* @__PURE__ */ l(oi, { note: s, selected: n, onOpen: i }, s.path))
   ] });
 }
-function Zc({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i, onSave: o, writeBlocked: s, notes: c, onOpen: u, loadBacklinks: p, indexRevision: d, view: f, focusEditor: m, width: h, pinned: x, pinLimitReached: k, onPin: v, onViewChange: q, onWidthChange: w }) {
-  const { workspaceId: _, path: E } = n, { draft: b, saved: M, saving: y } = a ?? {}, [T, U] = S(null), B = f === "rendered", [Y, Z] = S(""), [ne, P] = S(null), [R, L] = S(!1), [D, N] = S(!1), [J, H] = S(!1), [V, ue] = S(null), [ce, he] = S(null), [ae, ze] = S(null), ke = re(!1), F = re(null), W = re(null), de = re(null), De = !!b, ee = b ?? M ?? T, pe = ee == null ? void 0 : ee.text, se = R || D || s || (ee == null ? void 0 : ee.lineEnding) === "mixed", Ae = ae && pe !== void 0 ? pe.slice(ae.from, pe.length - (ae.original.length - ae.to)) : "", xe = (ae == null ? void 0 : ae.original) ?? pe, K = !se && !ae, Fe = Oe(() => Dc(c), [c]), ge = Oe(
-    () => B && xe !== void 0 ? Fc(xe, Fe, { editable: !se }) : [],
-    [B, xe, Fe, se]
-  ), ie = `qz-note-column qz-note-column-${h}`, Se = `Up to ${hn} notes can be pinned per folder. Unpin one first.`;
-  Ea(() => {
-    var z;
-    const A = de.current;
+function Ou({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i, onSave: o, writeBlocked: s, notes: c, onOpen: u, loadBacklinks: p, indexRevision: d, view: g, focusEditor: m, width: h, pinned: z, pinLimitReached: v, onPin: x, onViewChange: _, onWidthChange: w }) {
+  const { workspaceId: q, path: R } = n, { draft: k, saved: N, saving: C } = a ?? {}, [D, U] = T(null), B = g === "rendered", [V, Z] = T(""), [se, J] = T(null), [E, O] = T(!1), [S, P] = T(!1), [K, ee] = T(!1), [W, oe] = T(null), [re, pe] = T(null), [M, ce] = T(null), le = ae(!1), F = ae(null), X = ae(null), me = ae(null), Me = !!k, ie = k ?? N ?? D, qe = ie == null ? void 0 : ie.text, de = E || S || s || (ie == null ? void 0 : ie.lineEnding) === "mixed", ke = M && qe !== void 0 ? qe.slice(M.from, qe.length - (M.original.length - M.to)) : "", ge = (M == null ? void 0 : M.original) ?? qe, G = !de && !M, Ne = Be(() => zu(c), [c]), $ = Be(
+    () => B && ge !== void 0 ? wu(ge, Ne, { editable: !de }) : [],
+    [B, ge, Ne, de]
+  ), H = `qz-note-column qz-note-column-${h}`, fe = `Up to ${zn} notes can be pinned per folder. Unpin one first.`;
+  kn(() => {
+    var b;
+    const A = me.current;
     if (!A) return;
-    de.current = null;
-    const I = ((z = W.current) == null ? void 0 : z.querySelector(A)) ?? W.current;
-    I == null || I.focus({ preventScroll: !0 });
-  }, [ge]), oe(() => {
-    const A = t && !ke.current;
-    if (ke.current = t, !t || De || y) return;
-    if (M && !A && T) {
-      U(M), i(M);
+    me.current = null;
+    const y = ((b = X.current) == null ? void 0 : b.querySelector(A)) ?? X.current;
+    y == null || y.focus({ preventScroll: !0 });
+  }, [$]), ue(() => {
+    const A = t && !le.current;
+    if (le.current = t, !t || Me || C) return;
+    if (N && !A && D) {
+      U(N), i(N);
       return;
     }
-    let I = !1;
-    return L(!0), P(null), _e(an(e, _, E)).then((z) => {
-      I || (U(un(z)), i(M), (ee == null ? void 0 : ee.source.hash) !== z.hash && ze(null));
-    }).catch((z) => {
-      I || P(Ce(z));
+    let y = !1;
+    return O(!0), J(null), Ee(dn(e, q, R)).then((b) => {
+      y || (U(bn(b)), i(N), (ie == null ? void 0 : ie.source.hash) !== b.hash && ce(null));
+    }).catch((b) => {
+      y || J(De(b));
     }).finally(() => {
-      I || L(!1);
+      y || O(!1);
     }), () => {
-      I = !0, L(!1);
+      y = !0, O(!1);
     };
-  }, [t, e, De, E, y, _]), oe(() => {
+  }, [t, e, Me, R, C, q]), ue(() => {
     if (!p || d == null) return;
     let A = !1;
-    return _e(gi(e, _, E)).then((I) => {
-      A || (ue(I), he(null));
-    }).catch((I) => {
-      A || (ue(null), he(Ce(I)));
+    return Ee(as(e, q, R)).then((y) => {
+      A || (oe(y), pe(null));
+    }).catch((y) => {
+      A || (oe(null), pe(De(y)));
     }), () => {
       A = !0;
     };
-  }, [e, d, p, E, _]);
-  const qe = async (A = !1) => {
-    if (!(R || y || D)) {
-      if (b && !A) {
-        H(!0);
+  }, [e, d, p, R, q]);
+  const ve = async (A = !1) => {
+    if (!(E || C || S)) {
+      if (k && !A) {
+        ee(!0);
         return;
       }
-      H(!1), N(!0), P(null), Z("");
+      ee(!1), P(!0), J(null), Z("");
       try {
-        U(un(await _e(an(e, _, E)))), r(null, b ?? null), i(M), ze(null), Z("Note reloaded.");
-      } catch (I) {
-        P(Ce(I));
+        U(bn(await Ee(dn(e, q, R)))), r(null, k ?? null), i(N), ce(null), Z("Note reloaded.");
+      } catch (y) {
+        J(De(y));
       } finally {
-        N(!1);
+        P(!1);
       }
     }
-  }, Ee = (A) => {
-    !ee || se || A === ee.text || (Z(""), r({ ...ee, text: A }));
-  }, j = (A, I) => {
-    if (se || ae || !ee) return;
-    const z = Lr(ee.text, A, I);
-    z && ze({ start: A, end: I, ...z, original: ee.text });
-  }, C = (A, I = !0) => {
-    ae && (A ? Ee(ae.original) : se || o(), I && (de.current = `[data-edit-start="${ae.start}"]`), ze(null));
+  }, be = (A) => {
+    !ie || de || A === ie.text || (Z(""), r({ ...ie, text: A }));
+  }, xe = (A, y) => {
+    if (de || M || !ie) return;
+    const b = ni(ie.text, A, y);
+    b && ce({ start: A, end: y, ...b, original: ie.text });
+  }, I = (A, y = !0) => {
+    M && (A ? be(M.original) : de || o(), y && (me.current = `[data-edit-start="${M.start}"]`), ce(null));
   };
-  return /* @__PURE__ */ g("section", { className: "qz-note-editor qz-panel-surface", "aria-label": "Note editor", children: [
-    /* @__PURE__ */ g("div", { className: "qz-toolbar qz-note-toolbar", children: [
-      /* @__PURE__ */ g("div", { className: "qz-note-toolbar-file", children: [
-        /* @__PURE__ */ l("code", { className: "qz-mono qz-path", title: E, children: E }),
+  return /* @__PURE__ */ f("section", { className: "qz-note-editor qz-panel-surface", "aria-label": "Note editor", children: [
+    /* @__PURE__ */ f("div", { className: "qz-toolbar qz-note-toolbar", children: [
+      /* @__PURE__ */ f("div", { className: "qz-note-toolbar-file", children: [
+        /* @__PURE__ */ l("code", { className: "qz-mono qz-path", title: R, children: R }),
         /* @__PURE__ */ l(
           "button",
           {
@@ -10253,26 +10726,26 @@ function Zc({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
             className: "qz-button qz-note-pin-button",
             "data-variant": "quiet",
             "aria-label": "Pin note",
-            "aria-pressed": x,
-            "aria-disabled": !x && k ? !0 : void 0,
-            "aria-describedby": !x && k ? "qz-pin-limit" : void 0,
-            title: x ? "Unpin note" : k ? Se : "Pin note",
+            "aria-pressed": z,
+            "aria-disabled": !z && v ? !0 : void 0,
+            "aria-describedby": !z && v ? "qz-pin-limit" : void 0,
+            title: z ? "Unpin note" : v ? fe : "Pin note",
             onClick: () => {
-              (x || !k) && v();
+              (z || !v) && x();
             },
-            children: /* @__PURE__ */ l(te, { name: "pin" })
+            children: /* @__PURE__ */ l(ne, { name: "pin" })
           }
         ),
-        !x && k && /* @__PURE__ */ l("span", { id: "qz-pin-limit", className: "qz-muted qz-note-message", role: "status", children: Se })
+        !z && v && /* @__PURE__ */ l("span", { id: "qz-pin-limit", className: "qz-muted qz-note-message", role: "status", children: fe })
       ] }),
-      /* @__PURE__ */ g("div", { className: "qz-actions", role: "group", "aria-label": "Reading options", children: [
+      /* @__PURE__ */ f("div", { className: "qz-actions", role: "group", "aria-label": "Reading options", children: [
         /* @__PURE__ */ l(
-          Yr,
+          mi,
           {
             segments: [{ key: "rendered", label: "Rendered" }, { key: "raw", label: "Raw" }],
-            value: f,
+            value: g,
             onChange: (A) => {
-              ae ? C(!1, !1) : se || o(), q(A);
+              M ? I(!1, !1) : de || o(), _(A);
             },
             ariaLabel: "Note view",
             collapse: !1
@@ -10291,8 +10764,8 @@ function Zc({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
           }
         )
       ] }),
-      /* @__PURE__ */ g("div", { className: "qz-actions", role: "group", "aria-label": "Note actions", children: [
-        /* @__PURE__ */ l("span", { className: "qz-muted qz-note-message qz-note-save-status", role: "status", children: y ? "Saving note…" : b ? "Unsaved changes" : Y || (a != null && a.didSave ? "Note saved." : "") }),
+      /* @__PURE__ */ f("div", { className: "qz-actions", role: "group", "aria-label": "Note actions", children: [
+        /* @__PURE__ */ l("span", { className: "qz-muted qz-note-message qz-note-save-status", role: "status", children: C ? "Saving note…" : k ? "Unsaved changes" : V || (a != null && a.didSave ? "Note saved." : "") }),
         /* @__PURE__ */ l(
           "button",
           {
@@ -10302,10 +10775,10 @@ function Zc({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
             "data-variant": "quiet",
             "aria-label": "Reload from disk",
             title: "Reload from disk",
-            disabled: R || y || D,
+            disabled: E || C || S,
             onMouseDown: (A) => A.preventDefault(),
-            onClick: () => void qe(),
-            children: /* @__PURE__ */ l(te, { name: "refresh" })
+            onClick: () => void ve(),
+            children: /* @__PURE__ */ l(ne, { name: "refresh" })
           }
         ),
         /* @__PURE__ */ l(
@@ -10314,53 +10787,53 @@ function Zc({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
             type: "button",
             className: "qz-button",
             "data-variant": "primary",
-            disabled: !b || b.conflict || se,
+            disabled: !k || k.conflict || de,
             onClick: () => {
-              ae ? C(!1) : o();
+              M ? I(!1) : o();
             },
             children: "Save note"
           }
         )
       ] })
     ] }),
-    J && b && /* @__PURE__ */ g(ht, { label: "Replace unsaved draft", onCancel: () => H(!1), children: [
+    K && k && /* @__PURE__ */ f(lt, { label: "Replace unsaved draft", onCancel: () => ee(!1), children: [
       /* @__PURE__ */ l("p", { children: "Replace your unsaved draft with the version on disk?" }),
-      /* @__PURE__ */ g("div", { className: "qz-actions", children: [
-        /* @__PURE__ */ l("button", { type: "button", className: "qz-button qz-destructive", onClick: () => void qe(!0), children: "Replace draft" }),
-        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => H(!1), children: "Keep draft" })
+      /* @__PURE__ */ f("div", { className: "qz-actions", children: [
+        /* @__PURE__ */ l("button", { type: "button", className: "qz-button qz-destructive", onClick: () => void ve(!0), children: "Replace draft" }),
+        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => ee(!1), children: "Keep draft" })
       ] })
     ] }),
-    /* @__PURE__ */ l(me, { failure: ne ?? (a == null ? void 0 : a.failure) ?? null }),
-    R && !ee && /* @__PURE__ */ l("p", { className: "qz-muted", role: "status", children: "Loading note…" }),
-    (b == null ? void 0 : b.conflict) && /* @__PURE__ */ l("div", { className: "qz-notice", role: "alert", children: "The note changed on disk. Your draft is still here. Copy or review your changes before reloading from disk." }),
-    (ee == null ? void 0 : ee.lineEnding) === "mixed" && /* @__PURE__ */ l("div", { className: "qz-notice", role: "note", children: "This note has mixed line endings and opens read-only to preserve them." }),
-    ee && (B ? /* @__PURE__ */ g(
+    /* @__PURE__ */ l(we, { failure: se ?? (a == null ? void 0 : a.failure) ?? null }),
+    E && !ie && /* @__PURE__ */ l("p", { className: "qz-muted", role: "status", children: "Loading note…" }),
+    (k == null ? void 0 : k.conflict) && /* @__PURE__ */ l("div", { className: "qz-notice", role: "alert", children: "The note changed on disk. Your draft is still here. Copy or review your changes before reloading from disk." }),
+    (ie == null ? void 0 : ie.lineEnding) === "mixed" && /* @__PURE__ */ l("div", { className: "qz-notice", role: "note", children: "This note has mixed line endings and opens read-only to preserve them." }),
+    ie && (B ? /* @__PURE__ */ f(
       "div",
       {
-        ref: W,
-        className: `qz-notes-rendered qz-note-headings ${ie}`,
+        ref: X,
+        className: `qz-notes-rendered qz-note-headings ${H}`,
         "aria-label": "Markdown preview",
         tabIndex: -1,
         onClick: (A) => {
           if (!(A.target instanceof Element)) return;
-          const I = A.target.closest("button.qz-wikilink[data-note-path]"), z = I == null ? void 0 : I.dataset.notePath;
-          z && c.some((G) => G.path === z) && u(z);
-          const $ = A.target.closest("input.qz-note-task-checkbox[data-note-task-line]");
-          if ($ && !se) {
-            let G = Number($.dataset.noteTaskLine);
-            ae && G >= ae.end && (G += Ae.split(`
-`).length - (ae.end - ae.start));
-            const Q = Ic(ee.text, G, $.checked);
-            Q !== ee.text && (de.current = `input[data-note-task-line="${G}"]`, ze(null), Ee(Q), o());
+          const y = A.target.closest("button.qz-wikilink[data-note-path]"), b = y == null ? void 0 : y.dataset.notePath;
+          b && c.some((Y) => Y.path === b) && u(b);
+          const L = A.target.closest("input.qz-note-task-checkbox[data-note-task-line]");
+          if (L && !de) {
+            let Y = Number(L.dataset.noteTaskLine);
+            M && Y >= M.end && (Y += ke.split(`
+`).length - (M.end - M.start));
+            const te = yu(ie.text, Y, L.checked);
+            te !== ie.text && (me.current = `input[data-note-task-line="${Y}"]`, ce(null), be(te), o());
           }
         },
         children: [
-          !ge.length && /* @__PURE__ */ l("p", { className: "qz-muted", children: "No content yet." }),
-          ge.map(({ html: A, start: I, end: z }, $) => {
-            if (ae && I === ae.start)
-              return /* @__PURE__ */ g("div", { className: "qz-note-block-editor", onBlur: (Q) => {
-                const X = Q.relatedTarget;
-                X === F.current || Rn(X) || X instanceof Node && Q.currentTarget.contains(X) || C(!1, !1);
+          !$.length && /* @__PURE__ */ l("p", { className: "qz-muted", children: "No content yet." }),
+          $.map(({ html: A, start: y, end: b }, L) => {
+            if (M && y === M.start)
+              return /* @__PURE__ */ f("div", { className: "qz-note-block-editor", onBlur: (te) => {
+                const Q = te.relatedTarget;
+                Q === F.current || Ln(Q) || Q instanceof Node && te.currentTarget.contains(Q) || I(!1, !1);
               }, children: [
                 /* @__PURE__ */ l(
                   "textarea",
@@ -10369,19 +10842,19 @@ function Zc({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
                     className: "qz-input qz-note-block-text",
                     autoFocus: !0,
                     spellCheck: !1,
-                    rows: Math.max(2, (z ?? I + 1) - I),
-                    readOnly: se,
-                    value: Ae,
-                    onChange: (Q) => Ee(ae.original.slice(0, ae.from) + Q.target.value + ae.original.slice(ae.to)),
-                    onKeyDown: (Q) => {
-                      Q.nativeEvent.isComposing || (Q.key === "Escape" || Q.key === "Enter" && (Q.metaKey || Q.ctrlKey)) && (Q.preventDefault(), Q.stopPropagation(), C(Q.key === "Escape"));
+                    rows: Math.max(2, (b ?? y + 1) - y),
+                    readOnly: de,
+                    value: ke,
+                    onChange: (te) => be(M.original.slice(0, M.from) + te.target.value + M.original.slice(M.to)),
+                    onKeyDown: (te) => {
+                      te.nativeEvent.isComposing || (te.key === "Escape" || te.key === "Enter" && (te.metaKey || te.ctrlKey)) && (te.preventDefault(), te.stopPropagation(), I(te.key === "Escape"));
                     }
                   }
                 ),
-                /* @__PURE__ */ g("div", { className: "qz-actions", children: [
-                  /* @__PURE__ */ g("span", { className: "qz-muted qz-note-message qz-block-hint", children: [
+                /* @__PURE__ */ f("div", { className: "qz-actions", children: [
+                  /* @__PURE__ */ f("span", { className: "qz-muted qz-note-message qz-block-hint", children: [
                     "Esc cancels · ",
-                    Uc ? "⌘" : "Ctrl",
+                    Su ? "⌘" : "Ctrl",
                     "+Enter saves"
                   ] }),
                   /* @__PURE__ */ l(
@@ -10389,8 +10862,8 @@ function Zc({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
                     {
                       type: "button",
                       className: "qz-button",
-                      onMouseDown: (Q) => Q.preventDefault(),
-                      onClick: () => C(!1),
+                      onMouseDown: (te) => te.preventDefault(),
+                      onClick: () => I(!1),
                       children: "Done"
                     }
                   ),
@@ -10400,43 +10873,43 @@ function Zc({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
                       type: "button",
                       className: "qz-button",
                       "data-variant": "quiet",
-                      onMouseDown: (Q) => Q.preventDefault(),
-                      onClick: () => C(!0),
+                      onMouseDown: (te) => te.preventDefault(),
+                      onClick: () => I(!0),
                       children: "Cancel"
                     }
                   )
                 ] })
-              ] }, $);
-            const G = K && I !== void 0 && z !== void 0;
-            return /* @__PURE__ */ g("div", { className: "qz-note-block", children: [
+              ] }, L);
+            const Y = G && y !== void 0 && b !== void 0;
+            return /* @__PURE__ */ f("div", { className: "qz-note-block", children: [
               /* @__PURE__ */ l(
                 "div",
                 {
-                  className: G ? "qz-note-block-content" : void 0,
-                  onClick: G ? (Q) => {
-                    var X;
-                    Q.target instanceof Element && !Q.target.closest("a, button, input, summary") && !((X = window.getSelection()) != null && X.toString()) && j(I, z);
+                  className: Y ? "qz-note-block-content" : void 0,
+                  onClick: Y ? (te) => {
+                    var Q;
+                    te.target instanceof Element && !te.target.closest("a, button, input, summary") && !((Q = window.getSelection()) != null && Q.toString()) && xe(y, b);
                   } : void 0,
                   dangerouslySetInnerHTML: { __html: A }
                 }
               ),
-              G && /* @__PURE__ */ l(
+              Y && /* @__PURE__ */ l(
                 "button",
                 {
                   type: "button",
                   className: "qz-button qz-note-edit-block",
-                  "data-edit-start": I,
-                  "aria-label": `Edit block at line ${I + 1}`,
+                  "data-edit-start": y,
+                  "aria-label": `Edit block at line ${y + 1}`,
                   title: "Edit block",
-                  onClick: () => j(I, z),
-                  children: /* @__PURE__ */ l(te, { name: "edit" })
+                  onClick: () => xe(y, b),
+                  children: /* @__PURE__ */ l(ne, { name: "edit" })
                 }
               )
-            ] }, $);
+            ] }, L);
           })
         ]
       }
-    ) : /* @__PURE__ */ g("label", { className: `qz-field qz-note-source ${ie}`, children: [
+    ) : /* @__PURE__ */ f("label", { className: `qz-field qz-note-source ${H}`, children: [
       "Note Markdown",
       /* @__PURE__ */ l(
         "textarea",
@@ -10444,34 +10917,65 @@ function Zc({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
           autoFocus: m,
           className: "qz-input qz-note-text",
           spellCheck: !1,
-          value: ee.text,
-          readOnly: se,
-          onChange: (A) => Ee(A.target.value),
+          value: ie.text,
+          readOnly: de,
+          onChange: (A) => be(A.target.value),
           onBlur: (A) => {
-            !se && A.relatedTarget !== F.current && !Rn(A.relatedTarget) && o();
+            !de && A.relatedTarget !== F.current && !Ln(A.relatedTarget) && o();
           }
         }
       )
     ] })),
-    ee && (ce || !!(V != null && V.notes.length)) && /* @__PURE__ */ g("section", { className: "qz-note-backlinks", "aria-label": "Backlinks", children: [
+    ie && (re || !!(W != null && W.notes.length)) && /* @__PURE__ */ f("section", { className: "qz-note-backlinks", "aria-label": "Backlinks", children: [
       /* @__PURE__ */ l("h3", { children: "Backlinks" }),
-      /* @__PURE__ */ l(me, { failure: ce }),
-      V && /* @__PURE__ */ l("ul", { children: V.notes.map((A) => /* @__PURE__ */ l("li", { children: /* @__PURE__ */ l("button", { type: "button", className: "qz-wikilink", title: A.path, onClick: () => u(A.path), children: A.title }) }, A.path)) }),
-      (V == null ? void 0 : V.truncated) && /* @__PURE__ */ g("p", { className: "qz-muted", children: [
+      /* @__PURE__ */ l(we, { failure: re }),
+      W && /* @__PURE__ */ l("ul", { children: W.notes.map((A) => /* @__PURE__ */ l("li", { children: /* @__PURE__ */ l("button", { type: "button", className: "qz-wikilink", title: A.path, onClick: () => u(A.path), children: A.title }) }, A.path)) }),
+      (W == null ? void 0 : W.truncated) && /* @__PURE__ */ f("p", { className: "qz-muted", children: [
         "Only the first ",
-        V.notes.length,
+        W.notes.length,
         " backlinks are shown."
       ] })
     ] })
   ] });
 }
-const Kc = [
+function Iu(e, t) {
+  const n = t[0].id, a = t.map((r) => `- ${r.id} (${JSON.stringify(r.label)})`).join(`
+`);
+  return `Work with Quartizo notes by editing Markdown files in the connected folder ${JSON.stringify(e)}.
+
+- Keep note operations within this exact folder. If you delegate, pass the absolute path to the worker and have it verify that its changes land in that folder.
+- Find and read the current note before updating it. Use a new, unused .md path inside the folder for new notes. Use UTF-8 with LF line endings for new files. Preserve existing line endings, unrelated text, and YAML properties when editing. Re-read before saving if the file may have changed, and stop if the edit conflicts with another writer.
+- A regular note can start with a # Title heading and needs no ticket metadata. Create a ticket only when asked for a board card. Put its YAML frontmatter at the very start of the file. Generate a fresh UUID for each new ticket and preserve existing ticket IDs.
+
+Use these ticket status IDs, listed in board order.
+${a}
+
+Use this template for a new ticket. Replace the example UUID and calculate the order before saving.
+
+\`\`\`markdown
+---
+id: "8423e295-12ce-4b61-a281-d719c1fa86f6"
+type: ticket
+status: "${n}"
+order: "7fffffffffffffffffffffffffffffff"
+---
+
+# Ticket title
+
+- [ ] An actionable TODO
+\`\`\`
+
+- Use the first status unless the user specifies a column. Append a new or moved card by inspecting the destination column's current ticket notes. With exact integer arithmetic, take the floor of (largest order + 0xffffffffffffffffffffffffffffffff) / 2, using 0 as the largest order for an empty column. Write the result as a quoted, zero-padded, 32-character lowercase hex string. If the midpoint equals the largest order or the column has invalid metadata, stop and report that it needs repair or rebalancing in Quartizo. Preserve status and order on ordinary note edits.
+- Add TODOs to the relevant note as \`- [ ] text\` lines outside tables and code fences. Use lowercase \`- [x] text\` for completed items. To complete or reopen an existing TODO, change only that item's checkbox marker. Keep checklist completion independent of ticket status. If an existing note uses CRLF, explain that its TODOs need LF and ask before converting the note.
+- Verify the resulting Markdown and report the note paths you changed. Quartizo picks up edits from the connected folder.`;
+}
+const Bu = [
   ["Indigo", "#6757c7"],
   ["Blue", "#19589f"],
   ["Teal", "#147864"],
   ["Rose", "#ad3563"]
 ];
-function Gc(e, t) {
+function Lu(e, t) {
   const n = document.createElement("canvas");
   n.width = n.height = 1;
   const a = n.getContext("2d", { willReadFrequently: !0 });
@@ -10479,40 +10983,40 @@ function Gc(e, t) {
   a.fillStyle = t, a.fillRect(0, 0, 1, 1);
   const [r, i, o] = a.getImageData(0, 0, 1, 1).data;
   a.fillStyle = e, a.fillRect(0, 0, 1, 1);
-  const [s, c, u] = a.getImageData(0, 0, 1, 1).data, p = rn(r, i, o), d = rn(s, c, u);
+  const [s, c, u] = a.getImageData(0, 0, 1, 1).data, p = hn(r, i, o), d = hn(s, c, u);
   return (Math.max(p, d) + 0.05) / (Math.min(p, d) + 0.05);
 }
-function xt({ label: e, value: t, onChange: n, disabled: a, allowAccent: r = !0, checkContrast: i = !1 }) {
-  const o = Xr(), s = t !== "theme" && t !== "accent", [c, u] = S(s ? t : ""), [p, d] = S(null), f = re(null);
-  oe(() => u(s ? t : ""), [t, s]), oe(() => {
-    const x = f.current;
-    if (!x || t === "theme" || a) return;
-    const k = () => {
-      const w = getComputedStyle(x);
-      d(Gc(w.color, w.backgroundColor));
+function wt({ label: e, value: t, onChange: n, disabled: a, allowAccent: r = !0, checkContrast: i = !1 }) {
+  const o = gi(), s = t !== "theme" && t !== "accent", [c, u] = T(s ? t : ""), [p, d] = T(null), g = ae(null);
+  ue(() => u(s ? t : ""), [t, s]), ue(() => {
+    const z = g.current;
+    if (!z || t === "theme" || a) return;
+    const v = () => {
+      const w = getComputedStyle(z);
+      d(Lu(w.color, w.backgroundColor));
     };
-    k();
-    const v = new MutationObserver(k);
-    for (let w = x.parentElement; w; w = w.parentElement)
-      v.observe(w, { attributes: !0, attributeFilter: ["class", "style", "data-theme", "data-color-scheme"] });
-    const q = matchMedia("(prefers-color-scheme: dark)");
-    return q.addEventListener("change", k), () => {
-      v.disconnect(), q.removeEventListener("change", k);
+    v();
+    const x = new MutationObserver(v);
+    for (let w = z.parentElement; w; w = w.parentElement)
+      x.observe(w, { attributes: !0, attributeFilter: ["class", "style", "data-theme", "data-color-scheme"] });
+    const _ = matchMedia("(prefers-color-scheme: dark)");
+    return _.addEventListener("change", v), () => {
+      x.disconnect(), _.removeEventListener("change", v);
     };
   }, [a, t]);
   const m = s && !/^#?[0-9a-f]{6}$/i.test(c), h = i && t !== "theme" && !a && p !== null && p < 4.5;
-  return /* @__PURE__ */ g("div", { className: "qz-settings-color-field", children: [
-    /* @__PURE__ */ g("div", { className: "qz-settings-color-mode", children: [
-      /* @__PURE__ */ g("label", { className: "qz-field", children: [
+  return /* @__PURE__ */ f("div", { className: "qz-settings-color-field", children: [
+    /* @__PURE__ */ f("div", { className: "qz-settings-color-mode", children: [
+      /* @__PURE__ */ f("label", { className: "qz-field", children: [
         e,
-        /* @__PURE__ */ g(
+        /* @__PURE__ */ f(
           "select",
           {
             className: "qz-input",
             value: s ? "custom" : t,
             disabled: a,
             "aria-describedby": h ? `${o}-contrast` : void 0,
-            onChange: (x) => n(x.currentTarget.value === "custom" ? Pt : Xe(x.currentTarget.value)),
+            onChange: (z) => n(z.currentTarget.value === "custom" ? Kt : Ye(z.currentTarget.value)),
             children: [
               /* @__PURE__ */ l("option", { value: "theme", children: "Theme default" }),
               r && /* @__PURE__ */ l("option", { value: "accent", children: "Theme accent" }),
@@ -10534,9 +11038,9 @@ function xt({ label: e, value: t, onChange: n, disabled: a, allowAccent: r = !0,
         }
       )
     ] }),
-    s && /* @__PURE__ */ g(ve, { children: [
-      /* @__PURE__ */ g("div", { className: "qz-settings-color-mode", children: [
-        /* @__PURE__ */ g("label", { className: "qz-field", children: [
+    s && /* @__PURE__ */ f(ye, { children: [
+      /* @__PURE__ */ f("div", { className: "qz-settings-color-mode", children: [
+        /* @__PURE__ */ f("label", { className: "qz-field", children: [
           "Hex color",
           /* @__PURE__ */ l(
             "input",
@@ -10545,16 +11049,16 @@ function xt({ label: e, value: t, onChange: n, disabled: a, allowAccent: r = !0,
               "aria-label": `${e} hex`,
               value: c,
               disabled: a,
-              placeholder: Pt,
+              placeholder: Kt,
               maxLength: 7,
               spellCheck: !1,
               "aria-invalid": m || void 0,
               "aria-describedby": m ? `${o}-format` : void 0,
-              onChange: (x) => {
-                const k = x.currentTarget.value;
-                u(k);
-                const v = k.match(/^#?([0-9a-f]{6})$/i);
-                v && n(Xe(`#${v[1].toLowerCase()}`));
+              onChange: (z) => {
+                const v = z.currentTarget.value;
+                u(v);
+                const x = v.match(/^#?([0-9a-f]{6})$/i);
+                x && n(Ye(`#${x[1].toLowerCase()}`));
               }
             }
           )
@@ -10567,65 +11071,65 @@ function xt({ label: e, value: t, onChange: n, disabled: a, allowAccent: r = !0,
             "aria-label": `Custom ${e.toLowerCase()}`,
             value: t,
             disabled: a,
-            onChange: (x) => n(Xe(x.currentTarget.value))
+            onChange: (z) => n(Ye(z.currentTarget.value))
           }
         )
       ] }),
-      m && /* @__PURE__ */ g("p", { id: `${o}-format`, className: "qz-muted", children: [
+      m && /* @__PURE__ */ f("p", { id: `${o}-format`, className: "qz-muted", children: [
         "Use six hexadecimal digits, for example ",
-        Pt,
+        Kt,
         "."
       ] }),
-      /* @__PURE__ */ l("div", { className: "qz-color-swatches", role: "group", "aria-label": `${e} swatches`, children: Kc.map(([x, k]) => /* @__PURE__ */ l(
+      /* @__PURE__ */ l("div", { className: "qz-color-swatches", role: "group", "aria-label": `${e} swatches`, children: Bu.map(([z, v]) => /* @__PURE__ */ l(
         "button",
         {
           type: "button",
-          title: x,
-          "aria-label": x,
-          "aria-pressed": t === k,
+          title: z,
+          "aria-label": z,
+          "aria-pressed": t === v,
           disabled: a,
-          style: { backgroundColor: k },
-          onClick: () => n(k)
+          style: { backgroundColor: v },
+          onClick: () => n(v)
         },
-        k
+        v
       )) })
     ] }),
-    i && /* @__PURE__ */ l("span", { hidden: !0, ref: f, style: { color: Ke(t), backgroundColor: "var(--qz-canvas)" } }),
-    h && /* @__PURE__ */ g("p", { id: `${o}-contrast`, className: "qz-notice", role: "status", children: [
+    i && /* @__PURE__ */ l("span", { hidden: !0, ref: g, style: { color: Ge(t), backgroundColor: "var(--qz-canvas)" } }),
+    h && /* @__PURE__ */ f("p", { id: `${o}-contrast`, className: "qz-notice", role: "status", children: [
       "Low contrast on the current background (",
       p.toFixed(2),
       ":1). Aim for at least 4.5:1."
     ] })
   ] });
 }
-function $t() {
-  const [e, t] = S(!1), [n, a] = S(null);
+function Jt() {
+  const [e, t] = T(!1), [n, a] = T(null);
   return { busy: e, failure: n, run: async (i) => {
     t(!0), a(null);
     try {
       return await i(), !0;
     } catch (o) {
-      return a(Ce(o)), !1;
+      return a(De(o)), !1;
     } finally {
       t(!1);
     }
   } };
 }
-const ka = {
+const Ta = {
   defaults: "Defaults",
   appearance: "Appearance",
   notes: "Notes",
   board: "Board",
   folders: "Folders",
   agents: "Bots & agents"
-}, Xc = {
+}, $u = {
   loading: "Loading preferences…",
   saving: "Saving…",
   saved: "Saved",
   local: "Saved in this browser. Waiting to sync.",
   unavailable: "Preferences couldn’t be saved."
-}, Yc = { tasks: "Tasks", todos: "TODOs", notes: "Notes", settings: "Settings" };
-function Vc({
+}, ju = { chat: "Chat", tasks: "Tasks", todos: "TODOs", notes: "Notes", settings: "Settings" };
+function Pu({
   api: e,
   preferences: t,
   onPreferencesChange: n,
@@ -10636,79 +11140,79 @@ function Vc({
   onWorkspaceChange: s,
   onWorkspacesChanged: c
 }) {
-  var M;
-  const [u, p] = S(null), [d, f] = S(null), [m, h] = S(null), [x, k] = S(/* @__PURE__ */ new Set()), [v, q] = S(0), w = r ?? (u === null ? d ? "folders" : null : u.length ? "defaults" : "folders"), _ = (u == null ? void 0 : u.filter((y) => y.companion)) ?? [], E = _.find((y) => y.id === o), b = () => {
-    q((y) => y + 1), c();
+  var N;
+  const [u, p] = T(null), [d, g] = T(null), [m, h] = T(null), [z, v] = T(/* @__PURE__ */ new Set()), [x, _] = T(0), w = r ?? (u === null ? d ? "folders" : null : u.length ? "defaults" : "folders"), q = (u == null ? void 0 : u.filter((C) => C.companion)) ?? [], R = q.find((C) => C.id === o), k = () => {
+    _((C) => C + 1), c();
   };
-  return oe(() => {
-    let y = !1;
-    return Promise.all([Aa(e), Mt(e)]).then(([T, U]) => {
-      y || (p(T), h(U.writeBlocked ?? null), k(/* @__PURE__ */ new Set([
-        ...T.filter((B) => B.missing).map((B) => B.id),
+  return ue(() => {
+    let C = !1;
+    return Promise.all([Ka(e), Lt(e)]).then(([D, U]) => {
+      C || (p(D), h(U.writeBlocked ?? null), v(/* @__PURE__ */ new Set([
+        ...D.filter((B) => B.missing).map((B) => B.id),
         ...U.workspaces.filter(({ index: B }) => {
-          var Y;
-          return typeof B.error == "object" && ((Y = B.error) == null ? void 0 : Y.code) === "root_missing";
+          var V;
+          return typeof B.error == "object" && ((V = B.error) == null ? void 0 : V.code) === "root_missing";
         }).map(({ workspace: B }) => B.id)
-      ])), f(null));
-    }).catch((T) => !y && f(Ce(T))), () => {
-      y = !0;
+      ])), g(null));
+    }).catch((D) => !C && g(De(D))), () => {
+      C = !0;
     };
-  }, [e, v]), /* @__PURE__ */ g("div", { className: "qz-settings", children: [
-    /* @__PURE__ */ g("header", { className: "qz-settings-header", children: [
+  }, [e, x]), /* @__PURE__ */ f("div", { className: "qz-settings", children: [
+    /* @__PURE__ */ f("header", { className: "qz-settings-header", children: [
       /* @__PURE__ */ l("h2", { className: "qz-section-title", children: "Settings" }),
-      /* @__PURE__ */ l("span", { className: "qz-muted qz-settings-saved", role: "status", children: Xc[a] })
+      /* @__PURE__ */ l("span", { className: "qz-muted qz-settings-saved", role: "status", children: $u[a] })
     ] }),
-    /* @__PURE__ */ l("nav", { "aria-label": "Settings sections", className: "qz-settings-nav", children: Object.keys(ka).map((y) => /* @__PURE__ */ l(
+    /* @__PURE__ */ l("nav", { "aria-label": "Settings sections", className: "qz-settings-nav", children: Object.keys(Ta).map((C) => /* @__PURE__ */ l(
       "button",
       {
         type: "button",
         className: "qz-button",
-        "aria-current": w === y ? "true" : void 0,
-        onClick: () => i(y),
-        children: ka[y]
+        "aria-current": w === C ? "true" : void 0,
+        onClick: () => i(C),
+        children: Ta[C]
       },
-      y
+      C
     )) }),
-    /* @__PURE__ */ l(me, { failure: d }),
-    /* @__PURE__ */ l(me, { failure: m }),
+    /* @__PURE__ */ l(we, { failure: d }),
+    /* @__PURE__ */ l(we, { failure: m }),
     !w && /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading settings…" }),
-    w === "defaults" && /* @__PURE__ */ g(et, { title: "Defaults", children: [
-      /* @__PURE__ */ g("div", { className: "qz-settings-fields", children: [
+    w === "defaults" && /* @__PURE__ */ f(et, { title: "Defaults", children: [
+      /* @__PURE__ */ f("div", { className: "qz-settings-fields", children: [
         /* @__PURE__ */ l(
           Ze,
           {
             label: "Start on",
             value: t.startOn,
-            options: { last: "Last used tab", ...Yc },
-            onChange: (y) => n({ startOn: y })
+            options: { last: "Last used tab", ...ju },
+            onChange: (C) => n({ startOn: C })
           }
         ),
-        /* @__PURE__ */ g("label", { className: "qz-field", children: [
+        /* @__PURE__ */ f("label", { className: "qz-field", children: [
           "Default workspace",
-          /* @__PURE__ */ g("select", { className: "qz-input", value: t.workspaceId && _.some((y) => y.id === t.workspaceId) ? String(t.workspaceId) : "", onChange: (y) => s(Number(y.currentTarget.value) || null), children: [
+          /* @__PURE__ */ f("select", { className: "qz-input", value: t.workspaceId && q.some((C) => C.id === t.workspaceId) ? String(t.workspaceId) : "", onChange: (C) => s(Number(C.currentTarget.value) || null), children: [
             /* @__PURE__ */ l("option", { value: "", children: "First connected folder" }),
-            _.map((y) => {
-              var T;
-              return /* @__PURE__ */ l("option", { value: y.id, children: [(T = t.folderAppearance[y.id]) == null ? void 0 : T.emoji, y.name].filter(Boolean).join(" ") }, y.id);
+            q.map((C) => {
+              var D;
+              return /* @__PURE__ */ l("option", { value: C.id, children: [(D = t.folderAppearance[C.id]) == null ? void 0 : D.emoji, C.name].filter(Boolean).join(" ") }, C.id);
             })
           ] })
         ] })
       ] }),
       /* @__PURE__ */ l("p", { className: "qz-muted", children: "Changing the workspace here or in the header remembers that folder for your next visit." })
     ] }),
-    w === "appearance" && /* @__PURE__ */ l(et, { title: "Appearance", children: /* @__PURE__ */ g("div", { className: "qz-settings-fields", children: [
+    w === "appearance" && /* @__PURE__ */ l(et, { title: "Appearance", children: /* @__PURE__ */ f("div", { className: "qz-settings-fields", children: [
       /* @__PURE__ */ l(
-        xt,
+        wt,
         {
           label: "Accent color",
           value: t.accent,
           allowAccent: !1,
           checkContrast: !0,
-          onChange: (y) => n({ accent: y })
+          onChange: (C) => n({ accent: C })
         }
       ),
-      /* @__PURE__ */ g("div", { className: "qz-stack", children: [
-        /* @__PURE__ */ g("label", { className: "qz-settings-check", children: [
+      /* @__PURE__ */ f("div", { className: "qz-stack", children: [
+        /* @__PURE__ */ f("label", { className: "qz-settings-check", children: [
           /* @__PURE__ */ l(
             "input",
             {
@@ -10716,12 +11220,12 @@ function Vc({
               type: "checkbox",
               role: "switch",
               checked: t.highContrast,
-              onChange: (y) => n({ highContrast: y.currentTarget.checked })
+              onChange: (C) => n({ highContrast: C.currentTarget.checked })
             }
           ),
           "High contrast"
         ] }),
-        /* @__PURE__ */ g("label", { className: "qz-settings-check", children: [
+        /* @__PURE__ */ f("label", { className: "qz-settings-check", children: [
           /* @__PURE__ */ l(
             "input",
             {
@@ -10729,7 +11233,7 @@ function Vc({
               type: "checkbox",
               role: "switch",
               checked: t.largerInterfaceText,
-              onChange: (y) => n({ largerInterfaceText: y.currentTarget.checked })
+              onChange: (C) => n({ largerInterfaceText: C.currentTarget.checked })
             }
           ),
           "Larger interface text"
@@ -10740,53 +11244,55 @@ function Vc({
             label: "Motion",
             value: t.motion,
             options: { system: "Follow system", reduced: "Reduce motion" },
-            onChange: (y) => n({ motion: y })
+            onChange: (C) => n({ motion: C })
           }
         )
       ] })
     ] }) }),
-    w === "notes" && /* @__PURE__ */ l(eu, { preferences: t, onPreferencesChange: n }),
-    /* @__PURE__ */ g("div", { className: "qz-stack", hidden: w !== "board", children: [
-      /* @__PURE__ */ l(et, { title: "Board view", children: /* @__PURE__ */ l($a, { preferences: t, onPreferencesChange: n, workspace: E }) }),
-      /* @__PURE__ */ g(et, { title: "Board columns", children: [
+    w === "notes" && /* @__PURE__ */ l(Ju, { preferences: t, onPreferencesChange: n }),
+    /* @__PURE__ */ f("div", { className: "qz-stack", hidden: w !== "board", children: [
+      /* @__PURE__ */ l(et, { title: "Board view", children: /* @__PURE__ */ l(ar, { preferences: t, onPreferencesChange: n, workspace: R }) }),
+      /* @__PURE__ */ f(et, { title: "Board columns", children: [
         /* @__PURE__ */ l("p", { className: "qz-muted", children: "Customize columns for each enabled folder. Use Save columns to apply your changes." }),
-        !_.length && /* @__PURE__ */ l("button", { className: "qz-button", type: "button", onClick: () => i("folders"), children: "Manage folders" }),
-        _.map((y) => /* @__PURE__ */ g("section", { "aria-label": y.name, className: "qz-settings-board-folder", children: [
-          /* @__PURE__ */ l("h4", { children: y.name }),
+        !q.length && /* @__PURE__ */ l("button", { className: "qz-button", type: "button", onClick: () => i("folders"), children: "Manage folders" }),
+        q.map((C) => /* @__PURE__ */ f("section", { "aria-label": C.name, className: "qz-settings-board-folder", children: [
+          /* @__PURE__ */ l("h4", { children: C.name }),
           /* @__PURE__ */ l(
-            nu,
+            Hu,
             {
               api: e,
-              workspace: y,
-              onSaved: (T) => p((U) => (U == null ? void 0 : U.map((B) => B.id === T.id ? { ...B, ...T } : B)) ?? null)
+              workspace: C,
+              onSaved: (D) => {
+                p((U) => (U == null ? void 0 : U.map((B) => B.id === D.id ? { ...B, ...D } : B)) ?? null), c();
+              }
             }
           )
-        ] }, y.id))
+        ] }, C.id))
       ] })
     ] }),
-    w === "agents" && /* @__PURE__ */ l(et, { title: "Bots & agents", children: /* @__PURE__ */ l(au, { defaultFolder: ((M = _.find((y) => y.id === t.workspaceId) ?? _[0]) == null ? void 0 : M.name) ?? null }) }),
-    w === "folders" && /* @__PURE__ */ g("div", { className: "qz-settings-grid", "data-empty": (u == null ? void 0 : u.length) === 0 || void 0, children: [
-      (u == null ? void 0 : u.length) !== 0 && /* @__PURE__ */ g("section", { className: "qz-settings-folders", "aria-labelledby": "qz-settings-folders", children: [
+    w === "agents" && /* @__PURE__ */ l(et, { title: "Bots & agents", children: /* @__PURE__ */ l(Ku, { defaultFolder: ((N = q.find((C) => C.id === t.workspaceId) ?? q[0]) == null ? void 0 : N.name) ?? null }) }),
+    w === "folders" && /* @__PURE__ */ f("div", { className: "qz-settings-grid", "data-empty": (u == null ? void 0 : u.length) === 0 || void 0, children: [
+      (u == null ? void 0 : u.length) !== 0 && /* @__PURE__ */ f("section", { className: "qz-settings-folders", "aria-labelledby": "qz-settings-folders", children: [
         /* @__PURE__ */ l("div", { className: "qz-settings-heading", children: /* @__PURE__ */ l("h3", { id: "qz-settings-folders", children: "Connected folders" }) }),
         !u && !d && /* @__PURE__ */ l("p", { className: "qz-muted", role: "status", children: "Loading folders…" }),
-        u == null ? void 0 : u.map((y) => /* @__PURE__ */ l(
-          tu,
+        u == null ? void 0 : u.map((C) => /* @__PURE__ */ l(
+          Wu,
           {
             api: e,
-            workspace: y,
+            workspace: C,
             writeBlocked: m,
-            missing: x.has(y.id),
-            onChanged: b,
+            missing: z.has(C.id),
+            onChanged: k,
             preferences: t,
             onPreferencesChange: n
           },
-          y.id
+          C.id
         ))
       ] }),
-      /* @__PURE__ */ l(Qc, { api: e, onAdded: (y) => {
-        s(y.id), b();
+      /* @__PURE__ */ l(Uu, { api: e, onAdded: (C) => {
+        s(C.id), k();
       } }),
-      (u == null ? void 0 : u.length) === 0 && /* @__PURE__ */ l(et, { title: "Get started", children: /* @__PURE__ */ g("ol", { className: "qz-onboarding", children: [
+      (u == null ? void 0 : u.length) === 0 && /* @__PURE__ */ l(et, { title: "Get started", children: /* @__PURE__ */ f("ol", { className: "qz-onboarding", children: [
         /* @__PURE__ */ l("li", { children: "Add a folder that contains or will hold Markdown files." }),
         /* @__PURE__ */ l("li", { children: "Open Notes and create your first note." }),
         /* @__PURE__ */ l("li", { children: "Open Tasks and create a ticket or turn an existing note into one." })
@@ -10795,55 +11301,55 @@ function Vc({
   ] });
 }
 function et({ title: e, children: t }) {
-  return /* @__PURE__ */ g("section", { className: "qz-panel-surface qz-settings-panel", "aria-label": e, children: [
+  return /* @__PURE__ */ f("section", { className: "qz-panel-surface qz-settings-panel", "aria-label": e, children: [
     /* @__PURE__ */ l("div", { className: "qz-settings-heading", children: /* @__PURE__ */ l("h3", { children: e }) }),
     t
   ] });
 }
 function Ze({ label: e, value: t, options: n, onChange: a }) {
-  return /* @__PURE__ */ g("label", { className: "qz-field", children: [
+  return /* @__PURE__ */ f("label", { className: "qz-field", children: [
     e,
     /* @__PURE__ */ l("select", { className: "qz-input", value: t, onChange: (r) => a(r.currentTarget.value), children: Object.entries(n).map(([r, i]) => /* @__PURE__ */ l("option", { value: r, children: i }, r)) })
   ] });
 }
-function Qc({ api: e, onAdded: t }) {
-  var k;
-  const [n, a] = S(""), [r, i] = S(""), [o, s] = S(null), { busy: c, failure: u, run: p } = $t(), d = n.trim(), f = d.startsWith("/"), m = (o == null ? void 0 : o.path) === d ? o : null, h = d && !f ? "Enter an absolute folder path starting with /." : (k = m == null ? void 0 : m.failure) == null ? void 0 : k.message;
-  oe(() => {
-    if (!f) return;
-    const v = new AbortController(), q = setTimeout(() => {
-      e.post(`${Je}/workspaces/validate`, { path: d }, { signal: v.signal }).then(() => {
-        v.signal.aborted || s({ path: d, failure: null });
+function Uu({ api: e, onAdded: t }) {
+  var v;
+  const [n, a] = T(""), [r, i] = T(""), [o, s] = T(null), { busy: c, failure: u, run: p } = Jt(), d = n.trim(), g = d.startsWith("/"), m = (o == null ? void 0 : o.path) === d ? o : null, h = d && !g ? "Enter an absolute folder path starting with /." : (v = m == null ? void 0 : m.failure) == null ? void 0 : v.message;
+  ue(() => {
+    if (!g) return;
+    const x = new AbortController(), _ = setTimeout(() => {
+      e.post(`${We}/workspaces/validate`, { path: d }, { signal: x.signal }).then(() => {
+        x.signal.aborted || s({ path: d, failure: null });
       }).catch((w) => {
-        if (v.signal.aborted) return;
-        const _ = Ce(w);
-        _.code && _.status && _.status < 500 && _.code !== "not_found" && s({ path: d, failure: _ });
+        if (x.signal.aborted) return;
+        const q = De(w);
+        q.code && q.status && q.status < 500 && q.code !== "not_found" && s({ path: d, failure: q });
       });
     }, 300);
     return () => {
-      clearTimeout(q), v.abort();
+      clearTimeout(_), x.abort();
     };
-  }, [e, f, d]);
-  const x = () => p(async () => {
-    const v = await ri(e, d, r.trim() || void 0);
-    a(""), i(""), s(null), t(v);
+  }, [e, g, d]);
+  const z = () => p(async () => {
+    const x = await Hi(e, d, r.trim() || void 0);
+    a(""), i(""), s(null), t(x);
   });
-  return /* @__PURE__ */ g(
+  return /* @__PURE__ */ f(
     "form",
     {
       className: "qz-panel-surface qz-settings-add",
       "aria-labelledby": "qz-settings-add",
       "aria-busy": c,
-      onSubmit: (v) => {
-        v.preventDefault(), f && !h && !c && x();
+      onSubmit: (x) => {
+        x.preventDefault(), g && !h && !c && z();
       },
       children: [
-        /* @__PURE__ */ g("div", { children: [
+        /* @__PURE__ */ f("div", { children: [
           /* @__PURE__ */ l("h3", { id: "qz-settings-add", children: "Add a folder" }),
           /* @__PURE__ */ l("p", { className: "qz-muted", children: "Enter the path to a local folder. To use the same files in Kiro Notes, attach it there too." })
         ] }),
-        /* @__PURE__ */ g("div", { children: [
-          /* @__PURE__ */ g("label", { className: "qz-field", children: [
+        /* @__PURE__ */ f("div", { children: [
+          /* @__PURE__ */ f("label", { className: "qz-field", children: [
             "Folder path",
             /* @__PURE__ */ l(
               "input",
@@ -10854,32 +11360,32 @@ function Qc({ api: e, onAdded: t }) {
                 disabled: c,
                 "aria-invalid": !!h,
                 "aria-describedby": "qz-folder-path-check",
-                onChange: (v) => {
-                  a(v.target.value), s(null);
+                onChange: (x) => {
+                  a(x.target.value), s(null);
                 }
               }
             )
           ] }),
           /* @__PURE__ */ l("p", { className: "qz-muted", id: "qz-folder-path-check", role: "status", children: h || (m ? "Folder is ready to connect." : "") })
         ] }),
-        /* @__PURE__ */ g("label", { className: "qz-field", children: [
-          /* @__PURE__ */ g("span", { children: [
+        /* @__PURE__ */ f("label", { className: "qz-field", children: [
+          /* @__PURE__ */ f("span", { children: [
             "Name ",
             /* @__PURE__ */ l("span", { className: "qz-muted", children: "(optional)" })
           ] }),
-          /* @__PURE__ */ l("input", { className: "qz-input", placeholder: "e.g. Project notes", value: r, disabled: c, onChange: (v) => i(v.target.value) })
+          /* @__PURE__ */ l("input", { className: "qz-input", placeholder: "e.g. Project notes", value: r, disabled: c, onChange: (x) => i(x.target.value) })
         ] }),
-        /* @__PURE__ */ l("button", { className: "qz-button", "data-variant": "primary", type: "submit", disabled: c || !f || !!h, children: "Add folder" }),
-        /* @__PURE__ */ l(me, { failure: u })
+        /* @__PURE__ */ l("button", { className: "qz-button", "data-variant": "primary", type: "submit", disabled: c || !g || !!h, children: "Add folder" }),
+        /* @__PURE__ */ l(we, { failure: u })
       ]
     }
   );
 }
-const xa = { small: "Small", medium: "Medium", large: "Large" };
-function eu({ preferences: e, onPreferencesChange: t }) {
+const Fa = { small: "Small", medium: "Medium", large: "Large" };
+function Ju({ preferences: e, onPreferencesChange: t }) {
   const { appearance: n } = e, a = (i) => t({ appearance: { ...n, ...i } }), r = n.headingColor === "theme" && n.headingLines === "theme" && n.lineColor === "theme";
-  return /* @__PURE__ */ g(ve, { children: [
-    /* @__PURE__ */ l(et, { title: "Reading and editing", children: /* @__PURE__ */ g("div", { className: "qz-settings-fields", children: [
+  return /* @__PURE__ */ f(ye, { children: [
+    /* @__PURE__ */ l(et, { title: "Reading and editing", children: /* @__PURE__ */ f("div", { className: "qz-settings-fields", children: [
       /* @__PURE__ */ l(
         Ze,
         {
@@ -10894,7 +11400,7 @@ function eu({ preferences: e, onPreferencesChange: t }) {
         {
           label: "Reading width",
           value: e.noteWidth,
-          options: Lc,
+          options: Eu,
           onChange: (i) => t({ noteWidth: i })
         }
       ),
@@ -10903,7 +11409,7 @@ function eu({ preferences: e, onPreferencesChange: t }) {
         {
           label: "Reading text size",
           value: e.noteTextSize,
-          options: xa,
+          options: Fa,
           onChange: (i) => t({ noteTextSize: i })
         }
       ),
@@ -10912,7 +11418,7 @@ function eu({ preferences: e, onPreferencesChange: t }) {
         {
           label: "Raw editor text size",
           value: e.rawTextSize,
-          options: xa,
+          options: Fa,
           onChange: (i) => t({ rawTextSize: i })
         }
       ),
@@ -10935,8 +11441,8 @@ function eu({ preferences: e, onPreferencesChange: t }) {
         }
       )
     ] }) }),
-    /* @__PURE__ */ g("section", { className: "qz-panel-surface qz-settings-panel", "aria-labelledby": "qz-note-appearance", children: [
-      /* @__PURE__ */ g("div", { className: "qz-settings-heading", children: [
+    /* @__PURE__ */ f("section", { className: "qz-panel-surface qz-settings-panel", "aria-labelledby": "qz-note-appearance", children: [
+      /* @__PURE__ */ f("div", { className: "qz-settings-heading", children: [
         /* @__PURE__ */ l("h3", { id: "qz-note-appearance", children: "Notes appearance" }),
         /* @__PURE__ */ l(
           "button",
@@ -10945,17 +11451,17 @@ function eu({ preferences: e, onPreferencesChange: t }) {
             type: "button",
             "data-variant": "quiet",
             disabled: r,
-            onClick: () => t({ appearance: Sa }),
+            onClick: () => t({ appearance: Ga }),
             children: "Reset defaults"
           }
         )
       ] }),
-      /* @__PURE__ */ g("div", { className: "qz-settings-fields", children: [
-        /* @__PURE__ */ l(xt, { label: "Heading text color", value: n.headingColor, checkContrast: !0, onChange: (i) => a({ headingColor: i }) }),
-        /* @__PURE__ */ g("div", { className: "qz-settings-color-mode", children: [
-          /* @__PURE__ */ g("label", { className: "qz-field", children: [
+      /* @__PURE__ */ f("div", { className: "qz-settings-fields", children: [
+        /* @__PURE__ */ l(wt, { label: "Heading text color", value: n.headingColor, checkContrast: !0, onChange: (i) => a({ headingColor: i }) }),
+        /* @__PURE__ */ f("div", { className: "qz-settings-color-mode", children: [
+          /* @__PURE__ */ f("label", { className: "qz-field", children: [
             "Heading lines",
-            /* @__PURE__ */ g("select", { className: "qz-input", value: n.headingLines, onChange: (i) => a({ headingLines: Ta(i.currentTarget.value) }), children: [
+            /* @__PURE__ */ f("select", { className: "qz-input", value: n.headingLines, onChange: (i) => a({ headingLines: Xa(i.currentTarget.value) }), children: [
               /* @__PURE__ */ l("option", { value: "theme", children: "Theme default" }),
               /* @__PURE__ */ l("option", { value: "all", children: "Under every heading" }),
               /* @__PURE__ */ l("option", { value: "none", children: "None" })
@@ -10975,7 +11481,7 @@ function eu({ preferences: e, onPreferencesChange: t }) {
           )
         ] }),
         /* @__PURE__ */ l(
-          xt,
+          wt,
           {
             label: "Heading line color",
             value: n.lineColor,
@@ -10985,7 +11491,7 @@ function eu({ preferences: e, onPreferencesChange: t }) {
           }
         )
       ] }),
-      /* @__PURE__ */ l("div", { className: "qz-settings-fields", children: ["Light", "Dark"].map((i) => /* @__PURE__ */ g(
+      /* @__PURE__ */ l("div", { className: "qz-settings-fields", children: ["Light", "Dark"].map((i) => /* @__PURE__ */ f(
         "div",
         {
           "data-preview-theme": i.toLowerCase(),
@@ -10993,7 +11499,7 @@ function eu({ preferences: e, onPreferencesChange: t }) {
           role: "group",
           "aria-label": `${i} background preview`,
           children: [
-            /* @__PURE__ */ g("span", { children: [
+            /* @__PURE__ */ f("span", { children: [
               i,
               " background"
             ] }),
@@ -11007,31 +11513,31 @@ function eu({ preferences: e, onPreferencesChange: t }) {
     ] })
   ] });
 }
-function tu(e) {
-  const { api: t, workspace: n, preferences: a, onPreferencesChange: r } = e, i = a.folderAppearance[n.id] ?? Oc, o = (h) => {
+function Wu(e) {
+  const { api: t, workspace: n, preferences: a, onPreferencesChange: r } = e, i = a.folderAppearance[n.id] ?? _u, o = (h) => {
     r({ folderAppearance: { [n.id]: { ...i, ...h } } });
-  }, { busy: s, failure: c, run: u } = $t(), [p, d] = S(null), [f, m] = S(!1);
-  return oe(() => {
+  }, { busy: s, failure: c, run: u } = Jt(), [p, d] = T(null), [g, m] = T(!1);
+  return ue(() => {
     if (!p) return;
     const h = setTimeout(() => d(null), 3e3);
     return () => clearTimeout(h);
-  }, [p]), /* @__PURE__ */ g("section", { "aria-label": n.name, className: "qz-panel-surface qz-settings-folder", children: [
-    /* @__PURE__ */ g("div", { className: "qz-settings-folder-identity", children: [
-      /* @__PURE__ */ l("span", { className: "qz-settings-folder-icon", "aria-hidden": "true", style: { color: Ke(i.color) }, children: i.emoji || /* @__PURE__ */ l(te, { name: "folder" }) }),
-      /* @__PURE__ */ g("div", { children: [
+  }, [p]), /* @__PURE__ */ f("section", { "aria-label": n.name, className: "qz-panel-surface qz-settings-folder", children: [
+    /* @__PURE__ */ f("div", { className: "qz-settings-folder-identity", children: [
+      /* @__PURE__ */ l("span", { className: "qz-settings-folder-icon", "aria-hidden": "true", style: { color: Ge(i.color) }, children: i.emoji || /* @__PURE__ */ l(ne, { name: "folder" }) }),
+      /* @__PURE__ */ f("div", { children: [
         /* @__PURE__ */ l("h4", { children: n.name }),
         /* @__PURE__ */ l("code", { className: "qz-mono qz-muted", children: n.path })
       ] })
     ] }),
-    e.missing && /* @__PURE__ */ g("div", { role: "note", className: "qz-notice qz-error qz-settings-missing", children: [
+    e.missing && /* @__PURE__ */ f("div", { role: "note", className: "qz-notice qz-error qz-settings-missing", children: [
       /* @__PURE__ */ l("strong", { children: "This folder is missing." }),
       " ",
       n.path,
       " no longer exists on disk. Restore or reconnect it, or remove it here.",
       n.companion && " Turn off “Include in Tasks, Notes, and TODOs” to hide it from the other views."
     ] }),
-    /* @__PURE__ */ g("div", { className: "qz-settings-folder-controls", children: [
-      /* @__PURE__ */ g("label", { className: "qz-settings-check", children: [
+    /* @__PURE__ */ f("div", { className: "qz-settings-folder-controls", children: [
+      /* @__PURE__ */ f("label", { className: "qz-settings-check", children: [
         /* @__PURE__ */ l(
           "input",
           {
@@ -11040,15 +11546,15 @@ function tu(e) {
             role: "switch",
             checked: !!n.companion,
             disabled: s,
-            onChange: () => void u(() => oi(t, n.id, !n.companion)).then((h) => h && e.onChanged())
+            onChange: () => void u(() => Gi(t, n.id, !n.companion)).then((h) => h && e.onChanged())
           }
         ),
         "Include in Tasks, Notes, and TODOs"
       ] }),
-      /* @__PURE__ */ l("div", { className: "qz-settings-actions", children: !f && /* @__PURE__ */ l("button", { className: "qz-button", "data-variant": "quiet", type: "button", onClick: () => m(!0), disabled: s, children: "Remove…" }) })
+      /* @__PURE__ */ l("div", { className: "qz-settings-actions", children: !g && /* @__PURE__ */ l("button", { className: "qz-button", "data-variant": "quiet", type: "button", onClick: () => m(!0), disabled: s, children: "Remove…" }) })
     ] }),
-    /* @__PURE__ */ g("div", { className: "qz-settings-fields", children: [
-      /* @__PURE__ */ g("label", { className: "qz-field", children: [
+    /* @__PURE__ */ f("div", { className: "qz-settings-fields", children: [
+      /* @__PURE__ */ f("label", { className: "qz-field", children: [
         "Folder emoji",
         /* @__PURE__ */ l(
           "input",
@@ -11057,16 +11563,16 @@ function tu(e) {
             placeholder: "Optional",
             value: i.emoji,
             maxLength: 16,
-            onChange: (h) => o({ emoji: Pr(h.currentTarget.value) })
+            onChange: (h) => o({ emoji: ii(h.currentTarget.value) })
           }
         )
       ] }),
-      /* @__PURE__ */ l(xt, { label: "Folder color", value: i.color, onChange: (h) => o({ color: h }) })
+      /* @__PURE__ */ l(wt, { label: "Folder color", value: i.color, onChange: (h) => o({ color: h }) })
     ] }),
-    /* @__PURE__ */ g("details", { className: "qz-settings-disclosure", children: [
+    /* @__PURE__ */ f("details", { className: "qz-settings-disclosure", children: [
       /* @__PURE__ */ l("summary", { children: "Advanced" }),
-      /* @__PURE__ */ g("div", { className: "qz-stack", children: [
-        n.companion && /* @__PURE__ */ g("div", { className: "qz-stack", children: [
+      /* @__PURE__ */ f("div", { className: "qz-stack", children: [
+        n.companion && /* @__PURE__ */ f("div", { className: "qz-stack", children: [
           /* @__PURE__ */ l("p", { className: "qz-muted", children: "Rescan all notes if Tasks, Notes, or TODOs is missing recent changes." }),
           /* @__PURE__ */ l("div", { children: /* @__PURE__ */ l(
             "button",
@@ -11075,30 +11581,30 @@ function tu(e) {
               "data-variant": "quiet",
               type: "button",
               disabled: s,
-              onClick: () => void u(() => mn(t, { workspaceId: n.id, manual: !0, rebuild: !0 })).then((h) => h && d("Folder rescan requested.")),
+              onClick: () => void u(() => _n(t, { workspaceId: n.id, manual: !0, rebuild: !0 })).then((h) => h && d("Folder rescan requested.")),
               children: "Rescan folder"
             }
           ) })
         ] }),
-        /* @__PURE__ */ l(ru, { workspace: n }),
-        !!n.oldTasks && /* @__PURE__ */ l(iu, { api: t, workspace: n, writeBlocked: e.writeBlocked, onChanged: e.onChanged })
+        /* @__PURE__ */ l(Zu, { workspace: n }),
+        !!n.oldTasks && /* @__PURE__ */ l(Gu, { api: t, workspace: n, writeBlocked: e.writeBlocked, onChanged: e.onChanged })
       ] })
     ] }),
-    f && /* @__PURE__ */ g(ht, { label: "Remove folder", className: "qz-notice qz-settings-notice", onCancel: () => m(!1), children: [
-      /* @__PURE__ */ g("p", { children: [
+    g && /* @__PURE__ */ f(lt, { label: "Remove folder", className: "qz-notice qz-settings-notice", onCancel: () => m(!1), children: [
+      /* @__PURE__ */ f("p", { children: [
         "Stop showing “",
         n.name,
         "” in Quartizo? Your folder and files stay on disk.",
         !!n.oldTasks && ` Removing this folder also deletes its ${n.oldTasks} saved task(s) from the old Quartizo board.`
       ] }),
-      /* @__PURE__ */ g("div", { className: "qz-settings-actions", children: [
+      /* @__PURE__ */ f("div", { className: "qz-settings-actions", children: [
         /* @__PURE__ */ l(
           "button",
           {
             className: "qz-button",
             "data-destructive": !0,
             type: "button",
-            onClick: () => void u(() => si(t, n.id, !!n.oldTasks)).then((h) => h && e.onChanged()),
+            onClick: () => void u(() => Zi(t, n.id, !!n.oldTasks)).then((h) => h && e.onChanged()),
             disabled: s,
             children: n.oldTasks ? `Remove and delete ${n.oldTasks} task(s)` : "Remove"
           }
@@ -11107,111 +11613,114 @@ function tu(e) {
       ] })
     ] }),
     p && /* @__PURE__ */ l("span", { className: "qz-muted", role: "status", children: p }),
-    /* @__PURE__ */ l(me, { failure: c })
+    /* @__PURE__ */ l(we, { failure: c })
   ] });
 }
-function nu({ api: e, workspace: t, onSaved: n }) {
-  const [a, r] = S(null), [i, o] = S(""), [s, c] = S(null), [u, p] = S(""), { busy: d, failure: f, run: m } = $t(), h = (a == null ? void 0 : a.columns) ?? t.columns, x = s ?? i.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 32), k = h.length < 20 && !!i.trim() && /^[a-z][a-z0-9_]{0,31}$/.test(x) && x !== "repair" && !h.some((b) => b.id === x), v = t.columns.some((b) => !h.some((M) => M.id === b.id)), q = (b) => {
-    r({ columns: b, version: (a == null ? void 0 : a.version) ?? t.columnsVersion }), p("");
-  }, w = (b, M) => {
-    const y = [...h], [T] = y.splice(b, 1);
-    y.splice(b + M, 0, T), q(y);
-  }, _ = () => m(async () => {
+function Hu({ api: e, workspace: t, onSaved: n }) {
+  const [a, r] = T(null), [i, o] = T(""), [s, c] = T(null), [u, p] = T(""), { busy: d, failure: g, run: m } = Jt(), h = (a == null ? void 0 : a.columns) ?? t.columns, z = s ?? i.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 32), v = h.length < 20 && !!i.trim() && /^[a-z][a-z0-9_]{0,31}$/.test(z) && z !== "repair" && !h.some((k) => k.id === z), x = t.columns.some((k) => !h.some((N) => N.id === k.id)), _ = (k) => {
+    r({ columns: k, version: (a == null ? void 0 : a.version) ?? t.columnsVersion }), p("");
+  }, w = (k, N) => {
+    const C = [...h], [D] = C.splice(k, 1);
+    C.splice(k + N, 0, D), _(C);
+  }, q = () => m(async () => {
     if (!a) return;
-    const b = await ii(e, t.id, h, a.version);
-    n(b), r(null), p("Board columns saved.");
-  }), E = JSON.stringify(h) !== JSON.stringify(t.columns);
-  return /* @__PURE__ */ l(ve, { children: /* @__PURE__ */ l(ve, { children: /* @__PURE__ */ g("div", { className: "qz-stack", children: [
+    const k = await Ki(e, t.id, h, a.version);
+    n(k), r(null), p("Board columns saved.");
+  }), R = JSON.stringify(h) !== JSON.stringify(t.columns);
+  return /* @__PURE__ */ l(ye, { children: /* @__PURE__ */ l(ye, { children: /* @__PURE__ */ f("div", { className: "qz-stack", children: [
     /* @__PURE__ */ l("p", { className: "qz-muted", children: "The first column is the default for new tickets." }),
-    /* @__PURE__ */ l("ul", { className: "qz-column-list", children: h.map((b, M) => /* @__PURE__ */ g("li", { className: "qz-column-row", children: [
-      /* @__PURE__ */ g("label", { className: "qz-field", children: [
-        /* @__PURE__ */ l("span", { className: "qz-mono", children: b.id }),
+    /* @__PURE__ */ l("ul", { className: "qz-column-list", children: h.map((k, N) => /* @__PURE__ */ f("li", { className: "qz-column-row", children: [
+      /* @__PURE__ */ f("label", { className: "qz-field", children: [
+        /* @__PURE__ */ l("span", { className: "qz-mono", children: k.id }),
         /* @__PURE__ */ l(
           "input",
           {
             className: "qz-input",
-            "aria-label": `Name for ${b.id}`,
-            value: b.label,
+            "aria-label": `Name for ${k.id}`,
+            value: k.label,
             maxLength: 40,
             disabled: d,
-            onChange: (y) => q(h.map((T) => T.id === b.id ? { ...T, label: y.target.value } : T))
+            onChange: (C) => _(h.map((D) => D.id === k.id ? { ...D, label: C.target.value } : D))
           }
         )
       ] }),
       /* @__PURE__ */ l(
-        xt,
+        wt,
         {
-          label: `Color for ${b.id}`,
-          value: Xe(b.color),
+          label: `Color for ${k.id}`,
+          value: Ye(k.color),
           allowAccent: !1,
           disabled: d,
-          onChange: (y) => q(h.map((T) => T.id !== b.id ? T : y === "theme" ? { id: T.id, label: T.label } : { ...T, color: y }))
+          onChange: (C) => _(h.map((D) => D.id !== k.id ? D : C === "theme" ? { id: D.id, label: D.label } : { ...D, color: C }))
         }
       ),
-      /* @__PURE__ */ g("div", { className: "qz-settings-actions", children: [
-        /* @__PURE__ */ l("button", { className: "qz-button", type: "button", "aria-label": `Move column ${b.id} up`, disabled: d || M === 0, onClick: () => w(M, -1), children: /* @__PURE__ */ l(te, { name: "up" }) }),
-        /* @__PURE__ */ l("button", { className: "qz-button", type: "button", "aria-label": `Move column ${b.id} down`, disabled: d || M === h.length - 1, onClick: () => w(M, 1), children: /* @__PURE__ */ l(te, { name: "down" }) }),
-        /* @__PURE__ */ l("button", { className: "qz-button", type: "button", "aria-label": `Remove column ${b.id}`, disabled: d || h.length === 1, onClick: () => q(h.filter((y) => y.id !== b.id)), children: "Remove" })
+      /* @__PURE__ */ f("div", { className: "qz-settings-actions", children: [
+        /* @__PURE__ */ l("button", { className: "qz-button", type: "button", "aria-label": `Move column ${k.id} up`, disabled: d || N === 0, onClick: () => w(N, -1), children: /* @__PURE__ */ l(ne, { name: "up" }) }),
+        /* @__PURE__ */ l("button", { className: "qz-button", type: "button", "aria-label": `Move column ${k.id} down`, disabled: d || N === h.length - 1, onClick: () => w(N, 1), children: /* @__PURE__ */ l(ne, { name: "down" }) }),
+        /* @__PURE__ */ l("button", { className: "qz-button", type: "button", "aria-label": `Remove column ${k.id}`, disabled: d || h.length === 1, onClick: () => _(h.filter((C) => C.id !== k.id)), children: "Remove" })
       ] })
-    ] }, b.id)) }),
-    h.length < 20 && /* @__PURE__ */ g("form", { className: "qz-column-row", onSubmit: (b) => {
-      b.preventDefault(), !(d || !k) && (q([...h, { id: x, label: i.trim() }]), o(""), c(null));
+    ] }, k.id)) }),
+    h.length < 20 && /* @__PURE__ */ f("form", { className: "qz-column-row", onSubmit: (k) => {
+      k.preventDefault(), !(d || !v) && (_([...h, { id: z, label: i.trim() }]), o(""), c(null));
     }, children: [
-      /* @__PURE__ */ g("label", { className: "qz-field", children: [
+      /* @__PURE__ */ f("label", { className: "qz-field", children: [
         "New column name",
-        /* @__PURE__ */ l("input", { className: "qz-input", value: i, maxLength: 40, disabled: d, onChange: (b) => o(b.target.value) })
+        /* @__PURE__ */ l("input", { className: "qz-input", value: i, maxLength: 40, disabled: d, onChange: (k) => o(k.target.value) })
       ] }),
-      /* @__PURE__ */ g("div", { className: "qz-stack", children: [
-        /* @__PURE__ */ g("label", { className: "qz-field", children: [
+      /* @__PURE__ */ f("div", { className: "qz-stack", children: [
+        /* @__PURE__ */ f("label", { className: "qz-field", children: [
           "New status value",
           /* @__PURE__ */ l(
             "input",
             {
               className: "qz-input qz-mono",
-              value: x,
+              value: z,
               maxLength: 32,
               disabled: d,
               "aria-describedby": `qz-column-id-${t.id}`,
-              onChange: (b) => c(b.target.value)
+              onChange: (k) => c(k.target.value)
             }
           )
         ] }),
         /* @__PURE__ */ l("p", { className: "qz-muted", id: `qz-column-id-${t.id}`, children: "The status value is saved as “status:” in your Markdown notes. Quartizo suggests it from the name. Use lowercase letters, digits and underscores, starting with a letter." })
       ] }),
-      /* @__PURE__ */ l("button", { className: "qz-button", type: "submit", disabled: d || !k, children: "Add column" })
+      /* @__PURE__ */ l("button", { className: "qz-button", type: "submit", disabled: d || !v, children: "Add column" })
     ] }),
-    v && /* @__PURE__ */ l("p", { className: "qz-notice", children: "Tickets in removed columns move to Needs repair. Move those tickets to an active column or restore the old status ID." }),
-    /* @__PURE__ */ g("div", { className: "qz-settings-actions", children: [
-      /* @__PURE__ */ l("button", { className: "qz-button", "data-variant": "primary", type: "button", disabled: d || !E || h.some((b) => !b.label.trim()), onClick: () => void _(), children: "Save columns" }),
-      E && /* @__PURE__ */ l("button", { className: "qz-button", "data-variant": "quiet", type: "button", disabled: d, onClick: () => {
+    x && /* @__PURE__ */ l("p", { className: "qz-notice", children: "Tickets in removed columns move to Needs repair. Move those tickets to an active column or restore the old status ID." }),
+    /* @__PURE__ */ f("div", { className: "qz-settings-actions", children: [
+      /* @__PURE__ */ l("button", { className: "qz-button", "data-variant": "primary", type: "button", disabled: d || !R || h.some((k) => !k.label.trim()), onClick: () => void q(), children: "Save columns" }),
+      R && /* @__PURE__ */ l("button", { className: "qz-button", "data-variant": "quiet", type: "button", disabled: d, onClick: () => {
         r(null), p("");
       }, children: "Discard changes" }),
       /* @__PURE__ */ l("span", { className: "qz-muted", role: "status", children: u })
     ] }),
-    /* @__PURE__ */ l(me, { failure: f })
+    /* @__PURE__ */ l(we, { failure: g })
   ] }) }) });
 }
-const wa = `kirocrew agent create --name notes --display-name "Notes"
+const Ma = `kirocrew agent create --name notes --display-name "Notes"
 kirocrew agent update notes --kiro-agent quartizo-notes`;
-function au({ defaultFolder: e }) {
-  const [t, n] = S(""), a = re(null), r = async () => {
+function Ku({ defaultFolder: e }) {
+  const [t, n] = T(""), a = ae(null), r = async () => {
     var i, o;
     try {
-      await navigator.clipboard.writeText(wa), n("Commands copied.");
+      await navigator.clipboard.writeText(Ma), n("Commands copied.");
     } catch {
       (i = a.current) == null || i.focus(), (o = a.current) == null || o.select(), n("Copy the selected commands.");
     }
   };
-  return /* @__PURE__ */ g("div", { className: "qz-stack", children: [
-    /* @__PURE__ */ g("p", { children: [
+  return /* @__PURE__ */ f("div", { className: "qz-stack", children: [
+    /* @__PURE__ */ f("p", { children: [
       "Quartizo installs the ",
       /* @__PURE__ */ l("strong", { children: "quartizo-notes" }),
-      " agent. Use it from ",
-      /* @__PURE__ */ l("strong", { children: "Ask a Bot or agent" }),
-      ", the KiroCrew Command Bar, or the chat agent picker."
+      " agent. Use it from the ",
+      /* @__PURE__ */ l("strong", { children: "Chat" }),
+      " tab,",
+      " ",
+      /* @__PURE__ */ l("strong", { children: "Ask in Chat" }),
+      " on Tasks and Notes, the KiroCrew Command Bar, or the chat agent picker."
     ] }),
-    /* @__PURE__ */ g("p", { className: "qz-muted", children: [
-      e ? /* @__PURE__ */ g(ve, { children: [
+    /* @__PURE__ */ f("p", { className: "qz-muted", children: [
+      e ? /* @__PURE__ */ f(ye, { children: [
         "When you don’t name a folder, it works in your default workspace, now ",
         /* @__PURE__ */ l("strong", { children: e }),
         ". Change it under Defaults."
@@ -11222,7 +11731,7 @@ function au({ defaultFolder: e }) {
       " at a folder’s root to tell it how that vault works."
     ] }),
     /* @__PURE__ */ l("h4", { children: "Keep it as a Bot" }),
-    /* @__PURE__ */ g("p", { className: "qz-muted", children: [
+    /* @__PURE__ */ f("p", { className: "qz-muted", children: [
       "A Bot built on this agent has its own chat, memory and name, and stays current when Quartizo updates. In KiroCrew, open ",
       /* @__PURE__ */ l("strong", { children: "Customize → Bots" }),
       " and choose ",
@@ -11233,18 +11742,18 @@ function au({ defaultFolder: e }) {
       /* @__PURE__ */ l("strong", { children: "quartizo-notes" }),
       ". It saves right away. Or run:"
     ] }),
-    /* @__PURE__ */ l("textarea", { ref: a, className: "qz-input qz-mono qz-agent-prompt", "aria-label": "Bot commands", value: wa, rows: 2, readOnly: !0 }),
-    /* @__PURE__ */ g("div", { className: "qz-settings-actions", children: [
-      /* @__PURE__ */ g("button", { type: "button", className: "qz-button", onClick: () => void r(), children: [
-        /* @__PURE__ */ l(te, { name: "copy" }),
+    /* @__PURE__ */ l("textarea", { ref: a, className: "qz-input qz-mono qz-agent-prompt", "aria-label": "Bot commands", value: Ma, rows: 2, readOnly: !0 }),
+    /* @__PURE__ */ f("div", { className: "qz-settings-actions", children: [
+      /* @__PURE__ */ f("button", { type: "button", className: "qz-button", onClick: () => void r(), children: [
+        /* @__PURE__ */ l(ne, { name: "copy" }),
         "Copy commands"
       ] }),
       /* @__PURE__ */ l("span", { className: "qz-muted", role: "status", children: t })
     ] })
   ] });
 }
-function ru({ workspace: e }) {
-  const t = Vr(e.path, e.columns), n = re(null), [a, r] = S(""), i = async () => {
+function Zu({ workspace: e }) {
+  const t = Iu(e.path, e.columns), n = ae(null), [a, r] = T(""), i = async () => {
     var o, s;
     try {
       await navigator.clipboard.writeText(t), r("Agent prompt copied.");
@@ -11252,325 +11761,353 @@ function ru({ workspace: e }) {
       (o = n.current) == null || o.focus(), (s = n.current) == null || s.select(), r("Copy the selected text to use the prompt.");
     }
   };
-  return /* @__PURE__ */ g("div", { className: "qz-stack", children: [
-    /* @__PURE__ */ l("div", { className: "qz-settings-actions", children: /* @__PURE__ */ l(pn, { workspace: e, variant: "primary" }) }),
-    e.companion ? /* @__PURE__ */ g("details", { className: "qz-settings-disclosure", children: [
-      /* @__PURE__ */ l("summary", { children: "Agent instructions" }),
-      /* @__PURE__ */ g("div", { className: "qz-stack", children: [
-        /* @__PURE__ */ l("p", { className: "qz-muted", children: "Pick a Bot or agent in the KiroCrew chat composer, then add your request and send it. The agent needs access to this folder." }),
-        /* @__PURE__ */ l("textarea", { ref: n, className: "qz-input qz-mono qz-agent-prompt", "aria-label": "Agent prompt", value: t, rows: 8, readOnly: !0 }),
-        /* @__PURE__ */ g("div", { className: "qz-settings-actions", children: [
-          /* @__PURE__ */ g("button", { type: "button", className: "qz-button", onClick: () => void i(), children: [
-            /* @__PURE__ */ l(te, { name: "copy" }),
-            "Copy agent prompt"
-          ] }),
-          /* @__PURE__ */ l("span", { className: "qz-muted", role: "status", children: a })
-        ] })
+  return /* @__PURE__ */ l("div", { className: "qz-stack", children: e.companion ? /* @__PURE__ */ f("details", { className: "qz-settings-disclosure", children: [
+    /* @__PURE__ */ l("summary", { children: "Agent instructions" }),
+    /* @__PURE__ */ f("div", { className: "qz-stack", children: [
+      /* @__PURE__ */ l("p", { className: "qz-muted", children: "Pick a Bot or agent in the KiroCrew chat composer, then add your request and send it. The agent needs access to this folder." }),
+      /* @__PURE__ */ l("textarea", { ref: n, className: "qz-input qz-mono qz-agent-prompt", "aria-label": "Agent prompt", value: t, rows: 8, readOnly: !0 }),
+      /* @__PURE__ */ f("div", { className: "qz-settings-actions", children: [
+        /* @__PURE__ */ f("button", { type: "button", className: "qz-button", onClick: () => void i(), children: [
+          /* @__PURE__ */ l(ne, { name: "copy" }),
+          "Copy agent prompt"
+        ] }),
+        /* @__PURE__ */ l("span", { className: "qz-muted", role: "status", children: a })
       ] })
-    ] }) : /* @__PURE__ */ l("p", { className: "qz-muted", children: "Enable this folder to ask a Bot about its notes and tickets." })
-  ] });
+    ] })
+  ] }) : /* @__PURE__ */ l("p", { className: "qz-muted", children: "Enable this folder to ask a Bot about its notes and tickets." }) });
 }
-function iu({ api: e, workspace: t, writeBlocked: n, onChanged: a }) {
-  const [r, i] = S(null), [o, s] = S(null), [c, u] = S(!1), [p, d] = S(!1), { busy: f, failure: m, run: h } = $t(), x = async () => {
-    const v = await Ei(e, t.id), q = URL.createObjectURL(new Blob([JSON.stringify(v, null, 2)], { type: "application/json" })), w = document.createElement("a");
-    w.href = q, w.download = `quartizo-old-tasks-${t.id}.json`, w.click(), setTimeout(() => URL.revokeObjectURL(q), 1e3), u(!0);
-  }, k = async () => {
+function Gu({ api: e, workspace: t, writeBlocked: n, onChanged: a }) {
+  const [r, i] = T(null), [o, s] = T(null), [c, u] = T(!1), [p, d] = T(!1), { busy: g, failure: m, run: h } = Jt(), z = async () => {
+    const x = await fs(e, t.id), _ = URL.createObjectURL(new Blob([JSON.stringify(x, null, 2)], { type: "application/json" })), w = document.createElement("a");
+    w.href = _, w.download = `quartizo-old-tasks-${t.id}.json`, w.click(), setTimeout(() => URL.revokeObjectURL(_), 1e3), u(!0);
+  }, v = async () => {
     if (!r) return;
-    const v = await yi(e, t.id, r.planHash, p);
-    s(v), i(null), a();
+    const x = await ps(e, t.id, r.planHash, p);
+    s(x), i(null), a();
   };
-  return /* @__PURE__ */ g("section", { className: "qz-settings-migration", "aria-label": `Old tasks in ${t.name}`, children: [
+  return /* @__PURE__ */ f("section", { className: "qz-settings-migration", "aria-label": `Old tasks in ${t.name}`, children: [
     /* @__PURE__ */ l("strong", { children: "Old task migration" }),
-    /* @__PURE__ */ g("p", { className: "qz-muted", children: [
+    /* @__PURE__ */ f("p", { className: "qz-muted", children: [
       "Convert ",
       t.oldTasks,
       " saved ",
       t.oldTasks === 1 ? "task" : "tasks",
       " from the old board into Markdown ticket notes."
     ] }),
-    /* @__PURE__ */ g("div", { className: "qz-settings-actions", children: [
-      /* @__PURE__ */ l("button", { className: "qz-button", "data-variant": "quiet", type: "button", disabled: f, onClick: () => void h(x), children: "Export old tasks" }),
-      /* @__PURE__ */ l("button", { className: "qz-button", type: "button", disabled: f || !t.companion, onClick: () => void h(async () => {
-        i(await _i(e, t.id)), s(null), d(!1);
+    /* @__PURE__ */ f("div", { className: "qz-settings-actions", children: [
+      /* @__PURE__ */ l("button", { className: "qz-button", "data-variant": "quiet", type: "button", disabled: g, onClick: () => void h(z), children: "Export old tasks" }),
+      /* @__PURE__ */ l("button", { className: "qz-button", type: "button", disabled: g || !t.companion, onClick: () => void h(async () => {
+        i(await hs(e, t.id)), s(null), d(!1);
       }), children: "Preview migration" })
     ] }),
     c && /* @__PURE__ */ l("span", { className: "qz-muted", role: "status", children: "Export downloaded." }),
-    r && /* @__PURE__ */ g(ht, { label: "Confirm old task migration", className: "qz-notice qz-settings-notice", onCancel: () => i(null), children: [
-      /* @__PURE__ */ g("strong", { children: [
+    r && /* @__PURE__ */ f(lt, { label: "Confirm old task migration", className: "qz-notice qz-settings-notice", onCancel: () => i(null), children: [
+      /* @__PURE__ */ f("strong", { children: [
         "Create ",
-        r.tasks.filter((v) => !v.migrated).length,
+        r.tasks.filter((x) => !x.migrated).length,
         " ticket note(s)"
       ] }),
       /* @__PURE__ */ l("p", { children: "Quartizo backs up the database tasks before writing each ticket to a new file." }),
-      r.warnings.map((v, q) => /* @__PURE__ */ l("p", { children: v }, q)),
-      /* @__PURE__ */ l("ul", { className: "qz-settings-migration-files", children: r.tasks.map((v) => /* @__PURE__ */ g("li", { children: [
-        v.title,
+      r.warnings.map((x, _) => /* @__PURE__ */ l("p", { children: x }, _)),
+      /* @__PURE__ */ l("ul", { className: "qz-settings-migration-files", children: r.tasks.map((x) => /* @__PURE__ */ f("li", { children: [
+        x.title,
         " → ",
-        /* @__PURE__ */ l("code", { children: v.path }),
+        /* @__PURE__ */ l("code", { children: x.path }),
         " (",
-        v.status,
+        x.status,
         ")",
-        v.migrated && " · already migrated",
-        v.noteRef && /* @__PURE__ */ g("span", { children: [
+        x.migrated && " · already migrated",
+        x.noteRef && /* @__PURE__ */ f("span", { children: [
           " · linked note: ",
-          v.noteRef
+          x.noteRef
         ] }),
-        v.slotId && /* @__PURE__ */ g("span", { children: [
+        x.slotId && /* @__PURE__ */ f("span", { children: [
           " · session: ",
-          v.slotId
+          x.slotId
         ] })
-      ] }, v.uid)) }),
-      r.tasks.some((v) => v.changed) && !r.complete && /* @__PURE__ */ g("label", { className: "qz-settings-check", children: [
-        /* @__PURE__ */ l("input", { type: "checkbox", checked: p, onChange: (v) => d(v.target.checked), disabled: f }),
+      ] }, x.uid)) }),
+      r.tasks.some((x) => x.changed) && !r.complete && /* @__PURE__ */ f("label", { className: "qz-settings-check", children: [
+        /* @__PURE__ */ l("input", { type: "checkbox", checked: p, onChange: (x) => d(x.target.checked), disabled: g }),
         "I reviewed the changed converted notes; keep their latest contents when resuming"
       ] }),
-      /* @__PURE__ */ g("div", { className: "qz-settings-actions", children: [
-        /* @__PURE__ */ l("button", { className: "qz-button", "data-variant": "primary", type: "button", disabled: f || !!n || r.complete || !r.tasks.length, onClick: () => void h(k), children: r.backup ? "Resume and verify migration" : "Back up and migrate" }),
-        /* @__PURE__ */ l("button", { className: "qz-button", "data-variant": "quiet", type: "button", disabled: f, onClick: () => i(null), children: "Cancel" })
+      /* @__PURE__ */ f("div", { className: "qz-settings-actions", children: [
+        /* @__PURE__ */ l("button", { className: "qz-button", "data-variant": "primary", type: "button", disabled: g || !!n || r.complete || !r.tasks.length, onClick: () => void h(v), children: r.backup ? "Resume and verify migration" : "Back up and migrate" }),
+        /* @__PURE__ */ l("button", { className: "qz-button", "data-variant": "quiet", type: "button", disabled: g, onClick: () => i(null), children: "Cancel" })
       ] })
     ] }),
-    o && /* @__PURE__ */ g("div", { className: "qz-settings-notice qz-settings-result", role: "status", children: [
-      /* @__PURE__ */ g("p", { children: [
+    o && /* @__PURE__ */ f("div", { className: "qz-settings-notice qz-settings-result", role: "status", children: [
+      /* @__PURE__ */ f("p", { children: [
         o.migrated.length,
         " ticket note(s) migrated. ",
         o.complete ? "Migration verified." : `${o.remaining} task(s) remain; preview again to continue.`
       ] }),
-      /* @__PURE__ */ g("code", { className: "qz-mono qz-muted", children: [
+      /* @__PURE__ */ f("code", { className: "qz-mono qz-muted", children: [
         "Backup: ",
         o.backup.directory
       ] })
     ] }),
-    /* @__PURE__ */ l(me, { failure: m })
+    /* @__PURE__ */ l(we, { failure: m })
   ] });
 }
-const en = `${Je}/preferences`, tn = 5e3, su = 3e4;
+const on = `${We}/preferences`, ln = 5e3, Xu = 3e4;
 function Rt(e, t) {
   return {
     ...e,
     ...t,
     ...t.noteFolders && { noteFolders: { ...e.noteFolders, ...t.noteFolders } },
     ...t.folderAppearance && { folderAppearance: { ...e.folderAppearance, ...t.folderAppearance } },
-    ...t.laneSort && { laneSort: { ...e.laneSort, ...t.laneSort } }
+    ...t.laneSort && { laneSort: { ...e.laneSort, ...t.laneSort } },
+    ...t.conversations && { conversations: { ...e.conversations, ...t.conversations } }
   };
 }
-function nn(e, t) {
+function Nt(e, t) {
   const n = Object.entries(t).filter(([a, r]) => (e == null ? void 0 : e[a]) !== r);
   return n.length ? Object.fromEntries(n) : void 0;
 }
-function qa(e, t) {
-  const { noteFolders: n, folderAppearance: a, laneSort: r, ...i } = t, o = Object.fromEntries(Object.entries(i).filter(([p, d]) => e[p] !== d)), s = n && nn(e.noteFolders, n), c = a && nn(e.folderAppearance, a), u = r && nn(e.laneSort, r);
-  return s && (o.noteFolders = s), c && (o.folderAppearance = c), u && (o.laneSort = u), o;
+function Oa(e, t) {
+  const { noteFolders: n, folderAppearance: a, laneSort: r, conversations: i, ...o } = t, s = Object.fromEntries(Object.entries(o).filter(([g, m]) => e[g] !== m)), c = n && Nt(e.noteFolders, n), u = a && Nt(e.folderAppearance, a), p = r && Nt(e.laneSort, r), d = i && Nt(e.conversations, i);
+  return c && (s.noteFolders = c), u && (s.folderAppearance = u), p && (s.laneSort = p), d && (s.conversations = d), s;
 }
-const ou = /* @__PURE__ */ new Set(["lastTab"]);
-function lu(e) {
-  const [t, n] = S($c), a = re(t), r = re(), [i, o] = S("loading"), [s, c] = S(!1), u = Ye((d) => (a.current = d, n(d), va(d)), []), p = Ye((d) => {
+const Yu = /* @__PURE__ */ new Set(["lastTab", "conversations"]);
+function Vu(e) {
+  const [t, n] = T(Nu), a = ae(t), r = ae(), [i, o] = T("loading"), [s, c] = T(!1), u = je((d) => (a.current = d, n(d), Da(d)), []), p = je((d) => {
     var h;
-    const f = a.current, m = qa(f.values, d);
-    Object.keys(m).length && (u({ ...f, values: Rt(f.values, m), pending: Rt(f.pending, m) }), (h = r.current) == null || h.call(r));
+    const g = a.current, m = Oa(g.values, d);
+    Object.keys(m).length && (u({ ...g, values: Rt(g.values, m), pending: Rt(g.pending, m) }), (h = r.current) == null || h.call(r));
   }, [u]);
-  return oe(() => {
-    let d = !1, f = !1, m = !1, h;
-    const x = () => ({ signal: AbortSignal.timeout(tn) }), k = async () => {
-      if (!(d || f)) {
-        clearTimeout(h), f = !0;
+  return ue(() => {
+    let d = !1, g = !1, m = !1, h;
+    const z = () => ({ signal: AbortSignal.timeout(ln) }), v = async () => {
+      if (!(d || g)) {
+        clearTimeout(h), g = !0;
         try {
           if (!m) {
-            const { legacy: v } = a.current, q = await _e(Object.keys(v).length ? e.patch(en, { changes: v, onlyIfMissing: !0 }, x()) : e.get(en, x()), tn);
+            const { legacy: x } = a.current, _ = await Ee(Object.keys(x).length ? e.patch(on, { changes: x, onlyIfMissing: !0 }, z()) : e.get(on, z()), ln);
             if (d) return;
             const { pending: w } = a.current;
-            u({ values: Rt(Ft(q.preferences), w), pending: w, legacy: {} }), m = !0;
+            u({ values: Rt(Bt(_.preferences), w), pending: w, legacy: {} }), m = !0;
           }
           for (; Object.keys(a.current.pending).length; ) {
-            const v = a.current.pending;
-            Object.keys(v).some((_) => !ou.has(_)) && o("saving");
-            const q = await _e(e.patch(en, { changes: v }, x()), tn);
+            const x = a.current.pending;
+            Object.keys(x).some((q) => !Yu.has(q)) && o("saving");
+            const _ = await Ee(e.patch(on, { changes: x }, z()), ln);
             if (d) return;
-            const w = qa(v, a.current.pending);
-            u({ values: Rt(Ft(q.preferences), w), pending: w, legacy: {} });
+            const w = Oa(x, a.current.pending);
+            u({ values: Rt(Bt(_.preferences), w), pending: w, legacy: {} });
           }
           o("saved");
         } catch {
           if (d) return;
-          o(va(a.current) ? "local" : "unavailable"), h = setTimeout(() => void k(), su);
+          o(Da(a.current) ? "local" : "unavailable"), h = setTimeout(() => void v(), Xu);
         } finally {
-          f = !1, d || c(!0);
+          g = !1, d || c(!0);
         }
       }
     };
-    return r.current = () => void k(), k(), () => {
+    return r.current = () => void v(), v(), () => {
       d = !0, clearTimeout(h), r.current = void 0;
     };
   }, [e, u]), { preferences: t.values, status: i, ready: s, update: p };
 }
-const cu = '.qz-app{--qz-canvas: var(--bg, Canvas);--qz-surface: var(--card, Canvas);--qz-elevated: var(--bg-elevated, Canvas);--qz-border: var(--border, color-mix(in srgb, CanvasText 18%, Canvas));--qz-text: var(--text-strong, CanvasText);--qz-muted: color-mix(in srgb, var(--muted, CanvasText) 78%, var(--qz-text));--qz-scale: 1;--qz-action-size: 32px;--qz-accent: var(--qz-accent-override, var(--accent, LinkText));--qz-accent-soft: var(--accent-subtle, color-mix(in srgb, var(--qz-accent) 13%, transparent));--qz-link: color-mix(in srgb, var(--qz-accent) 70%, var(--qz-text));--qz-ok: var(--ok, #4e9a6b);--qz-warning: var(--warn, #ad7628);--qz-danger: var(--danger, #c7465d);--qz-info: var(--info, var(--qz-accent));container:qz-app / inline-size;width:100%;max-width:1560px;min-width:0;margin-inline:auto;padding:24px clamp(16px,3%,40px) 36px;color:var(--qz-text)}.qz-app,.qz-app *{box-sizing:border-box}.qz-app [hidden]{display:none!important}.qz-app[data-contrast=high]{--qz-border: var(--qz-text);--qz-muted: var(--qz-text)}.qz-app[data-accent=custom]{--qz-accent-soft: color-mix(in srgb, var(--qz-accent) 13%, transparent)}.qz-app[data-motion=reduced] :where(*,*:before,*:after){animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}@media (prefers-reduced-motion: reduce){.qz-app :where(*,*:before,*:after){animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}.qz-app :where(h1,h2,h3,p,ul){margin:0}.qz-app :where(button,input,textarea,select){font:inherit}.qz-app :is(button,summary,input,textarea,select,.qz-board):focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-app :is(button,input,textarea,select):disabled{opacity:.55;cursor:default}.qz-app input[type=checkbox]{accent-color:var(--qz-accent)}.qz-icon{width:1rem;height:1rem;flex:none}.qz-header,.qz-brand,.qz-tabs,.qz-view-heading,.qz-toolbar,.qz-actions,.qz-inline-field{display:flex;align-items:center;min-width:0}.qz-header,.qz-view-heading,.qz-toolbar{justify-content:space-between;flex-wrap:wrap;gap:12px 20px}.qz-header{padding:0 0 12px;border-bottom:1px solid var(--qz-border)}.qz-brand{gap:9px}.qz-mark{display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid color-mix(in srgb,var(--qz-accent) 34%,var(--qz-border));border-radius:13px;background:linear-gradient(145deg,var(--qz-accent-soft),var(--qz-surface));color:var(--qz-accent)}.qz-mark .qz-icon{width:21px;height:21px}.qz-brand h1{font-size:calc(21px * var(--qz-scale, 1));font-weight:700;letter-spacing:-.035em;line-height:1.1}.qz-workspace{flex:0 1 auto;max-width:100%}.qz-workspace .qz-input{max-width:min(240px,65vw)}.qz-folder-dot{width:12px;height:12px;flex:none;border:1px solid var(--qz-border);border-radius:50%}.qz-return{justify-self:start;margin-block-end:6px}.qz-preference-notice{margin-block-end:12px}.qz-tabs{max-width:100%;gap:3px;padding:4px;border:1px solid var(--qz-border);border-radius:12px;background:var(--qz-surface)}.qz-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:6px 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--qz-muted);font-size:calc(13px * var(--qz-scale, 1));font-weight:600;cursor:pointer}.qz-tabs button:hover{color:var(--qz-text);background:var(--qz-elevated)}.qz-tabs button[aria-selected=true]{border-color:color-mix(in srgb,var(--qz-accent) 25%,var(--qz-border));background:var(--qz-accent-soft);color:var(--qz-text)}.qz-tabs button[aria-selected=true] .qz-icon{color:var(--qz-accent)}.qz-content{padding-top:24px}.qz-stack{display:grid;gap:14px;min-width:0}.qz-section-title{font-size:calc(27px * var(--qz-scale, 1));font-weight:700;letter-spacing:-.032em;line-height:1.17}.qz-section-description{margin-top:5px;color:var(--qz-muted)}.qz-muted{color:var(--qz-muted);font-weight:400}.qz-mono{font:400 calc(12px * var(--qz-scale, 1))/1.5 var(--mono, ui-monospace, monospace)}.qz-path{display:block;min-width:0;overflow:hidden;color:var(--qz-muted);text-overflow:ellipsis;white-space:nowrap}.qz-note-headings :is(h1,h2,h3,h4,h5,h6){color:var(--qz-note-heading-color, var(--qz-preview-text, var(--qz-text)));line-height:1.25;font-weight:600}.qz-note-headings h1{font-size:1.802em;font-weight:700}.qz-note-headings h2{font-size:1.602em}.qz-note-headings h3{font-size:1.422em}.qz-note-headings h4{font-size:1.278em}.qz-note-headings h5{font-size:1.121em}.qz-note-headings h6{font-size:1em}.qz-app[data-note-heading-lines=theme] .qz-note-headings :is(h1,h2),.qz-app[data-note-heading-lines=all] .qz-note-headings :is(h1,h2,h3,h4,h5,h6){padding-block-end:.25em;border-block-end:1px solid var(--qz-note-line-color, var(--mdnb-heading-rule-soft, var(--qz-border)))}.qz-app[data-note-heading-lines=theme] .qz-note-headings :is(h3,h4,h5,h6){padding-inline-start:8px;margin-inline-start:-10px;border-inline-start:2px solid var(--qz-note-line-color, var(--mdnb-heading-rail, var(--qz-border)))}.qz-actions{gap:6px;flex-wrap:wrap}.qz-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;max-width:100%;min-height:36px;padding:5px 11px;border:1px solid var(--qz-border);border-radius:8px;background:var(--qz-surface);color:var(--qz-text);font-size:calc(13px * var(--qz-scale, 1));font-weight:600;text-align:center;cursor:pointer}.qz-button:not(:disabled):hover{background:var(--qz-elevated);border-color:var(--border-strong, var(--qz-muted))}.qz-button[data-variant=primary]{border-color:var(--qz-accent);background:var(--qz-accent);color:var(--accent-fg, var(--qz-canvas))}.qz-button[data-variant=primary]:not(:disabled):hover{border-color:var(--accent-hover, var(--qz-accent));background:var(--accent-hover, var(--qz-accent))}.qz-app[data-accent=custom] .qz-button[data-variant=primary]{color:var(--qz-accent-foreground, var(--qz-canvas))}.qz-app[data-accent=custom] .qz-button[data-variant=primary]:not(:disabled):hover{border-color:var(--qz-accent);background:color-mix(in srgb,var(--qz-accent) 90%,var(--qz-canvas))}.qz-button[data-variant=quiet]{border-color:transparent;background:transparent;color:var(--qz-muted)}.qz-button[data-variant=quiet]:not(:disabled):hover{color:var(--qz-text)}.qz-icon-button{min-width:36px;padding-inline:8px}.qz-input{min-width:0;max-width:100%;min-height:36px;padding:6px 9px;border:1px solid var(--qz-border);border-radius:8px;background:var(--qz-elevated);color:var(--qz-text);font-size:calc(13px * var(--qz-scale, 1))}.qz-input::placeholder{color:var(--qz-muted);opacity:1}.qz-field{display:grid;gap:5px;min-width:0;font-size:calc(13px * var(--qz-scale, 1));font-weight:600}.qz-field .qz-input{width:100%;font-weight:400}.qz-inline-field{gap:8px;color:var(--qz-muted);font-size:calc(13px * var(--qz-scale, 1))}.qz-inline-field .qz-input{max-width:min(36ch,52%);font-weight:600}.qz-check-label{display:flex;align-items:center;gap:8px}.qz-panel-surface{min-width:0;border:1px solid var(--qz-border);border-radius:12px;background:var(--qz-surface)}.qz-notice{padding:11px 13px;border:1px solid color-mix(in srgb,var(--qz-warning) 42%,var(--qz-border));border-radius:9px;background:color-mix(in srgb,var(--qz-warning) 7%,var(--qz-surface));font-size:calc(13px * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-notice[data-variant=neutral]{border-color:var(--qz-border);background:var(--qz-surface)}.qz-notice.qz-error{border-color:color-mix(in srgb,var(--qz-danger) 53%,var(--qz-border));background:color-mix(in srgb,var(--qz-danger) 9%,var(--qz-surface))}.qz-empty{display:grid;place-items:center;gap:8px;padding:28px 16px;border:1px dashed var(--qz-border);border-radius:12px;color:var(--qz-muted);text-align:center}.qz-empty :is(h2,h3){color:var(--qz-text);font-size:calc(17px * var(--qz-scale, 1));font-weight:650}.qz-empty .qz-button{margin-top:4px}.qz-empty-icon,.qz-note-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:9px;background:var(--qz-accent-soft);color:var(--qz-accent)}.qz-visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.qz-board-meta{gap:2px 12px;padding-block:2px}.qz-board-meta>.qz-actions{margin-inline-start:auto}.qz-result-count{color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-weight:600}.qz-index{display:inline-flex;align-items:baseline;gap:7px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1))}.qz-index:empty{display:none}.qz-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(172px,1fr);gap:10px;min-width:0;padding:2px 2px 10px;overflow-x:auto;overscroll-behavior-inline:contain}.qz-lane{--qz-status: var(--qz-muted);min-width:0;min-height:308px;padding:9px;border:1px solid color-mix(in srgb,var(--qz-status) 20%,var(--qz-border));border-radius:12px;background:linear-gradient(180deg,color-mix(in srgb,var(--qz-status) 7%,var(--qz-surface)),var(--qz-surface) 105px)}.qz-app [data-lane-status=ready]{--qz-status: var(--qz-info)}.qz-app [data-lane-status=in_progress]{--qz-status: var(--qz-accent)}.qz-app [data-lane-status=review]{--qz-status: var(--qz-warning)}.qz-app [data-lane-status=done]{--qz-status: var(--qz-ok)}.qz-app [data-lane-status=repair]{--qz-status: var(--qz-danger)}.qz-lane-heading{display:flex;align-items:center;gap:7px;padding:3px 2px 10px;font-size:calc(13px * var(--qz-scale, 1));font-weight:650;overflow-wrap:anywhere}.qz-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--qz-status, var(--qz-ok))}.qz-dot[data-attention=true]{background:var(--qz-warning)}.qz-count{margin-inline-start:auto;padding:1px 6px;border:1px solid var(--qz-border);border-radius:999px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-lane-empty{padding:11px;border:1px dashed var(--qz-border);border-radius:8px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));text-align:center}.qz-cards,.qz-todo-list{list-style:none;padding:0}.qz-cards{display:grid;gap:8px}.qz-cards li{min-width:0}.qz-cards li[draggable=true]{cursor:grab}.qz-cards li[draggable=true]:active{cursor:grabbing}.qz-ticket{border:1px solid var(--qz-border);border-radius:9px;background:var(--qz-elevated);box-shadow:var(--shadow-sm, none)}.qz-ticket:hover,.qz-ticket:focus-within{border-color:var(--border-strong, var(--qz-muted))}.qz-ticket-content{display:grid;gap:5px;padding:10px 10px 8px}.qz-note-link{display:flex;align-items:start;justify-content:space-between;gap:6px;padding:0;border:0;background:transparent;color:var(--qz-text);font-size:calc(14px * var(--qz-scale, 1));font-weight:650;line-height:1.4;text-align:start;overflow-wrap:anywhere;cursor:pointer}.qz-note-link .qz-icon{width:13px;height:13px;margin-top:3px;color:var(--qz-muted)}.qz-note-link:hover{text-decoration:underline}.qz-ticket-progress{display:flex;align-items:center;gap:8px;margin-top:3px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-ticket-progress progress{width:min(54px,40%);height:5px;accent-color:var(--qz-ok);border:0;border-radius:6px;overflow:hidden}.qz-ticket-progress progress::-webkit-progress-bar{background:var(--qz-border)}.qz-ticket-progress progress::-webkit-progress-value{border-radius:6px;background:var(--qz-ok)}.qz-badge{padding:2px 5px;border-radius:5px;background:color-mix(in srgb,var(--qz-warning) 17%,var(--qz-surface));font-size:calc(12px * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-ticket-footer{position:relative;padding:5px;border-top:1px solid var(--qz-border)}.qz-ticket-status{padding-inline-end:calc(var(--qz-action-size) + 7px)}.qz-ticket-status .qz-input{width:100%;min-height:var(--qz-action-size);padding:3px 6px;border-color:var(--qz-border);background:var(--qz-surface);color:var(--qz-text)}.qz-ticket-status .qz-input:not(:disabled):hover{background:var(--qz-elevated);border-color:var(--border-strong, var(--qz-muted))}.qz-ticket-actions summary{position:absolute;inset-block-start:5px;inset-inline-end:5px;min-height:var(--qz-action-size);min-width:var(--qz-action-size);list-style:none}.qz-ticket-actions summary::-webkit-details-marker{display:none}.qz-ticket-action-list{display:grid;gap:1px;margin-top:5px;padding-top:5px;border-top:1px solid var(--qz-border)}.qz-ticket-action-list .qz-button{justify-content:start;min-height:32px;text-align:start}.qz-ticket-action-list .qz-destructive:not(:disabled),.qz-notice .qz-destructive:not(:disabled){color:var(--qz-danger)}.qz-app [role=alertdialog]:focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-lane[data-drop-target]{border-color:var(--qz-accent);box-shadow:0 0 0 2px var(--qz-accent-soft),inset 0 0 0 1px var(--qz-accent)}.qz-cards li[data-drop-before]{box-shadow:0 -3px 0 -1px var(--qz-accent)}.qz-cards li[data-drop-before]{position:relative}.qz-cards li[data-drop-before]:before{content:"";position:absolute;inset-inline:0;inset-block-start:-6px;height:3px;border-radius:2px;background:var(--qz-accent)}.qz-ticket-form{display:grid;gap:12px;max-width:630px;padding:16px}.qz-ticket-form h3{font-size:calc(17px * var(--qz-scale, 1));font-weight:650}.qz-note-preview{max-height:180px;margin:0;padding:10px;overflow:auto;background:var(--qz-canvas);white-space:pre-wrap;overflow-wrap:anywhere}.qz-todos{width:100%;max-width:1100px;margin-inline:auto}.qz-todo-filters{display:flex;flex-wrap:wrap;gap:12px;padding:12px}.qz-todo-filters .qz-field{flex:1 1 135px}.qz-todo-filters .qz-field:first-child{flex:3 1 245px}.qz-search{position:relative;display:block}.qz-search .qz-icon{position:absolute;inset-block-start:10px;inset-inline-start:9px;color:var(--qz-muted);pointer-events:none}.qz-search .qz-input{padding-inline-start:32px}.qz-todo-header{display:flex;align-items:center;gap:10px;min-width:0;padding:12px 14px}.qz-todo-identity{flex:1;min-width:0}.qz-todo-identity h3{display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px;font-size:calc(15px * var(--qz-scale, 1));font-weight:650;overflow-wrap:anywhere}.qz-todo-meta{display:flex;align-items:baseline;gap:6px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1))}.qz-todo-meta>span:first-child{min-width:0;overflow-wrap:anywhere}.qz-status-pill{--qz-status: var(--qz-muted);display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--qz-status) 13%,var(--qz-surface));font-size:calc(12px * var(--qz-scale, 1));font-weight:500}.qz-status-pill .qz-dot{width:6px;height:6px}.qz-todo-row{display:flex;align-items:center;border-top:1px solid var(--qz-border)}.qz-todo-row:hover,.qz-todo-row:focus-within{background:var(--qz-elevated)}.qz-todo-row:last-child{border-radius:0 0 12px 12px}.qz-todo-check{display:flex;align-items:baseline;gap:10px;flex:1;min-width:0;padding:10px 14px;overflow-wrap:anywhere;cursor:pointer}.qz-todo-check input{flex:none;align-self:start;width:16px;height:16px;margin:2px 0 0}.qz-todo-check:has(input:disabled){cursor:default}.qz-todo-row[data-checked=true] .qz-todo-check span{color:var(--qz-muted);text-decoration:line-through}.qz-todo-row>.qz-button{margin-inline-end:6px}@container qz-app (max-width: 650px){.qz-board{grid-auto-columns:clamp(170px,65cqi,244px)}}@container qz-app (max-width: 520px){.qz-header{gap:14px;padding-bottom:14px}.qz-tabs{width:100%;order:1}.qz-tabs button{flex:1;gap:5px;padding-inline:5px}.qz-content{padding-top:18px}.qz-section-title{font-size:calc(24px * var(--qz-scale, 1))}.qz-inline-field{width:100%}.qz-inline-field .qz-input{flex:1;max-width:none}.qz-board-meta>.qz-actions{margin-inline-start:0}.qz-todo-filters .qz-field:first-child{flex-basis:100%}.qz-todo-header{padding-inline:10px}.qz-todo-header .qz-note-icon{display:none}}@media (pointer: coarse){.qz-app{--qz-action-size: 44px}.qz-app :is(.qz-button,.qz-tabs button,.qz-input,.qz-ticket-status .qz-input,.qz-ticket-actions summary,.qz-note-tree :is(summary,button),.qz-todo-check,.qz-settings-check,.qz-note-link){min-height:44px}.qz-app :is(.qz-icon-button,.qz-color-swatches button){min-width:44px}.qz-color-swatches button{min-height:44px}.qz-todo-check input{width:22px;height:22px}.qz-note-link{align-items:center}}@media (hover: none){.qz-note-block .qz-note-edit-block{opacity:1}}@container qz-app (max-width: 360px){.qz-tabs .qz-icon{display:none}.qz-workspace .qz-input{max-width:min(140px,40vw)}}.qz-app[data-interface-text=large]{--qz-scale: 1.2}.qz-loading{padding:8px 2px}.qz-board-hint{font-size:calc(12px * var(--qz-scale, 1))}.qz-menu{position:relative}.qz-menu-list{position:absolute;inset-block-start:calc(100% + 4px);inset-inline-end:0;z-index:5;display:grid;gap:2px;min-width:200px;padding:4px;background:var(--qz-elevated);box-shadow:var(--shadow-md, 0 6px 20px rgb(0 0 0 / .18))}.qz-menu-list .qz-button{justify-content:start;width:100%;text-align:start}.qz-board-wrap{position:relative;min-width:0}.qz-board-wrap:before,.qz-board-wrap:after{content:"";position:absolute;inset-block:0;z-index:1;width:28px;opacity:0;pointer-events:none;transition:opacity .15s}.qz-board-wrap:before{inset-inline-start:0;background:linear-gradient(to right,var(--qz-canvas),transparent)}.qz-board-wrap:after{inset-inline-end:0;background:linear-gradient(to left,var(--qz-canvas),transparent)}.qz-board-wrap[data-more-start]:before,.qz-board-wrap[data-more-end]:after{opacity:.9}', uu = '.qz-start-checklist{margin:0;padding-inline-start:1.5em;text-align:start}.qz-board-view-panel{padding:14px}.qz-board-view-settings{display:flex;flex-wrap:wrap;align-items:start;gap:16px 24px;font-size:calc(13px * var(--qz-scale, 1))}.qz-board-view-settings>.qz-check-label{align-self:center}.qz-board-setting-group{display:grid;gap:8px;min-inline-size:0;margin:0;padding:0;border:0}.qz-board-setting-group legend{margin-bottom:6px;padding:0;font-weight:600}.qz-board-order-group{flex-basis:100%}.qz-board-order-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px 12px}.qz-board[data-density=compact]{gap:6px}.qz-board[data-density=compact] .qz-lane{padding:6px}.qz-board[data-density=compact] .qz-lane-heading{padding-block-end:6px}.qz-board[data-density=compact] .qz-cards{gap:4px}.qz-board[data-density=compact] .qz-ticket-content{gap:2px;padding:6px}.qz-board[data-density=compact] .qz-ticket-footer{padding-block:2px}.qz-board[data-density=compact] .qz-ticket-actions summary{inset-block-start:2px}.qz-lane-help{margin:0 2px 8px;font-size:calc(12px * var(--qz-scale, 1))}.qz-folder-label{display:inline-flex;align-items:center;gap:4px;overflow-wrap:anywhere}.qz-folder-label-dot{flex:none;width:.55em;height:.55em;border-radius:50%;background:var(--qz-folder-label-color)}.qz-ticket-badges{flex-wrap:wrap}.qz-ticket-badges .qz-folder-label{padding:2px 5px;border:1px solid var(--qz-border);border-radius:5px;font-size:calc(12px * var(--qz-scale, 1))}.qz-todo-saved-filters{flex-basis:100%}.qz-todo-saved-filters summary{display:inline-flex;width:fit-content;list-style:none}.qz-todo-saved-filters summary::-webkit-details-marker{display:none}.qz-todo-saved-filters summary:after{content:"▾";color:var(--qz-muted)}.qz-todo-saved-filters[open] summary:after{content:"▴"}.qz-todo-saved-controls{display:grid;gap:8px;padding-block-start:10px}.qz-todo-saved-row{display:flex;flex-wrap:wrap;align-items:end;gap:8px}.qz-todo-filters .qz-todo-saved-row .qz-field{flex:0 1 240px}.qz-todo-saved-row>p{flex-basis:100%;font-size:calc(13px * var(--qz-scale, 1))}.qz-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}.qz-header>.qz-workspace{justify-self:end}@container qz-app (max-width: 860px){.qz-header{display:flex}}.qz-success{display:flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid color-mix(in srgb,var(--qz-ok) 45%,var(--qz-border));border-radius:9px;background:color-mix(in srgb,var(--qz-ok) 9%,var(--qz-surface));font-size:calc(13px * var(--qz-scale, 1))}.qz-success .qz-icon{color:var(--qz-ok)}.qz-notice-action{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}.qz-form-hint,.qz-field-hint{font-size:calc(12px * var(--qz-scale, 1));font-weight:400}.qz-todo-heading{color:var(--qz-muted);font-size:.9em}@media (pointer: coarse){.qz-board-hint{display:none}}', du = ".qz-notes-layout{display:grid;grid-template-columns:minmax(190px,1fr) minmax(0,3fr);gap:14px;align-items:start}.qz-note-browser,.qz-note-editor,.qz-note-create{display:grid;gap:12px;padding:14px}.qz-note-browser{max-height:72vh;overflow:auto}.qz-note-browser-heading{display:flex;align-items:center;gap:8px;min-width:0;font-size:calc(15px * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-note-browser-icon{display:inline-flex;flex:none;color:var(--qz-accent)}.qz-note-pins{display:grid;gap:5px}.qz-note-pins h4{margin:0;font-size:calc(13px * var(--qz-scale, 1))}.qz-note-create{grid-template-columns:minmax(0,1fr) auto;align-items:end}.qz-note-create .qz-error{grid-column:1 / -1}.qz-note-tree{display:grid;gap:3px;padding:0;list-style:none}.qz-note-tree .qz-note-tree{margin-inline-start:10px}.qz-note-tree :is(summary,button){width:100%;min-height:32px;padding:5px 7px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--qz-text);text-align:start;overflow-wrap:anywhere;cursor:pointer}.qz-note-tree :is(summary,button){display:flex;align-items:center;gap:7px}.qz-note-tree summary{list-style:none}.qz-note-tree summary::-webkit-details-marker{display:none}.qz-note-tree-arrow{display:flex;flex:none;transform:rotate(-90deg)}.qz-note-tree details[open]>summary>.qz-note-tree-arrow{transform:none}.qz-note-tree-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qz-note-tree :is(summary,button):hover{background:var(--qz-elevated)}.qz-note-tree button[aria-current=true]{border-color:color-mix(in srgb,var(--qz-accent) 26%,var(--qz-border));background:var(--qz-accent-soft)}.qz-note-toolbar{gap:8px}.qz-note-toolbar-file{display:flex;flex:1 1 18ch;align-items:center;gap:6px;min-width:0}.qz-note-toolbar-file .qz-path{min-width:0}.qz-note-toolbar .qz-note-pin-button{flex:none;padding-inline:8px}.qz-note-pin-button[aria-pressed=true]{color:var(--qz-accent);background:var(--qz-accent-soft)}.qz-note-column{width:100%;max-width:800px;margin-inline:auto;padding-inline:20px}.qz-note-column-narrow{max-width:620px}.qz-note-column-wide{max-width:1000px}.qz-note-column-full{max-width:none}.qz-note-text,.qz-note-block-text{resize:vertical;font:400 var(--qz-note-raw-size, 16px)/var(--qz-note-line-height, 1.55) var(--mono, ui-monospace, monospace)}.qz-app:has(.qz-notes-tab:not([hidden]) .qz-note-source),.qz-content:has(>.qz-notes-tab:not([hidden]) .qz-note-source),.qz-notes-tab:has(.qz-note-source),.qz-notes-view:has(.qz-note-source),.qz-note-editor:has(.qz-note-source),.qz-note-source{display:flex;flex:1;flex-direction:column}.qz-notes-layout:has(.qz-note-source){flex:1}.qz-note-editor:has(.qz-note-source){align-self:stretch}.qz-note-text{flex:1 0 auto;min-height:360px}.qz-note-message{font-size:calc(12px * var(--qz-scale, 1))}.qz-note-message:empty{display:none}.qz-note-save-status{white-space:nowrap}.qz-note-pin-button[aria-disabled=true]{opacity:.55;cursor:default}.qz-notes-rendered{min-width:0;min-height:360px;padding-block:14px 32px;font:400 var(--qz-note-text-size, 16px)/var(--qz-note-line-height, 1.55) var(--qz-note-font, var(--font-body, sans-serif));overflow-wrap:anywhere}.qz-notes-rendered :is(p,ul,ol,pre,blockquote,table,h1,h2,h3,h4,h5,h6){margin:0 0 .9em}.qz-notes-rendered :is(ul,ol){padding-inline-start:1.5em}.qz-notes-rendered :is(code,pre){font-family:var(--mono, ui-monospace, monospace);font-size:.9em}.qz-notes-rendered pre code{font-size:inherit}.qz-notes-rendered pre{overflow-x:auto;padding:10px;border:1px solid var(--qz-border);border-radius:6px;background:var(--qz-elevated)}.qz-notes-rendered blockquote{padding:6px 12px;border-inline-start:3px solid var(--qz-border)}.qz-notes-rendered blockquote>:last-child{margin-block-end:0}.qz-notes-rendered :not(pre)>code{padding:.1em .3em;border-radius:4px;background:var(--qz-elevated)}.qz-notes-rendered :is(.hljs-keyword,.hljs-selector-tag,.hljs-meta){color:color-mix(in srgb,var(--qz-accent) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-string,.hljs-regexp){color:color-mix(in srgb,var(--qz-ok) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-number,.hljs-literal,.hljs-variable){color:color-mix(in srgb,var(--qz-warning) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-title,.hljs-attr,.hljs-built_in,.hljs-attribute){color:color-mix(in srgb,var(--qz-info) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-comment,.hljs-quote){color:var(--qz-muted);font-style:italic}.qz-notes-rendered table{display:block;border-collapse:collapse;overflow-x:auto}.qz-notes-rendered :is(th,td){padding:5px 8px;border:1px solid var(--qz-border)}.qz-notes-rendered a{color:var(--qz-link)}.qz-note-task{list-style:none}.qz-note-task-checkbox{accent-color:var(--qz-accent);margin-inline:0 .25em}.qz-note-task-completed>.qz-note-task-text,.qz-note-task-completed>p>.qz-note-task-text{color:var(--qz-muted);text-decoration:line-through}.qz-note-block{position:relative;display:flow-root}.qz-note-block-content{cursor:text}.qz-note-block .qz-note-edit-block{position:absolute;inset-block-start:0;inset-inline-end:-20px;min-height:24px;width:24px;padding:2px;color:var(--qz-muted);opacity:0}.qz-note-block:hover .qz-note-edit-block,.qz-note-edit-block:focus-visible{opacity:1}.qz-note-block-editor{display:grid;gap:6px;margin-block-end:.9em}.qz-note-block-editor .qz-actions{justify-content:end}.qz-block-hint{margin-inline-end:auto}.qz-wikilink{max-width:100%;padding:0;border:0;background:transparent;color:var(--qz-link);font:inherit;text-align:start;text-decoration:underline;overflow-wrap:anywhere;cursor:pointer}.qz-note-backlinks{border-top:1px solid var(--qz-border);padding-top:12px}.qz-note-backlinks h3{margin:0 0 6px;font-size:calc(14px * var(--qz-scale, 1))}.qz-note-backlinks ul{display:grid;gap:4px;margin:0;padding-inline-start:1.25em}.qz-note-image{color:var(--qz-muted)}.qz-notes-back{display:none;justify-self:start}@container qz-app (max-width: 680px){.qz-notes-layout,.qz-note-create{grid-template-columns:minmax(0,1fr)}.qz-notes-layout:has(.qz-note-source){grid-template-rows:auto 1fr}.qz-note-browser{max-height:none}.qz-notes-layout[data-note-open]>.qz-note-browser{display:none}.qz-notes-layout[data-note-open]>.qz-notes-back{display:inline-flex}}", hu = '.qz-settings{display:grid;align-content:start;gap:20px;width:100%;max-width:1100px;min-width:0;margin-inline:auto;container:qz-settings / inline-size}.qz-settings .qz-settings-grid,.qz-settings-fields{display:grid;align-items:start;gap:20px}.qz-settings-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}.qz-settings-grid[data-empty]{align-items:start}.qz-settings-header{position:sticky;inset-block-start:0;z-index:2;padding-block:8px;background:var(--qz-canvas)}.qz-settings-header,.qz-settings-nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.qz-settings-header{justify-content:space-between}.qz-settings-saved{font-size:calc(13px * var(--qz-scale, 1))}.qz-settings-nav .qz-button[aria-current=true]{border-color:var(--qz-accent);background:var(--qz-accent-soft)}.qz-onboarding{display:grid;gap:8px;padding-inline-start:20px;margin-block:0}.qz-settings-panel{display:grid;gap:12px;padding:16px}.qz-settings-panel .qz-settings-heading{justify-content:space-between}.qz-settings-panel .qz-settings-heading .qz-button{min-height:32px}.qz-settings-color-field{display:grid;gap:8px;min-width:0;font-size:calc(13px * var(--qz-scale, 1))}.qz-settings-color-mode{display:flex;align-items:end;gap:6px;min-width:0}.qz-settings-color-mode .qz-field{flex:1}.qz-settings-color-field input[type=color]{flex:none;width:40px;padding:4px;cursor:pointer}.qz-color-swatches{display:flex;flex-wrap:wrap;gap:7px}.qz-color-swatches button{width:32px;height:32px;padding:0;border:1px solid var(--qz-border);border-radius:8px;cursor:pointer}.qz-color-swatches button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3px #000}.qz-settings-panel-preview{display:grid;gap:8px;min-width:0;padding:16px 20px;border:1px solid var(--qz-border);border-radius:8px;color:var(--qz-preview-text);background:var(--qz-preview-background);font-family:var(--qz-note-font, var(--font-body, sans-serif));font-size:var(--qz-note-text-size);line-height:var(--qz-note-line-height)}.qz-settings-panel-preview[data-preview-theme=light]{--qz-preview-background: #fff;--qz-preview-text: #20232a}.qz-settings-panel-preview[data-preview-theme=dark]{--qz-preview-background: #17191e;--qz-preview-text: #ececf0}.qz-settings-panel-preview>span{font-size:calc(13px * var(--qz-scale, 1))}@container qz-settings (min-width: 760px){.qz-settings .qz-settings-grid{grid-template-columns:minmax(0,1fr) minmax(260px,330px)}.qz-settings .qz-settings-grid[data-empty]{grid-template-columns:repeat(2,minmax(0,1fr))}}.qz-settings .qz-settings-folders,.qz-settings .qz-settings-add,.qz-settings .qz-settings-folder,.qz-settings .qz-settings-migration,.qz-settings .qz-settings-notice{display:grid;min-width:0;gap:12px}.qz-settings .qz-settings-add,.qz-settings .qz-settings-folder{padding:16px}.qz-settings .qz-settings-add p{margin-block-start:4px}.qz-settings .qz-settings-add .qz-input{width:100%}.qz-settings .qz-settings-add>.qz-button{justify-self:start}.qz-settings .qz-settings-heading,.qz-settings .qz-settings-folder-identity,.qz-settings .qz-settings-folder-controls,.qz-settings .qz-settings-actions,.qz-settings .qz-settings-check{display:flex;align-items:center}.qz-settings .qz-settings-heading,.qz-settings .qz-settings-folder-identity,.qz-settings .qz-settings-check{gap:10px}.qz-settings .qz-settings-heading h3,.qz-settings .qz-settings-add h3,.qz-settings .qz-settings-folder h4{margin:0;color:var(--qz-text);font-size:calc(15px * var(--qz-scale, 1));font-weight:650}.qz-settings .qz-settings-count{padding:1px 7px;border:1px solid var(--qz-border);border-radius:999px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-settings .qz-settings-folder-icon{display:grid;flex:none;width:36px;height:36px;place-items:center;border-radius:9px;background:var(--qz-accent-soft);color:var(--qz-accent)}.qz-settings .qz-settings-folder-identity>div{display:grid;min-width:0;gap:3px;overflow-wrap:anywhere}.qz-settings .qz-settings-folder-controls{justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding-block-start:10px;border-top:1px solid var(--qz-border)}.qz-settings .qz-settings-actions{flex-wrap:wrap;gap:4px}.qz-settings .qz-settings-check{min-height:32px;font-size:calc(13px * var(--qz-scale, 1));cursor:pointer}.qz-settings .qz-settings-check input{flex:none;accent-color:var(--qz-accent)}.qz-settings .qz-settings-toggle{display:inline-grid;align-items:center;justify-items:start;-webkit-appearance:none;-moz-appearance:none;appearance:none;width:34px;height:20px;padding:2px;margin:0;border:1px solid var(--qz-muted);border-radius:999px;background:var(--qz-elevated);cursor:inherit}.qz-settings .qz-settings-toggle:before{width:12px;height:12px;border-radius:50%;background:var(--qz-muted);content:""}.qz-settings .qz-settings-toggle:checked{justify-items:end;border-color:var(--qz-accent);background:var(--qz-accent-soft)}.qz-settings .qz-settings-toggle:checked:before{background:var(--qz-accent)}.qz-settings .qz-settings-toggle:disabled{opacity:.6;cursor:default}@media (forced-colors: active){.qz-settings .qz-settings-toggle{display:inline-block;-webkit-appearance:auto;-moz-appearance:auto;appearance:auto;width:16px;height:16px}}.qz-settings .qz-settings-migration,.qz-settings .qz-settings-result{padding:12px;border:1px solid var(--qz-border);border-radius:9px;background:var(--qz-canvas);font-size:calc(13px * var(--qz-scale, 1))}.qz-settings .qz-settings-migration{gap:6px}.qz-settings .qz-settings-notice{gap:8px;overflow-wrap:anywhere}.qz-settings .qz-settings-migration-files{max-height:200px;margin:0;padding-inline-start:20px;overflow-y:auto;list-style:disc}.qz-settings .qz-button[data-destructive]{color:var(--qz-danger)}.qz-settings-disclosure{border-top:1px solid var(--qz-border);font-size:calc(13px * var(--qz-scale, 1))}.qz-settings-disclosure>summary{padding-block:8px;font-weight:650;cursor:pointer}.qz-column-list{display:grid;gap:8px;padding:0;list-style:none}.qz-column-row{display:flex;flex-wrap:wrap;align-items:end;gap:6px 10px}.qz-column-row .qz-field{flex:1 1 140px}.qz-column-row .qz-field>span{overflow-wrap:anywhere}.qz-column-row .qz-input,.qz-agent-prompt{width:100%}.qz-column-row .qz-settings-actions{align-items:end}.qz-column-row>.qz-stack{flex:1 1 160px;gap:4px}.qz-settings-board-folder h4{margin-block:0 6px}.qz-settings-panel h4{margin-block:8px 0}', We = [
+const Qu = '.qz-app{--qz-canvas: var(--bg, Canvas);--qz-surface: var(--card, Canvas);--qz-elevated: var(--bg-elevated, Canvas);--qz-border: var(--border, color-mix(in srgb, CanvasText 18%, Canvas));--qz-text: var(--text-strong, CanvasText);--qz-muted: color-mix(in srgb, var(--muted, CanvasText) 78%, var(--qz-text));--qz-scale: 1;--qz-action-size: 32px;--qz-accent: var(--qz-accent-override, var(--accent, LinkText));--qz-accent-soft: var(--accent-subtle, color-mix(in srgb, var(--qz-accent) 13%, transparent));--qz-link: color-mix(in srgb, var(--qz-accent) 70%, var(--qz-text));--qz-ok: var(--ok, #4e9a6b);--qz-warning: var(--warn, #ad7628);--qz-danger: var(--danger, #c7465d);--qz-info: var(--info, var(--qz-accent));container:qz-app / inline-size;width:100%;max-width:1560px;min-width:0;margin-inline:auto;padding:24px clamp(16px,3%,40px) 36px;color:var(--qz-text)}.qz-app,.qz-app *{box-sizing:border-box}.qz-app [hidden]{display:none!important}.qz-app[data-contrast=high]{--qz-border: var(--qz-text);--qz-muted: var(--qz-text)}.qz-app[data-accent=custom]{--qz-accent-soft: color-mix(in srgb, var(--qz-accent) 13%, transparent)}.qz-app[data-motion=reduced] :where(*,*:before,*:after){animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}@media (prefers-reduced-motion: reduce){.qz-app :where(*,*:before,*:after){animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}.qz-app :where(h1,h2,h3,p,ul){margin:0}.qz-app :where(button,input,textarea,select){font:inherit}.qz-app :is(button,summary,input,textarea,select,.qz-board):focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-app :is(button,input,textarea,select):disabled{opacity:.55;cursor:default}.qz-app input[type=checkbox]{accent-color:var(--qz-accent)}.qz-icon{width:1rem;height:1rem;flex:none}.qz-header,.qz-brand,.qz-tabs,.qz-view-heading,.qz-toolbar,.qz-actions,.qz-inline-field{display:flex;align-items:center;min-width:0}.qz-header,.qz-view-heading,.qz-toolbar{justify-content:space-between;flex-wrap:wrap;gap:12px 20px}.qz-header{padding:0 0 12px;border-bottom:1px solid var(--qz-border)}.qz-brand{gap:9px}.qz-mark{display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid color-mix(in srgb,var(--qz-accent) 34%,var(--qz-border));border-radius:13px;background:linear-gradient(145deg,var(--qz-accent-soft),var(--qz-surface));color:var(--qz-accent)}.qz-mark .qz-icon{width:21px;height:21px}.qz-brand h1{font-size:calc(21px * var(--qz-scale, 1));font-weight:700;letter-spacing:-.035em;line-height:1.1}.qz-workspace{flex:0 1 auto;max-width:100%}.qz-workspace .qz-input{max-width:min(240px,65vw)}.qz-folder-dot{width:12px;height:12px;flex:none;border:1px solid var(--qz-border);border-radius:50%}.qz-return{justify-self:start;margin-block-end:6px}.qz-preference-notice{margin-block-end:12px}.qz-tabs{max-width:100%;gap:3px;padding:4px;border:1px solid var(--qz-border);border-radius:12px;background:var(--qz-surface)}.qz-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:6px 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--qz-muted);font-size:calc(13px * var(--qz-scale, 1));font-weight:600;cursor:pointer}.qz-tabs button:hover{color:var(--qz-text);background:var(--qz-elevated)}.qz-tabs button[aria-selected=true]{border-color:color-mix(in srgb,var(--qz-accent) 25%,var(--qz-border));background:var(--qz-accent-soft);color:var(--qz-text)}.qz-tabs button[aria-selected=true] .qz-icon{color:var(--qz-accent)}.qz-content{padding-top:24px}.qz-stack{display:grid;gap:14px;min-width:0}.qz-section-title{font-size:calc(27px * var(--qz-scale, 1));font-weight:700;letter-spacing:-.032em;line-height:1.17}.qz-section-description{margin-top:5px;color:var(--qz-muted)}.qz-muted{color:var(--qz-muted);font-weight:400}.qz-mono{font:400 calc(12px * var(--qz-scale, 1))/1.5 var(--mono, ui-monospace, monospace)}.qz-path{display:block;min-width:0;overflow:hidden;color:var(--qz-muted);text-overflow:ellipsis;white-space:nowrap}.qz-note-headings :is(h1,h2,h3,h4,h5,h6){color:var(--qz-note-heading-color, var(--qz-preview-text, var(--qz-text)));line-height:1.25;font-weight:600}.qz-note-headings h1{font-size:1.802em;font-weight:700}.qz-note-headings h2{font-size:1.602em}.qz-note-headings h3{font-size:1.422em}.qz-note-headings h4{font-size:1.278em}.qz-note-headings h5{font-size:1.121em}.qz-note-headings h6{font-size:1em}.qz-app[data-note-heading-lines=theme] .qz-note-headings :is(h1,h2),.qz-app[data-note-heading-lines=all] .qz-note-headings :is(h1,h2,h3,h4,h5,h6){padding-block-end:.25em;border-block-end:1px solid var(--qz-note-line-color, var(--mdnb-heading-rule-soft, var(--qz-border)))}.qz-app[data-note-heading-lines=theme] .qz-note-headings :is(h3,h4,h5,h6){padding-inline-start:8px;margin-inline-start:-10px;border-inline-start:2px solid var(--qz-note-line-color, var(--mdnb-heading-rail, var(--qz-border)))}.qz-actions{gap:6px;flex-wrap:wrap}.qz-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;max-width:100%;min-height:36px;padding:5px 11px;border:1px solid var(--qz-border);border-radius:8px;background:var(--qz-surface);color:var(--qz-text);font-size:calc(13px * var(--qz-scale, 1));font-weight:600;text-align:center;cursor:pointer}.qz-button:not(:disabled):hover{background:var(--qz-elevated);border-color:var(--border-strong, var(--qz-muted))}.qz-button[data-variant=primary]{border-color:var(--qz-accent);background:var(--qz-accent);color:var(--accent-fg, var(--qz-canvas))}.qz-button[data-variant=primary]:not(:disabled):hover{border-color:var(--accent-hover, var(--qz-accent));background:var(--accent-hover, var(--qz-accent))}.qz-app[data-accent=custom] .qz-button[data-variant=primary]{color:var(--qz-accent-foreground, var(--qz-canvas))}.qz-app[data-accent=custom] .qz-button[data-variant=primary]:not(:disabled):hover{border-color:var(--qz-accent);background:color-mix(in srgb,var(--qz-accent) 90%,var(--qz-canvas))}.qz-button[data-variant=quiet]{border-color:transparent;background:transparent;color:var(--qz-muted)}.qz-button[data-variant=quiet]:not(:disabled):hover{color:var(--qz-text)}.qz-icon-button{min-width:36px;padding-inline:8px}.qz-input{min-width:0;max-width:100%;min-height:36px;padding:6px 9px;border:1px solid var(--qz-border);border-radius:8px;background:var(--qz-elevated);color:var(--qz-text);font-size:calc(13px * var(--qz-scale, 1))}.qz-input::placeholder{color:var(--qz-muted);opacity:1}.qz-field{display:grid;gap:5px;min-width:0;font-size:calc(13px * var(--qz-scale, 1));font-weight:600}.qz-field .qz-input{width:100%;font-weight:400}.qz-inline-field{gap:8px;color:var(--qz-muted);font-size:calc(13px * var(--qz-scale, 1))}.qz-inline-field .qz-input{max-width:min(36ch,52%);font-weight:600}.qz-check-label{display:flex;align-items:center;gap:8px}.qz-panel-surface{min-width:0;border:1px solid var(--qz-border);border-radius:12px;background:var(--qz-surface)}.qz-notice{padding:11px 13px;border:1px solid color-mix(in srgb,var(--qz-warning) 42%,var(--qz-border));border-radius:9px;background:color-mix(in srgb,var(--qz-warning) 7%,var(--qz-surface));font-size:calc(13px * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-notice[data-variant=neutral]{border-color:var(--qz-border);background:var(--qz-surface)}.qz-notice.qz-error{border-color:color-mix(in srgb,var(--qz-danger) 53%,var(--qz-border));background:color-mix(in srgb,var(--qz-danger) 9%,var(--qz-surface))}.qz-empty{display:grid;place-items:center;gap:8px;padding:28px 16px;border:1px dashed var(--qz-border);border-radius:12px;color:var(--qz-muted);text-align:center}.qz-empty :is(h2,h3){color:var(--qz-text);font-size:calc(17px * var(--qz-scale, 1));font-weight:650}.qz-empty .qz-button{margin-top:4px}.qz-empty-icon,.qz-note-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:9px;background:var(--qz-accent-soft);color:var(--qz-accent)}.qz-visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.qz-board-meta{gap:2px 12px;padding-block:2px}.qz-board-meta>.qz-actions{margin-inline-start:auto}.qz-result-count{color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-weight:600}.qz-index{display:inline-flex;align-items:baseline;gap:7px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1))}.qz-index:empty{display:none}.qz-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(172px,1fr);gap:10px;min-width:0;padding:2px 2px 10px;overflow-x:auto;overscroll-behavior-inline:contain}.qz-lane{--qz-status: var(--qz-muted);min-width:0;min-height:308px;padding:9px;border:1px solid color-mix(in srgb,var(--qz-status) 20%,var(--qz-border));border-radius:12px;background:linear-gradient(180deg,color-mix(in srgb,var(--qz-status) 7%,var(--qz-surface)),var(--qz-surface) 105px)}.qz-app [data-lane-status=ready]{--qz-status: var(--qz-info)}.qz-app [data-lane-status=in_progress]{--qz-status: var(--qz-accent)}.qz-app [data-lane-status=review]{--qz-status: var(--qz-warning)}.qz-app [data-lane-status=done]{--qz-status: var(--qz-ok)}.qz-app [data-lane-status=repair]{--qz-status: var(--qz-danger)}.qz-lane-heading{display:flex;align-items:center;gap:7px;padding:3px 2px 10px;font-size:calc(13px * var(--qz-scale, 1));font-weight:650;overflow-wrap:anywhere}.qz-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--qz-status, var(--qz-ok))}.qz-dot[data-attention=true]{background:var(--qz-warning)}.qz-count{margin-inline-start:auto;padding:1px 6px;border:1px solid var(--qz-border);border-radius:999px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-lane-empty{padding:11px;border:1px dashed var(--qz-border);border-radius:8px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));text-align:center}.qz-cards,.qz-todo-list{list-style:none;padding:0}.qz-cards{display:grid;gap:8px}.qz-cards li{min-width:0}.qz-cards li[draggable=true]{cursor:grab}.qz-cards li[draggable=true]:active{cursor:grabbing}.qz-ticket{border:1px solid var(--qz-border);border-radius:9px;background:var(--qz-elevated);box-shadow:var(--shadow-sm, none)}.qz-ticket:hover,.qz-ticket:focus-within{border-color:var(--border-strong, var(--qz-muted))}.qz-ticket-content{display:grid;gap:5px;padding:10px 10px 8px}.qz-note-link{display:flex;align-items:start;justify-content:space-between;gap:6px;padding:0;border:0;background:transparent;color:var(--qz-text);font-size:calc(14px * var(--qz-scale, 1));font-weight:650;line-height:1.4;text-align:start;overflow-wrap:anywhere;cursor:pointer}.qz-note-link .qz-icon{width:13px;height:13px;margin-top:3px;color:var(--qz-muted)}.qz-note-link:hover{text-decoration:underline}.qz-ticket-progress{display:flex;align-items:center;gap:8px;margin-top:3px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-ticket-progress progress{width:min(54px,40%);height:5px;accent-color:var(--qz-ok);border:0;border-radius:6px;overflow:hidden}.qz-ticket-progress progress::-webkit-progress-bar{background:var(--qz-border)}.qz-ticket-progress progress::-webkit-progress-value{border-radius:6px;background:var(--qz-ok)}.qz-badge{padding:2px 5px;border-radius:5px;background:color-mix(in srgb,var(--qz-warning) 17%,var(--qz-surface));font-size:calc(12px * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-ticket-footer{position:relative;padding:5px;border-top:1px solid var(--qz-border)}.qz-ticket-status{padding-inline-end:calc(var(--qz-action-size) + 7px)}.qz-ticket-status .qz-input{width:100%;min-height:var(--qz-action-size);padding:3px 6px;border-color:var(--qz-border);background:var(--qz-surface);color:var(--qz-text)}.qz-ticket-status .qz-input:not(:disabled):hover{background:var(--qz-elevated);border-color:var(--border-strong, var(--qz-muted))}.qz-ticket-actions summary{position:absolute;inset-block-start:5px;inset-inline-end:5px;min-height:var(--qz-action-size);min-width:var(--qz-action-size);list-style:none}.qz-ticket-actions summary::-webkit-details-marker{display:none}.qz-ticket-action-list{display:grid;gap:1px;margin-top:5px;padding-top:5px;border-top:1px solid var(--qz-border)}.qz-ticket-action-list .qz-button{justify-content:start;min-height:32px;text-align:start}.qz-ticket-action-list .qz-destructive:not(:disabled),.qz-notice .qz-destructive:not(:disabled){color:var(--qz-danger)}.qz-app [role=alertdialog]:focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-lane[data-drop-target]{border-color:var(--qz-accent);box-shadow:0 0 0 2px var(--qz-accent-soft),inset 0 0 0 1px var(--qz-accent)}.qz-cards li[data-drop-before]{box-shadow:0 -3px 0 -1px var(--qz-accent)}.qz-cards li[data-drop-before]{position:relative}.qz-cards li[data-drop-before]:before{content:"";position:absolute;inset-inline:0;inset-block-start:-6px;height:3px;border-radius:2px;background:var(--qz-accent)}.qz-ticket-form{display:grid;gap:12px;max-width:630px;padding:16px}.qz-ticket-form h3{font-size:calc(17px * var(--qz-scale, 1));font-weight:650}.qz-note-preview{max-height:180px;margin:0;padding:10px;overflow:auto;background:var(--qz-canvas);white-space:pre-wrap;overflow-wrap:anywhere}.qz-todos{width:100%;max-width:1100px;margin-inline:auto}.qz-todo-filters{display:flex;flex-wrap:wrap;gap:12px;padding:12px}.qz-todo-filters .qz-field{flex:1 1 135px}.qz-todo-filters .qz-field:first-child{flex:3 1 245px}.qz-search{position:relative;display:block}.qz-search .qz-icon{position:absolute;inset-block-start:10px;inset-inline-start:9px;color:var(--qz-muted);pointer-events:none}.qz-search .qz-input{padding-inline-start:32px}.qz-todo-header{display:flex;align-items:center;gap:10px;min-width:0;padding:12px 14px}.qz-todo-identity{flex:1;min-width:0}.qz-todo-identity h3{display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px;font-size:calc(15px * var(--qz-scale, 1));font-weight:650;overflow-wrap:anywhere}.qz-todo-meta{display:flex;align-items:baseline;gap:6px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1))}.qz-todo-meta>span:first-child{min-width:0;overflow-wrap:anywhere}.qz-status-pill{--qz-status: var(--qz-muted);display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--qz-status) 13%,var(--qz-surface));font-size:calc(12px * var(--qz-scale, 1));font-weight:500}.qz-status-pill .qz-dot{width:6px;height:6px}.qz-todo-row{display:flex;align-items:center;border-top:1px solid var(--qz-border)}.qz-todo-row:hover,.qz-todo-row:focus-within{background:var(--qz-elevated)}.qz-todo-row:last-child{border-radius:0 0 12px 12px}.qz-todo-check{display:flex;align-items:baseline;gap:10px;flex:1;min-width:0;padding:10px 14px;overflow-wrap:anywhere;cursor:pointer}.qz-todo-check input{flex:none;align-self:start;width:16px;height:16px;margin:2px 0 0}.qz-todo-check:has(input:disabled){cursor:default}.qz-todo-row[data-checked=true] .qz-todo-check span{color:var(--qz-muted);text-decoration:line-through}.qz-todo-row>.qz-button{margin-inline-end:6px}@container qz-app (max-width: 650px){.qz-board{grid-auto-columns:clamp(170px,65cqi,244px)}}@container qz-app (max-width: 520px){.qz-header{gap:14px;padding-bottom:14px}.qz-tabs{width:100%;order:1}.qz-tabs button{flex:1;gap:5px;padding-inline:5px}.qz-content{padding-top:18px}.qz-section-title{font-size:calc(24px * var(--qz-scale, 1))}.qz-inline-field{width:100%}.qz-inline-field .qz-input{flex:1;max-width:none}.qz-board-meta>.qz-actions{margin-inline-start:0}.qz-todo-filters .qz-field:first-child{flex-basis:100%}.qz-todo-header{padding-inline:10px}.qz-todo-header .qz-note-icon{display:none}}@media (pointer: coarse){.qz-app{--qz-action-size: 44px}.qz-app :is(.qz-button,.qz-tabs button,.qz-input,.qz-ticket-status .qz-input,.qz-ticket-actions summary,.qz-note-tree :is(summary,button),.qz-todo-check,.qz-settings-check,.qz-note-link){min-height:44px}.qz-app :is(.qz-icon-button,.qz-color-swatches button){min-width:44px}.qz-color-swatches button{min-height:44px}.qz-todo-check input{width:22px;height:22px}.qz-note-link{align-items:center}}@media (hover: none){.qz-note-block .qz-note-edit-block{opacity:1}}@container qz-app (max-width: 440px){.qz-tabs .qz-icon{display:none}}@container qz-app (max-width: 360px){.qz-tabs button{padding-inline:2px}.qz-workspace .qz-input{max-width:min(140px,40vw)}}.qz-app[data-interface-text=large]{--qz-scale: 1.2}.qz-loading{padding:8px 2px}.qz-board-hint{font-size:calc(12px * var(--qz-scale, 1))}.qz-menu{position:relative}.qz-menu-list{position:absolute;inset-block-start:calc(100% + 4px);inset-inline-end:0;z-index:5;display:grid;gap:2px;min-width:200px;padding:4px;background:var(--qz-elevated);box-shadow:var(--shadow-md, 0 6px 20px rgb(0 0 0 / .18))}.qz-menu-list .qz-button{justify-content:start;width:100%;text-align:start}.qz-board-wrap{position:relative;min-width:0}.qz-board-wrap:before,.qz-board-wrap:after{content:"";position:absolute;inset-block:0;z-index:1;width:28px;opacity:0;pointer-events:none;transition:opacity .15s}.qz-board-wrap:before{inset-inline-start:0;background:linear-gradient(to right,var(--qz-canvas),transparent)}.qz-board-wrap:after{inset-inline-end:0;background:linear-gradient(to left,var(--qz-canvas),transparent)}.qz-board-wrap[data-more-start]:before,.qz-board-wrap[data-more-end]:after{opacity:.9}', ed = ".qz-chat{width:100%;max-width:1100px;margin-inline:auto}.qz-chat-workspace{min-width:0;overflow-wrap:anywhere}.qz-chat-embed{height:max(380px,calc(100dvh - 220px));overflow:hidden}.qz-chat-start{display:grid;gap:12px;min-width:0}.qz-chat-suggestions{justify-content:center}.qz-chat-above{display:grid;gap:8px;min-width:0;max-height:40dvh;overflow-y:auto}.qz-chat-above:empty{display:none}.qz-chat-embed .qz-chat-above{padding:8px 12px}.qz-chat-embed .qz-chat-above:empty{padding:0}.qz-chat-message{display:flex;align-items:center;justify-content:space-between;gap:8px}.qz-chat-failed{max-height:120px;margin:0;padding-inline-start:10px;border-inline-start:3px solid var(--qz-border);overflow-y:auto;white-space:pre-wrap}.qz-chat-chip{display:flex;align-items:center;justify-self:start;gap:7px;max-width:100%;padding-inline-start:10px;border:1px solid var(--qz-border);border-radius:8px;background:var(--qz-accent-soft)}.qz-chat-chip .qz-icon-button{flex:none}.qz-chat-note{gap:6px}.qz-chat-composer{display:grid;gap:8px;padding:10px}.qz-chat-composer textarea{width:100%;min-height:76px;resize:vertical}.qz-chat-composer .qz-actions{justify-content:flex-end}", td = '.qz-start-checklist{margin:0;padding-inline-start:1.5em;text-align:start}.qz-board-view-panel{padding:14px}.qz-board-view-settings{display:flex;flex-wrap:wrap;align-items:start;gap:16px 24px;font-size:calc(13px * var(--qz-scale, 1))}.qz-board-view-settings>.qz-check-label{align-self:center}.qz-board-setting-group{display:grid;gap:8px;min-inline-size:0;margin:0;padding:0;border:0}.qz-board-setting-group legend{margin-bottom:6px;padding:0;font-weight:600}.qz-board-order-group{flex-basis:100%}.qz-board-order-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px 12px}.qz-board[data-density=compact]{gap:6px}.qz-board[data-density=compact] .qz-lane{padding:6px}.qz-board[data-density=compact] .qz-lane-heading{padding-block-end:6px}.qz-board[data-density=compact] .qz-cards{gap:4px}.qz-board[data-density=compact] .qz-ticket-content{gap:2px;padding:6px}.qz-board[data-density=compact] .qz-ticket-footer{padding-block:2px}.qz-board[data-density=compact] .qz-ticket-actions summary{inset-block-start:2px}.qz-lane-help{margin:0 2px 8px;font-size:calc(12px * var(--qz-scale, 1))}.qz-folder-label{display:inline-flex;align-items:center;gap:4px;overflow-wrap:anywhere}.qz-folder-label-dot{flex:none;width:.55em;height:.55em;border-radius:50%;background:var(--qz-folder-label-color)}.qz-ticket-badges{flex-wrap:wrap}.qz-ticket-badges .qz-folder-label{padding:2px 5px;border:1px solid var(--qz-border);border-radius:5px;font-size:calc(12px * var(--qz-scale, 1))}.qz-todo-saved-filters{flex-basis:100%}.qz-todo-saved-filters summary{display:inline-flex;width:fit-content;list-style:none}.qz-todo-saved-filters summary::-webkit-details-marker{display:none}.qz-todo-saved-filters summary:after{content:"▾";color:var(--qz-muted)}.qz-todo-saved-filters[open] summary:after{content:"▴"}.qz-todo-saved-controls{display:grid;gap:8px;padding-block-start:10px}.qz-todo-saved-row{display:flex;flex-wrap:wrap;align-items:end;gap:8px}.qz-todo-filters .qz-todo-saved-row .qz-field{flex:0 1 240px}.qz-todo-saved-row>p{flex-basis:100%;font-size:calc(13px * var(--qz-scale, 1))}.qz-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}.qz-header>.qz-workspace{justify-self:end}@container qz-app (max-width: 860px){.qz-header{display:flex}}.qz-success{display:flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid color-mix(in srgb,var(--qz-ok) 45%,var(--qz-border));border-radius:9px;background:color-mix(in srgb,var(--qz-ok) 9%,var(--qz-surface));font-size:calc(13px * var(--qz-scale, 1))}.qz-success .qz-icon{color:var(--qz-ok)}.qz-notice-action{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}.qz-form-hint,.qz-field-hint{font-size:calc(12px * var(--qz-scale, 1));font-weight:400}.qz-todo-heading{color:var(--qz-muted);font-size:.9em}@media (pointer: coarse){.qz-board-hint{display:none}}', nd = ".qz-notes-layout{display:grid;grid-template-columns:minmax(190px,1fr) minmax(0,3fr);gap:14px;align-items:start}.qz-note-browser,.qz-note-editor,.qz-note-create{display:grid;gap:12px;padding:14px}.qz-note-browser{max-height:72vh;overflow:auto}.qz-note-browser-heading{display:flex;align-items:center;gap:8px;min-width:0;font-size:calc(15px * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-note-browser-icon{display:inline-flex;flex:none;color:var(--qz-accent)}.qz-note-pins{display:grid;gap:5px}.qz-note-pins h4{margin:0;font-size:calc(13px * var(--qz-scale, 1))}.qz-note-create{grid-template-columns:minmax(0,1fr) auto;align-items:end}.qz-note-create .qz-error{grid-column:1 / -1}.qz-note-tree{display:grid;gap:3px;padding:0;list-style:none}.qz-note-tree .qz-note-tree{margin-inline-start:10px}.qz-note-tree :is(summary,button){width:100%;min-height:32px;padding:5px 7px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--qz-text);text-align:start;overflow-wrap:anywhere;cursor:pointer}.qz-note-tree :is(summary,button){display:flex;align-items:center;gap:7px}.qz-note-tree summary{list-style:none}.qz-note-tree summary::-webkit-details-marker{display:none}.qz-note-tree-arrow{display:flex;flex:none;transform:rotate(-90deg)}.qz-note-tree details[open]>summary>.qz-note-tree-arrow{transform:none}.qz-note-tree-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qz-note-tree :is(summary,button):hover{background:var(--qz-elevated)}.qz-note-tree button[aria-current=true]{border-color:color-mix(in srgb,var(--qz-accent) 26%,var(--qz-border));background:var(--qz-accent-soft)}.qz-note-toolbar{gap:8px}.qz-note-toolbar-file{display:flex;flex:1 1 18ch;align-items:center;gap:6px;min-width:0}.qz-note-toolbar-file .qz-path{min-width:0}.qz-note-toolbar .qz-note-pin-button{flex:none;padding-inline:8px}.qz-note-pin-button[aria-pressed=true]{color:var(--qz-accent);background:var(--qz-accent-soft)}.qz-note-column{width:100%;max-width:800px;margin-inline:auto;padding-inline:20px}.qz-note-column-narrow{max-width:620px}.qz-note-column-wide{max-width:1000px}.qz-note-column-full{max-width:none}.qz-note-text,.qz-note-block-text{resize:vertical;font:400 var(--qz-note-raw-size, 16px)/var(--qz-note-line-height, 1.55) var(--mono, ui-monospace, monospace)}.qz-app:has(.qz-notes-tab:not([hidden]) .qz-note-source),.qz-content:has(>.qz-notes-tab:not([hidden]) .qz-note-source),.qz-notes-tab:has(.qz-note-source),.qz-notes-view:has(.qz-note-source),.qz-note-editor:has(.qz-note-source),.qz-note-source{display:flex;flex:1;flex-direction:column}.qz-notes-layout:has(.qz-note-source){flex:1}.qz-note-editor:has(.qz-note-source){align-self:stretch}.qz-note-text{flex:1 0 auto;min-height:360px}.qz-note-message{font-size:calc(12px * var(--qz-scale, 1))}.qz-note-message:empty{display:none}.qz-note-save-status{white-space:nowrap}.qz-note-pin-button[aria-disabled=true]{opacity:.55;cursor:default}.qz-notes-rendered{min-width:0;min-height:360px;padding-block:14px 32px;font:400 var(--qz-note-text-size, 16px)/var(--qz-note-line-height, 1.55) var(--qz-note-font, var(--font-body, sans-serif));overflow-wrap:anywhere}.qz-notes-rendered :is(p,ul,ol,pre,blockquote,table,h1,h2,h3,h4,h5,h6){margin:0 0 .9em}.qz-notes-rendered :is(ul,ol){padding-inline-start:1.5em}.qz-notes-rendered :is(code,pre){font-family:var(--mono, ui-monospace, monospace);font-size:.9em}.qz-notes-rendered pre code{font-size:inherit}.qz-notes-rendered pre{overflow-x:auto;padding:10px;border:1px solid var(--qz-border);border-radius:6px;background:var(--qz-elevated)}.qz-notes-rendered blockquote{padding:6px 12px;border-inline-start:3px solid var(--qz-border)}.qz-notes-rendered blockquote>:last-child{margin-block-end:0}.qz-notes-rendered :not(pre)>code{padding:.1em .3em;border-radius:4px;background:var(--qz-elevated)}.qz-notes-rendered :is(.hljs-keyword,.hljs-selector-tag,.hljs-meta){color:color-mix(in srgb,var(--qz-accent) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-string,.hljs-regexp){color:color-mix(in srgb,var(--qz-ok) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-number,.hljs-literal,.hljs-variable){color:color-mix(in srgb,var(--qz-warning) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-title,.hljs-attr,.hljs-built_in,.hljs-attribute){color:color-mix(in srgb,var(--qz-info) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-comment,.hljs-quote){color:var(--qz-muted);font-style:italic}.qz-notes-rendered table{display:block;border-collapse:collapse;overflow-x:auto}.qz-notes-rendered :is(th,td){padding:5px 8px;border:1px solid var(--qz-border)}.qz-notes-rendered a{color:var(--qz-link)}.qz-note-task{list-style:none}.qz-note-task-checkbox{accent-color:var(--qz-accent);margin-inline:0 .25em}.qz-note-task-completed>.qz-note-task-text,.qz-note-task-completed>p>.qz-note-task-text{color:var(--qz-muted);text-decoration:line-through}.qz-note-block{position:relative;display:flow-root}.qz-note-block-content{cursor:text}.qz-note-block .qz-note-edit-block{position:absolute;inset-block-start:0;inset-inline-end:-20px;min-height:24px;width:24px;padding:2px;color:var(--qz-muted);opacity:0}.qz-note-block:hover .qz-note-edit-block,.qz-note-edit-block:focus-visible{opacity:1}.qz-note-block-editor{display:grid;gap:6px;margin-block-end:.9em}.qz-note-block-editor .qz-actions{justify-content:end}.qz-block-hint{margin-inline-end:auto}.qz-wikilink{max-width:100%;padding:0;border:0;background:transparent;color:var(--qz-link);font:inherit;text-align:start;text-decoration:underline;overflow-wrap:anywhere;cursor:pointer}.qz-note-backlinks{border-top:1px solid var(--qz-border);padding-top:12px}.qz-note-backlinks h3{margin:0 0 6px;font-size:calc(14px * var(--qz-scale, 1))}.qz-note-backlinks ul{display:grid;gap:4px;margin:0;padding-inline-start:1.25em}.qz-note-image{color:var(--qz-muted)}.qz-notes-back{display:none;justify-self:start}@container qz-app (max-width: 680px){.qz-notes-layout,.qz-note-create{grid-template-columns:minmax(0,1fr)}.qz-notes-layout:has(.qz-note-source){grid-template-rows:auto 1fr}.qz-note-browser{max-height:none}.qz-notes-layout[data-note-open]>.qz-note-browser{display:none}.qz-notes-layout[data-note-open]>.qz-notes-back{display:inline-flex}}", ad = '.qz-settings{display:grid;align-content:start;gap:20px;width:100%;max-width:1100px;min-width:0;margin-inline:auto;container:qz-settings / inline-size}.qz-settings .qz-settings-grid,.qz-settings-fields{display:grid;align-items:start;gap:20px}.qz-settings-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}.qz-settings-grid[data-empty]{align-items:start}.qz-settings-header{position:sticky;inset-block-start:0;z-index:2;padding-block:8px;background:var(--qz-canvas)}.qz-settings-header,.qz-settings-nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.qz-settings-header{justify-content:space-between}.qz-settings-saved{font-size:calc(13px * var(--qz-scale, 1))}.qz-settings-nav .qz-button[aria-current=true]{border-color:var(--qz-accent);background:var(--qz-accent-soft)}.qz-onboarding{display:grid;gap:8px;padding-inline-start:20px;margin-block:0}.qz-settings-panel{display:grid;gap:12px;padding:16px}.qz-settings-panel .qz-settings-heading{justify-content:space-between}.qz-settings-panel .qz-settings-heading .qz-button{min-height:32px}.qz-settings-color-field{display:grid;gap:8px;min-width:0;font-size:calc(13px * var(--qz-scale, 1))}.qz-settings-color-mode{display:flex;align-items:end;gap:6px;min-width:0}.qz-settings-color-mode .qz-field{flex:1}.qz-settings-color-field input[type=color]{flex:none;width:40px;padding:4px;cursor:pointer}.qz-color-swatches{display:flex;flex-wrap:wrap;gap:7px}.qz-color-swatches button{width:32px;height:32px;padding:0;border:1px solid var(--qz-border);border-radius:8px;cursor:pointer}.qz-color-swatches button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3px #000}.qz-settings-panel-preview{display:grid;gap:8px;min-width:0;padding:16px 20px;border:1px solid var(--qz-border);border-radius:8px;color:var(--qz-preview-text);background:var(--qz-preview-background);font-family:var(--qz-note-font, var(--font-body, sans-serif));font-size:var(--qz-note-text-size);line-height:var(--qz-note-line-height)}.qz-settings-panel-preview[data-preview-theme=light]{--qz-preview-background: #fff;--qz-preview-text: #20232a}.qz-settings-panel-preview[data-preview-theme=dark]{--qz-preview-background: #17191e;--qz-preview-text: #ececf0}.qz-settings-panel-preview>span{font-size:calc(13px * var(--qz-scale, 1))}@container qz-settings (min-width: 760px){.qz-settings .qz-settings-grid{grid-template-columns:minmax(0,1fr) minmax(260px,330px)}.qz-settings .qz-settings-grid[data-empty]{grid-template-columns:repeat(2,minmax(0,1fr))}}.qz-settings .qz-settings-folders,.qz-settings .qz-settings-add,.qz-settings .qz-settings-folder,.qz-settings .qz-settings-migration,.qz-settings .qz-settings-notice{display:grid;min-width:0;gap:12px}.qz-settings .qz-settings-add,.qz-settings .qz-settings-folder{padding:16px}.qz-settings .qz-settings-add p{margin-block-start:4px}.qz-settings .qz-settings-add .qz-input{width:100%}.qz-settings .qz-settings-add>.qz-button{justify-self:start}.qz-settings .qz-settings-heading,.qz-settings .qz-settings-folder-identity,.qz-settings .qz-settings-folder-controls,.qz-settings .qz-settings-actions,.qz-settings .qz-settings-check{display:flex;align-items:center}.qz-settings .qz-settings-heading,.qz-settings .qz-settings-folder-identity,.qz-settings .qz-settings-check{gap:10px}.qz-settings .qz-settings-heading h3,.qz-settings .qz-settings-add h3,.qz-settings .qz-settings-folder h4{margin:0;color:var(--qz-text);font-size:calc(15px * var(--qz-scale, 1));font-weight:650}.qz-settings .qz-settings-count{padding:1px 7px;border:1px solid var(--qz-border);border-radius:999px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-settings .qz-settings-folder-icon{display:grid;flex:none;width:36px;height:36px;place-items:center;border-radius:9px;background:var(--qz-accent-soft);color:var(--qz-accent)}.qz-settings .qz-settings-folder-identity>div{display:grid;min-width:0;gap:3px;overflow-wrap:anywhere}.qz-settings .qz-settings-folder-controls{justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding-block-start:10px;border-top:1px solid var(--qz-border)}.qz-settings .qz-settings-actions{flex-wrap:wrap;gap:4px}.qz-settings .qz-settings-check{min-height:32px;font-size:calc(13px * var(--qz-scale, 1));cursor:pointer}.qz-settings .qz-settings-check input{flex:none;accent-color:var(--qz-accent)}.qz-settings .qz-settings-toggle{display:inline-grid;align-items:center;justify-items:start;-webkit-appearance:none;-moz-appearance:none;appearance:none;width:34px;height:20px;padding:2px;margin:0;border:1px solid var(--qz-muted);border-radius:999px;background:var(--qz-elevated);cursor:inherit}.qz-settings .qz-settings-toggle:before{width:12px;height:12px;border-radius:50%;background:var(--qz-muted);content:""}.qz-settings .qz-settings-toggle:checked{justify-items:end;border-color:var(--qz-accent);background:var(--qz-accent-soft)}.qz-settings .qz-settings-toggle:checked:before{background:var(--qz-accent)}.qz-settings .qz-settings-toggle:disabled{opacity:.6;cursor:default}@media (forced-colors: active){.qz-settings .qz-settings-toggle{display:inline-block;-webkit-appearance:auto;-moz-appearance:auto;appearance:auto;width:16px;height:16px}}.qz-settings .qz-settings-migration,.qz-settings .qz-settings-result{padding:12px;border:1px solid var(--qz-border);border-radius:9px;background:var(--qz-canvas);font-size:calc(13px * var(--qz-scale, 1))}.qz-settings .qz-settings-migration{gap:6px}.qz-settings .qz-settings-notice{gap:8px;overflow-wrap:anywhere}.qz-settings .qz-settings-migration-files{max-height:200px;margin:0;padding-inline-start:20px;overflow-y:auto;list-style:disc}.qz-settings .qz-button[data-destructive]{color:var(--qz-danger)}.qz-settings-disclosure{border-top:1px solid var(--qz-border);font-size:calc(13px * var(--qz-scale, 1))}.qz-settings-disclosure>summary{padding-block:8px;font-weight:650;cursor:pointer}.qz-column-list{display:grid;gap:8px;padding:0;list-style:none}.qz-column-row{display:flex;flex-wrap:wrap;align-items:end;gap:6px 10px}.qz-column-row .qz-field{flex:1 1 140px}.qz-column-row .qz-field>span{overflow-wrap:anywhere}.qz-column-row .qz-input,.qz-agent-prompt{width:100%}.qz-column-row .qz-settings-actions{align-items:end}.qz-column-row>.qz-stack{flex:1 1 160px;gap:4px}.qz-settings-board-folder h4{margin-block:0 6px}.qz-settings-panel h4{margin-block:8px 0}', He = [
+  { id: "chat", label: "Chat", icon: "chat" },
   { id: "tasks", label: "Tasks", icon: "board" },
   { id: "todos", label: "TODOs", icon: "checklist" },
   { id: "notes", label: "Notes", icon: "note" },
   { id: "settings", label: "Settings", icon: "settings" }
-], _a = { small: "14px", medium: "16px", large: "19px" }, pu = { compact: 1.45, normal: 1.65, relaxed: 1.9 };
-function vu() {
-  const e = Kr(), { preferences: t, status: n, ready: a, update: r } = lu(e), [i, o] = S(null), [s, c] = S(null), [u, p] = S(null), [d, f] = S(null), [m, h] = S(null), [x, k] = S(0), v = re(null);
-  oe(() => {
-    let N = !1, J = !1, H;
-    const V = async () => {
-      if (!(N || J)) {
-        J = !0, clearTimeout(H);
+], Ia = { small: "14px", medium: "16px", large: "19px" }, rd = { compact: 1.45, normal: 1.65, relaxed: 1.9 }, id = { chat: "Back to Chat", tasks: "Back to board", todos: "Back to TODOs" };
+function dd() {
+  const e = pi(), { preferences: t, status: n, ready: a, update: r } = Vu(e), [i, o] = T(null), [s, c] = T(null), [u, p] = T(null), [d, g] = T(null), [m, h] = T(null), [z, v] = T(0), [x, _] = T({}), [w, q] = T(/* @__PURE__ */ new Set()), R = ae(!1), k = ae(null);
+  ue(() => {
+    let M = !1, ce = !1, le;
+    const F = async () => {
+      if (!(M || ce)) {
+        ce = !0, clearTimeout(le);
         try {
-          const ue = await _e(Aa(e));
-          N || h(ue);
+          const X = await Ee(Ka(e));
+          M || h(X);
         } catch {
-          N || (H = setTimeout(() => void V(), 3e3));
+          M || (le = setTimeout(() => void F(), 3e3));
         } finally {
-          J = !1;
+          ce = !1;
         }
       }
     };
-    return V(), window.addEventListener("focus", V), () => {
-      N = !0, clearTimeout(H), window.removeEventListener("focus", V);
+    return F(), window.addEventListener("focus", F), () => {
+      M = !0, clearTimeout(le), window.removeEventListener("focus", F);
     };
-  }, [e, x]);
-  const q = i ?? (t.startOn === "last" ? t.lastTab : t.startOn), w = (m == null ? void 0 : m.filter((N) => N.companion)) ?? [], _ = w.find((N) => N.id === t.workspaceId) ?? w[0], E = q === "notes" && u ? w.find((N) => N.id === u.workspaceId) ?? _ : _, b = E ? t.folderAppearance[E.id] : void 0, M = (E == null ? void 0 : E.id) ?? null, y = t.appearance, T = {
-    "--qz-accent-override": Ke(t.accent),
-    "--qz-accent-foreground": Ni(t.accent),
-    "--qz-note-heading-color": Ke(y.headingColor),
-    "--qz-note-line-color": Ke(y.lineColor),
-    "--qz-note-text-size": _a[t.noteTextSize],
-    "--qz-note-raw-size": _a[t.rawTextSize],
-    "--qz-note-line-height": pu[t.noteLineHeight],
+  }, [e, z]);
+  const N = i ?? (t.startOn === "last" ? t.lastTab : t.startOn);
+  N === "chat" && (R.current = !0);
+  const C = (m == null ? void 0 : m.filter((M) => M.companion)) ?? [], D = C.find((M) => M.id === t.workspaceId) ?? C[0], U = N === "notes" && u ? C.find((M) => M.id === u.workspaceId) ?? D : D, B = U ? t.folderAppearance[U.id] : void 0, V = (U == null ? void 0 : U.id) ?? null, Z = t.appearance, se = {
+    "--qz-accent-override": Ge(t.accent),
+    "--qz-accent-foreground": bs(t.accent),
+    "--qz-note-heading-color": Ge(Z.headingColor),
+    "--qz-note-line-color": Ge(Z.lineColor),
+    "--qz-note-text-size": Ia[t.noteTextSize],
+    "--qz-note-raw-size": Ia[t.rawTextSize],
+    "--qz-note-line-height": rd[t.noteLineHeight],
     "--qz-note-font": t.noteFont === "mono" ? "var(--mono, ui-monospace, monospace)" : void 0
-  }, U = q === "settings" ? s === "board" : !(q === "todos" && t.todoScope === "all"), B = (N) => {
-    o(N), N !== "notes" && (p(null), f(null)), r({ lastTab: N });
-  }, Y = (N) => {
-    var J, H;
-    return (H = (J = v.current) == null ? void 0 : J.querySelector(`#qz-tab-${N}`)) == null ? void 0 : H.focus();
-  }, Z = (N) => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(N.key)) return;
-    N.preventDefault();
-    const J = We.findIndex((V) => V.id === q), H = N.key === "Home" ? We[0] : N.key === "End" ? We[We.length - 1] : We[(J + (N.key === "ArrowRight" ? 1 : We.length - 1)) % We.length];
-    B(H.id), Y(H.id);
-  }, ne = (N) => {
-    c(N), B("settings"), Y("settings");
-  }, P = (N) => {
-    (q === "tasks" || q === "todos") && f({ tab: q, workspaceId: t.workspaceId }), p(N), B("notes"), Y("notes");
-  }, R = () => {
-    d && (r({ workspaceId: d.workspaceId }), B(d.tab), Y(d.tab));
-  }, L = (N) => {
-    p(null), r({ workspaceId: N });
-  }, D = () => ne("folders");
-  return /* @__PURE__ */ g(
+  }, J = N === "settings" ? s === "board" : !(N === "todos" && t.todoScope === "all"), E = (M) => {
+    o(M), M !== "notes" && (p(null), g(null)), r({ lastTab: M });
+  }, O = (M) => {
+    var ce, le;
+    return (le = (ce = k.current) == null ? void 0 : ce.querySelector(`#qz-tab-${M}`)) == null ? void 0 : le.focus();
+  }, S = (M) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(M.key)) return;
+    M.preventDefault();
+    const ce = He.findIndex((F) => F.id === N), le = M.key === "Home" ? He[0] : M.key === "End" ? He[He.length - 1] : He[(ce + (M.key === "ArrowRight" ? 1 : He.length - 1)) % He.length];
+    E(le.id), O(le.id);
+  }, P = (M) => {
+    c(M), E("settings"), O("settings");
+  }, K = (M) => {
+    (N === "chat" || N === "tasks" || N === "todos") && g({ tab: N, workspaceId: t.workspaceId }), p(M), E("notes"), O("notes");
+  }, ee = () => {
+    d && (r({ workspaceId: d.workspaceId }), E(d.tab), O(d.tab));
+  }, W = (M) => {
+    p(null), r({ workspaceId: M });
+  }, oe = (M, ce = null) => {
+    W(M.id), ce !== null && _((le) => ({ ...le, [M.uid]: ce })), E("chat"), O("chat");
+  }, re = (M, ce) => _((le) => {
+    if (le[M] !== ce) return le;
+    const { [M]: F, ...X } = le;
+    return X;
+  }), pe = () => P("folders");
+  return /* @__PURE__ */ f(
     "div",
     {
       className: "qz-app",
-      "data-note-heading-lines": y.headingLines,
-      style: T,
+      "data-note-heading-lines": Z.headingLines,
+      style: se,
       "data-contrast": t.highContrast ? "high" : void 0,
       "data-motion": t.motion,
       "data-interface-text": t.largerInterfaceText ? "large" : void 0,
       "data-accent": t.accent !== "theme" ? "custom" : void 0,
       children: [
-        /* @__PURE__ */ l("style", { children: cu }),
-        /* @__PURE__ */ l("style", { children: uu }),
-        /* @__PURE__ */ l("style", { children: du }),
-        /* @__PURE__ */ l("style", { children: hu }),
-        /* @__PURE__ */ g("header", { className: "qz-header", children: [
-          /* @__PURE__ */ g("div", { className: "qz-brand", children: [
-            /* @__PURE__ */ l("span", { className: "qz-mark", children: /* @__PURE__ */ l(te, { name: "gem" }) }),
+        /* @__PURE__ */ l("style", { children: Qu }),
+        /* @__PURE__ */ l("style", { children: ed }),
+        /* @__PURE__ */ l("style", { children: td }),
+        /* @__PURE__ */ l("style", { children: nd }),
+        /* @__PURE__ */ l("style", { children: ad }),
+        /* @__PURE__ */ f("header", { className: "qz-header", children: [
+          /* @__PURE__ */ f("div", { className: "qz-brand", children: [
+            /* @__PURE__ */ l("span", { className: "qz-mark", children: /* @__PURE__ */ l(ne, { name: "gem" }) }),
             /* @__PURE__ */ l("h1", { children: "Quartizo" })
           ] }),
-          /* @__PURE__ */ l("div", { className: "qz-tabs", ref: v, role: "tablist", "aria-label": "Quartizo", onKeyDown: Z, children: We.map((N) => /* @__PURE__ */ g(
+          /* @__PURE__ */ l("div", { className: "qz-tabs", ref: k, role: "tablist", "aria-label": "Quartizo", onKeyDown: S, children: He.map((M) => /* @__PURE__ */ f(
             "button",
             {
-              id: `qz-tab-${N.id}`,
+              id: `qz-tab-${M.id}`,
               type: "button",
               role: "tab",
-              "aria-selected": q === N.id,
+              "aria-selected": N === M.id,
               "aria-controls": "qz-panel",
-              tabIndex: q === N.id ? 0 : -1,
-              onClick: () => B(N.id),
+              tabIndex: N === M.id ? 0 : -1,
+              onClick: () => E(M.id),
               children: [
-                /* @__PURE__ */ l(te, { name: N.icon }),
-                N.label
+                /* @__PURE__ */ l(ne, { name: M.icon }),
+                M.label
               ]
             },
-            N.id
+            M.id
           )) }),
-          U && /* @__PURE__ */ g("label", { className: "qz-workspace qz-inline-field", children: [
-            (b == null ? void 0 : b.color) && b.color !== "theme" && /* @__PURE__ */ l(
+          J && /* @__PURE__ */ f("label", { className: "qz-workspace qz-inline-field", children: [
+            (B == null ? void 0 : B.color) && B.color !== "theme" && /* @__PURE__ */ l(
               "span",
               {
                 "aria-hidden": "true",
                 className: "qz-folder-dot",
-                style: { backgroundColor: Ke(b.color) }
+                style: { backgroundColor: Ge(B.color) }
               }
             ),
             /* @__PURE__ */ l("span", { children: "Workspace" }),
-            /* @__PURE__ */ g(
+            /* @__PURE__ */ f(
               "select",
               {
                 className: "qz-input",
-                value: M ?? "",
-                disabled: !w.length || !a,
-                onChange: (N) => L(Number(N.currentTarget.value)),
+                value: V ?? "",
+                disabled: !C.length || !a,
+                onChange: (M) => W(Number(M.currentTarget.value)),
                 children: [
-                  !E && /* @__PURE__ */ l("option", { value: "", children: m === null ? "Loading folders…" : "No folders connected" }),
-                  w.map((N) => {
-                    var H;
-                    const J = (H = t.folderAppearance[N.id]) == null ? void 0 : H.emoji;
-                    return /* @__PURE__ */ l("option", { value: N.id, children: J ? `${J} ${N.name}` : N.name }, N.id);
+                  !U && /* @__PURE__ */ l("option", { value: "", children: m === null ? "Loading folders…" : "No folders connected" }),
+                  C.map((M) => {
+                    var le;
+                    const ce = (le = t.folderAppearance[M.id]) == null ? void 0 : le.emoji;
+                    return /* @__PURE__ */ l("option", { value: M.id, children: ce ? `${ce} ${M.name}` : M.name }, M.id);
                   })
                 ]
               }
             )
           ] })
         ] }),
-        /* @__PURE__ */ g("div", { className: "qz-content", id: "qz-panel", role: "tabpanel", "aria-labelledby": `qz-tab-${q}`, children: [
+        /* @__PURE__ */ f("div", { className: "qz-content", id: "qz-panel", role: "tabpanel", "aria-labelledby": `qz-tab-${N}`, children: [
           n === "unavailable" && /* @__PURE__ */ l("p", { className: "qz-notice qz-preference-notice", role: "status", children: "Quartizo can’t save preferences. Changes are kept until you close or reload this page." }),
-          /* @__PURE__ */ g(ve, { children: [
-            /* @__PURE__ */ l("div", { hidden: q !== "tasks", children: /* @__PURE__ */ l(
-              Ti,
-              {
-                api: e,
-                active: q === "tasks",
-                workspaceId: (_ == null ? void 0 : _.id) ?? null,
-                preferences: t,
-                onPreferencesChange: r,
-                onSettings: D,
-                onBoardSettings: () => ne("board"),
-                onOpenNote: P
-              }
-            ) }),
-            /* @__PURE__ */ l("div", { hidden: q !== "todos", children: /* @__PURE__ */ l(
+          /* @__PURE__ */ f(ye, { children: [
+            R.current && /* @__PURE__ */ l("div", { hidden: N !== "chat", children: /* @__PURE__ */ l(
               Ui,
               {
                 api: e,
-                active: q === "todos",
-                workspaceId: (_ == null ? void 0 : _.id) ?? null,
-                preferences: t,
+                active: N === "chat",
+                ready: a,
+                workspaces: m && C,
+                workspaceId: (D == null ? void 0 : D.id) ?? null,
+                conversations: t.conversations,
                 onPreferencesChange: r,
-                onSettings: D,
-                onOpenNote: P
+                notes: x,
+                onNoteDone: re,
+                unsavedNotes: w,
+                onOpenNote: K,
+                onSettings: pe
               }
             ) }),
-            /* @__PURE__ */ g("div", { className: "qz-notes-tab", hidden: q !== "notes", children: [
-              d && /* @__PURE__ */ g("button", { className: "qz-button qz-return", type: "button", "data-variant": "quiet", onClick: R, children: [
-                /* @__PURE__ */ l(te, { name: "back" }),
-                d.tab === "tasks" ? "Back to board" : "Back to TODOs"
+            /* @__PURE__ */ l("div", { hidden: N !== "tasks", children: /* @__PURE__ */ l(
+              xs,
+              {
+                api: e,
+                active: N === "tasks",
+                workspaceId: (D == null ? void 0 : D.id) ?? null,
+                preferences: t,
+                onPreferencesChange: r,
+                onSettings: pe,
+                onBoardSettings: () => P("board"),
+                onOpenNote: K,
+                onAskChat: oe
+              }
+            ) }),
+            /* @__PURE__ */ l("div", { hidden: N !== "todos", children: /* @__PURE__ */ l(
+              Ds,
+              {
+                api: e,
+                active: N === "todos",
+                workspaceId: (D == null ? void 0 : D.id) ?? null,
+                preferences: t,
+                onPreferencesChange: r,
+                onSettings: pe,
+                onOpenNote: K
+              }
+            ) }),
+            /* @__PURE__ */ f("div", { className: "qz-notes-tab", hidden: N !== "notes", children: [
+              d && /* @__PURE__ */ f("button", { className: "qz-button qz-return", type: "button", "data-variant": "quiet", onClick: ee, children: [
+                /* @__PURE__ */ l(ne, { name: "back" }),
+                id[d.tab]
               ] }),
               /* @__PURE__ */ l(
-                Hc,
+                Mu,
                 {
                   api: e,
-                  active: q === "notes",
-                  workspaceId: M,
+                  active: N === "notes",
+                  workspaceId: V,
                   request: u,
                   preferences: t,
                   onPreferencesChange: r,
-                  onSettings: D
+                  onSettings: pe,
+                  onAskChat: oe,
+                  onUnsavedChange: q
                 }
               )
             ] }),
-            q === "settings" && /* @__PURE__ */ l(
-              Vc,
+            N === "settings" && /* @__PURE__ */ l(
+              Pu,
               {
                 api: e,
                 preferences: t,
@@ -11578,9 +12115,9 @@ function vu() {
                 status: n,
                 section: s,
                 onSectionChange: c,
-                workspaceId: M,
-                onWorkspaceChange: L,
-                onWorkspacesChanged: () => k((N) => N + 1)
+                workspaceId: V,
+                onWorkspaceChange: W,
+                onWorkspacesChanged: () => v((M) => M + 1)
               }
             )
           ] })
@@ -11590,5 +12127,5 @@ function vu() {
   );
 }
 export {
-  vu as default
+  dd as default
 };
