@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.1 - 2026-11-30
 
 - **Steady note toolbar.** The save status no longer pushes the Rendered/Raw
   switch aside when a note gets unsaved changes, so a click right after typing
