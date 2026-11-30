@@ -513,6 +513,7 @@ async function wikilinkRegression(page, fixture) {
   const updated = source + '\nSaved on view change\n'
   await editor.fill(updated)
   await noteView(page, 'Rendered').click()
+  await eventually(async () => await noteView(page, 'Rendered').getAttribute('aria-checked') === 'true', 'Rendered view did not stay selected')
   await button(page, 'Release checklist').click()
   await page.locator('code[title="Projects/link-target.md"]').waitFor()
   const backlinks = page.getByRole('region', { name: 'Backlinks' })
@@ -1519,6 +1520,11 @@ try {
     // CI keeps no artifacts, so the page's text is the only record of what was on screen.
     const text = await page.locator('body').innerText({ timeout: 5000 }).catch(() => '(page text unavailable)')
     console.error(`--- page text at failure (${page.url()}) ---\n${text}\n--- end page text ---`)
+    const state = await page.evaluate(() => ({
+      checked: [...document.querySelectorAll('[role=radio]')].map(item => `${item.textContent}=${item.getAttribute('aria-checked')}`),
+      storage: Object.fromEntries(Object.keys(localStorage).map(key => [key, localStorage.getItem(key)?.slice(0, 600)])),
+    })).catch(error => String(error))
+    console.error(`--- page state at failure ---\n${JSON.stringify(state, null, 1)}\n--- end page state ---`)
   }
   console.error(`Browser regression failed. Artifacts: ${artifacts}`)
   throw error
