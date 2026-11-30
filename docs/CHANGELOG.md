@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0 - 2026-11-30
 
 - **Note history.** Quartizo keeps recent versions of each note (30 days, 250 MB
   per folder, notes over 1 MiB without content) and shows who made each: you,
