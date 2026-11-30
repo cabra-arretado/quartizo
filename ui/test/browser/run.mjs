@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
@@ -530,6 +530,124 @@ async function wikilinkRegression(page, fixture) {
   console.log('PASS wikilinks and backlinks navigate to exact notes, preserve edits, and reflect external changes')
 }
 
+async function notesFeaturesRegression(page, fixture) {
+  const vault = fixture.vault
+  const sourcePath = path.join(vault, 'Ideas', 'suggest-source.md')
+  const historyPath = path.join(vault, 'history-note.md')
+  const movePath = path.join(vault, 'move-target.md')
+  const linkerPath = path.join(vault, 'move-linker.md')
+  const source = '# Suggest source\n\nBody\n'
+  const firstVersion = '# History note\n\nFirst version\n'
+  mkdirSync(path.join(vault, 'Ideas'), { recursive: true })
+  writeFileSync(path.join(vault, 'Ideas', 'proposal.md'), '# Project proposal\n\n#roadmap ahead\n')
+  writeFileSync(sourcePath, source)
+  writeFileSync(historyPath, firstVersion)
+  writeFileSync(movePath, '# Move target\n\nBody\n')
+  writeFileSync(linkerPath, '# Move linker\n\nSee [[move-target]] here.\n')
+
+  await page.goto(fixture.origin)
+  await tab(page, 'Notes').click()
+  const search = page.getByRole('searchbox', { name: 'Search notes' })
+  const openNote = async (query, title) => {
+    await search.fill(query)
+    await page.getByRole('button', { name: title }).click()
+  }
+  await search.fill('proposal')
+  await page.getByRole('button', { name: /Project proposal/ }).waitFor()
+  await search.fill('move-linker')
+  await page.getByRole('button', { name: /Move linker/ }).waitFor()
+
+  // 5a/5b: `[[` and `#` suggestions in Raw, inserted with the browser's undo kept.
+  await openNote('suggest-source', /Suggest source/)
+  await noteView(page, 'Raw').click()
+  const editor = textbox(page, 'Note Markdown')
+  await eventually(async () => (await editor.inputValue().catch(() => '')) === source, 'Suggest source did not open')
+  await editor.click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('\n[[pro')
+  const notesList = page.getByRole('listbox', { name: 'Notes to link' })
+  await notesList.getByRole('option', { name: /Project proposal/ }).first().waitFor()
+  assert.equal(await editor.getAttribute('aria-controls'), await notesList.getAttribute('id'))
+  assert.ok(await editor.getAttribute('aria-activedescendant'))
+  assert.equal(await editor.getAttribute('aria-autocomplete'), 'list')
+  await page.keyboard.press('Enter')
+  await notesList.waitFor({ state: 'hidden' })
+  assert.equal(await editor.inputValue(), `${source}\n[[Project proposal]]`)
+  await page.keyboard.press('Control+z')
+  await eventually(async () => (await editor.inputValue()) === `${source}\n[[pro`, 'Undo did not restore the typed text')
+  await editor.fill(`${source}\n[[Project proposal]]`)
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' #road')
+  const tagList = page.getByRole('listbox', { name: 'Tags' })
+  await tagList.getByRole('option', { name: /#roadmap/ }).waitFor()
+  await page.keyboard.press('Tab')
+  await tagList.waitFor({ state: 'hidden' })
+  const linked = `${source}\n[[Project proposal]] #roadmap`
+  assert.equal(await editor.inputValue(), linked)
+  // `/` at the start of a line offers the insert menu.
+  await page.keyboard.type('\n/head')
+  const insertList = page.getByRole('listbox', { name: 'Insert' })
+  await insertList.getByRole('option', { name: 'Heading 1' }).waitFor()
+  await page.keyboard.press('Escape')
+  await insertList.waitFor({ state: 'hidden' })
+  await editor.fill(linked)
+  await noteView(page, 'Rendered').click()
+  await eventually(() => readFileSync(sourcePath, 'utf8') === linked, 'Suggested link did not save')
+  const preview = page.getByLabel('Markdown preview')
+  await button(preview, 'Project proposal').waitFor()
+  await button(preview, '#roadmap').click()
+  assert.equal(await select(page, 'Filter by tag').inputValue(), 'roadmap')
+  await page.getByRole('button', { name: 'Clear tag filter #roadmap' }).click()
+
+  // 5d: Find and Replace all from Rendered switches to Raw and makes one draft change.
+  await button(page, 'Find in note').click()
+  assert.equal(await noteView(page, 'Raw').getAttribute('aria-checked'), 'true')
+  const finder = page.getByRole('search', { name: 'Find in note' })
+  await textbox(finder, 'Find').fill('body')
+  await finder.getByText('1 of 1', { exact: true }).waitFor()
+  await textbox(finder, 'Replace with').fill('Text')
+  await button(finder, 'Replace all').click()
+  assert.equal(await editor.inputValue(), linked.replace('Body', 'Text'))
+  await button(finder, 'Close find').click()
+  await button(page, 'Save note').click()
+  await eventually(() => readFileSync(sourcePath, 'utf8') === linked.replace('Body', 'Text'), 'Replace all did not save')
+
+  // 1.6: restore an earlier version from History; the bytes on disk match it.
+  await openNote('history-note', /History note/)
+  await eventually(async () => (await editor.inputValue().catch(() => '')) === firstVersion, 'History note did not open')
+  await editor.fill('# History note\n\nSecond version\n')
+  await button(page, 'Save note').click()
+  await eventually(() => readFileSync(historyPath, 'utf8').includes('Second version'), 'History note did not save')
+  await button(page, 'History').click()
+  const panel = page.getByRole('complementary', { name: 'History' })
+  const versions = panel.getByRole('list', { name: 'Versions' }).getByRole('button')
+  await eventually(async () => (await versions.count()) >= 2, 'History did not list two versions')
+  await versions.last().click()
+  await button(panel, 'Restore this version').click()
+  await eventually(() => readFileSync(historyPath, 'utf8') === firstVersion, 'Restore did not write the earlier version')
+  await eventually(async () => (await editor.inputValue()) === firstVersion, 'Editor did not show the restored version')
+  await button(panel, 'Close history').click()
+
+  // 6: rename with link updates, then open the new path.
+  await openNote('move-target', /Move target/)
+  await button(page, 'Rename or move…').click()
+  const dialog = page.getByRole('dialog', { name: 'Rename or move note' })
+  await textbox(dialog, 'New path').fill('moved/renamed-target.md')
+  const update = dialog.getByRole('checkbox', { name: 'Update 1 link in other notes' })
+  await update.waitFor()
+  assert.ok(await update.isChecked())
+  await dialog.getByText('move-linker.md', { exact: true }).waitFor()
+  await button(dialog, 'Move').click()
+  await page.getByText('Moved. Updated links in 1 note.', { exact: true }).waitFor()
+  await page.locator('code[title="moved/renamed-target.md"]').waitFor()
+  assert.ok(!existsSync(movePath))
+  assert.equal(readFileSync(path.join(vault, 'moved', 'renamed-target.md'), 'utf8'), '# Move target\n\nBody\n')
+  assert.equal(readFileSync(linkerPath, 'utf8'), '# Move linker\n\nSee [[moved/renamed-target]] here.\n')
+  // The view choice is remembered; later regressions start from Rendered.
+  await noteView(page, 'Rendered').click()
+  console.log('PASS Notes suggests links and tags, finds and replaces, restores a version, and renames with link updates')
+}
+
 async function noteAppearanceRegression(page, fixture) {
   const notePath = path.join(fixture.vault, 'appearance-example.md')
   const markdown = '# Appearance example\n\n### Section details\n\nBody text.\n'
@@ -767,7 +885,23 @@ class ChatMock {
   /** Fail the next `times` requests of this kind with an HTTP status, or abort them when status is 0. */
   fail(kind, status, times = 1, body = '') { this.failures.push({ kind, status, times, body }) }
   clearFailures() { this.failures = [] }
-  kinds(from = 0) { return this.calls.slice(from).map(call => call.kind) }
+  /**
+   * Calls without the hidden `Quartizo turn: <id>` contexts that the Chat tab queues right before each
+   * send once the backend opened a turn; `turnsBeforeSends` checks those on their own.
+   */
+  delivery(from = 0) { return this.calls.slice(from).filter(call => !isTurnContext(call)) }
+  kinds(from = 0) { return this.delivery(from).map(call => call.kind) }
+  contexts() { return this.of('context').filter(call => !isTurnContext(call)) }
+  /** Each send's turn id: the turn context queued for the same Conversation just before it (polls may interleave). */
+  turnsBeforeSends() {
+    return this.calls.flatMap((call, index) => {
+      if (call.kind !== 'send') return []
+      let previous = index - 1
+      while (previous >= 0 && this.calls[previous].kind === 'check') previous -= 1
+      const before = this.calls[previous]
+      return [isTurnContext(before) && before.key === call.body.slot ? before.body.content.slice('Quartizo turn: '.length) : null]
+    })
+  }
   of(kind) { return this.calls.filter(call => call.kind === kind) }
   slot(key) { return this.slots.get(key) }
   get keys() { return [...this.slots.keys()] }
@@ -810,6 +944,26 @@ class ChatMock {
     target.messages.push({ role: 'user', content: body.message })
     if (this.runAfterSend) target.running = true
     return json(200, { ok: true })
+  }
+}
+
+function isTurnContext(call) {
+  return call?.kind === 'context' && typeof call.body?.content === 'string' && call.body.content.startsWith('Quartizo turn:')
+}
+
+/** Every send was preceded by a turn context naming a turn the real backend opened. */
+async function assertTurnsBeforeSends(page, fixture, mock) {
+  const turns = mock.turnsBeforeSends()
+  assert.ok(turns.length > 0, 'No message was sent')
+  const { workspaces } = await (await page.request.get(`${fixture.origin}/apps/quartizo/api/workspaces`)).json()
+  for (const [index, turnId] of turns.entries()) {
+    assert.match(turnId ?? '', /^[0-9a-f]{32}$/, `Send ${index + 1} had no turn context before it`)
+    let known = false
+    for (const workspace of workspaces) {
+      const response = await page.request.get(`${fixture.origin}/apps/quartizo/api/workspaces/${workspace.id}/turns/${turnId}/changes`)
+      known ||= response.ok()
+    }
+    assert.ok(known, `The backend does not know turn ${turnId}`)
   }
 }
 
@@ -875,7 +1029,7 @@ async function chatFlowRegression(browser) {
     assert.match(key, /^quartizo-w[0-9a-z]+-[0-9a-z]+-[0-9a-z]{6}$/)
     assert.equal(await embed(page).getAttribute('data-slot'), key)
     assert.equal(await embed(page).getAttribute('data-agent'), 'quartizo-notes')
-    const [context] = mock.of('context')
+    const [context] = mock.contexts()
     assert.equal(context.key, key)
     assert.equal(context.body.source, 'quartizo')
     assert.ok(context.body.content.includes(`Folder: ${JSON.stringify(fixture.vault)}`), context.body.content)
@@ -887,9 +1041,11 @@ async function chatFlowRegression(browser) {
     await embed(page).getByRole('textbox', { name: 'Embed message' }).fill('And the TODOs?')
     await button(embed(page), 'Send').click()
     await eventually(() => sendCount(mock) === 2, 'The second message was not sent')
-    assert.deepEqual(mock.kinds(before).slice(0, 2), ['check', 'send'])
-    assert.equal(mock.of('context').length, 1, 'Context was queued again')
+    // Status polls may interleave; the delivery itself is check, send.
+    assert.deepEqual(mock.kinds(before).filter((kind, index, all) => !(kind === 'check' && all[index - 1] === 'check')).slice(0, 2), ['check', 'send'])
+    assert.equal(mock.contexts().length, 1, 'Context was queued again')
     assert.equal(mock.of('create').length, 1)
+    await assertTurnsBeforeSends(page, fixture, mock)
 
     // The Conversation is remembered across a reload.
     await eventually(async () => (await conversations(fixture, page))[Object.keys(await conversations(fixture, page))[0]]?.key === key, 'The Conversation did not reach preferences')
@@ -903,7 +1059,7 @@ async function chatFlowRegression(browser) {
 }
 
 async function chatContextFailureRegression(browser) {
-  await withChat(browser, {}, async ({ page, mock }) => {
+  await withChat(browser, {}, async ({ page, fixture, mock }) => {
     await startHeading(page).waitFor()
     mock.fail('context', 500)
     await startBox(page).fill('Please keep this text')
@@ -918,16 +1074,17 @@ async function chatContextFailureRegression(browser) {
     await button(alert, 'Retry').click()
     await embed(page).waitFor()
     assert.equal(mock.of('create').length, 1, 'Retry created a second Conversation')
-    assert.equal(mock.of('context').length, 2, 'Retry did not queue the context again')
+    assert.equal(mock.contexts().length, 2, 'Retry did not queue the context again')
     assert.equal(sendCount(mock), 1)
     // Status polls may interleave; the delivery itself is check, context, send.
     assert.deepEqual(mock.kinds(mark).filter((kind, index, all) => !(kind === 'check' && all[index - 1] === 'check')).slice(0, 3), ['check', 'context', 'send'])
     assert.equal(mock.of('send')[0].body.message, 'Please keep this text')
+    await assertTurnsBeforeSends(page, fixture, mock)
     console.log('PASS a failed context blocks the send, keeps the text, and Retry reuses the Conversation and requeues context')
   })
 
   // The embed's composer: a rejected send keeps its text and says delivery is unconfirmed.
-  await withChat(browser, {}, async ({ page, mock }) => {
+  await withChat(browser, {}, async ({ page, fixture, mock }) => {
     await startBox(page).fill('First message')
     await button(page, 'Send').click()
     await embed(page).waitFor()
@@ -941,6 +1098,9 @@ async function chatContextFailureRegression(browser) {
     await button(page.getByRole('alert'), 'Retry').click()
     await eventually(() => sendCount(mock) === 3, 'Retry did not send the unconfirmed message again')
     assert.equal(mock.of('create').length, 1)
+    // The failed send and its retry each opened their own turn.
+    await assertTurnsBeforeSends(page, fixture, mock)
+    assert.equal(new Set(mock.turnsBeforeSends()).size, 3)
     console.log('PASS an unconfirmed send in the embed keeps its text and can be retried')
   })
 }
@@ -1011,7 +1171,7 @@ async function chatWorkspacesRegression(browser) {
     await embed(page).waitFor()
     assert.equal(mock.of('create').length, 1)
     const keyB = await embed(page).getAttribute('data-slot')
-    assert.ok(mock.of('context')[0].body.content.includes(JSON.stringify(fixture.vault.replace(/vault$/, 'other'))))
+    assert.ok(mock.contexts()[0].body.content.includes(JSON.stringify(fixture.vault.replace(/vault$/, 'other'))))
 
     await select(page, 'Workspace').selectOption({ label: 'Browser vault' })
     assert.equal(await embed(page).count(), 0, 'Another Workspace showed this one’s Conversation')
@@ -1021,7 +1181,8 @@ async function chatWorkspacesRegression(browser) {
     const keyA = await embed(page).getAttribute('data-slot')
     assert.notEqual(keyA, keyB)
     assert.equal(mock.of('create').length, 2)
-    assert.ok(mock.of('context')[1].body.content.includes(JSON.stringify(fixture.vault)))
+    assert.ok(mock.contexts()[1].body.content.includes(JSON.stringify(fixture.vault)))
+    await assertTurnsBeforeSends(page, fixture, mock)
 
     await page.reload()
     await embed(page).waitFor()
@@ -1095,15 +1256,16 @@ async function chatHandOffRegression(browser) {
     await button(page, 'Send').click()
     await embed(page).waitFor()
     assert.deepEqual(mock.kinds().slice(0, 5), ['create', 'check', 'context', 'context', 'send'])
-    const [, note] = mock.of('context')
+    const [, note] = mock.contexts()
     assert.equal(note.body.content, `The person is referring to this note: ${JSON.stringify(first)}`)
     assert.equal(note.body.maxAge, 86400)
     assert.equal(await button(page, 'Remove first.md from the next message').count(), 0, 'The chip stayed after sending')
-    const before = mock.of('context').length
+    const before = mock.contexts().length
     await embed(page).getByRole('textbox', { name: 'Embed message' }).fill('Thanks')
     await button(embed(page), 'Send').click()
     await eventually(() => sendCount(mock) === 2, 'The second message was not sent')
-    assert.equal(mock.of('context').length, before, 'Later messages queued the note again')
+    assert.equal(mock.contexts().length, before, 'Later messages queued the note again')
+    await assertTurnsBeforeSends(page, fixture, mock)
 
     // From Tasks there is no note to hand off.
     await tab(page, 'Tasks').click()
@@ -1112,6 +1274,76 @@ async function chatHandOffRegression(browser) {
     assert.equal(await tab(page, 'Chat').getAttribute('aria-selected'), 'true')
     assert.equal(await page.getByRole('button', { name: /^Remove .* from the next message$/ }).count(), 0)
     console.log('PASS Ask in Chat hands a note to the next message once, warns about unsaved edits, and sends no note from Tasks')
+  })
+}
+
+/**
+ * Plan item 1: a note changed on disk during a turn is listed once the Conversation stops (after the
+ * backend's 10 s tail), and undoing it puts the exact bytes back. The second turn writes its note just
+ * after the stop, as a late watcher report would arrive.
+ */
+async function chatTurnUndoRegression(browser) {
+  await withChat(browser, {}, async ({ page, fixture, mock }) => {
+    mock.runAfterSend = true
+    const strip = page.getByRole('status').filter({ hasText: /^Changed \d+ notes? · Review$/ })
+    const dialog = page.getByRole('dialog', { name: 'Changed notes in Browser vault', exact: true })
+
+    /** One turn: send, wait for a poll to see it run, write the note (before or after the stop), stop. */
+    const turn = async ({ send, note, late }) => {
+      const file = path.join(fixture.vault, note)
+      const original = readFileSync(file)
+      const sends = sendCount(mock)
+      await send()
+      await eventually(() => sendCount(mock) === sends + 1, 'The message was not sent')
+      const [turnId] = mock.turnsBeforeSends().slice(-1)
+      assert.match(turnId ?? '', /^[0-9a-f]{32}$/, 'No turn was opened before the send')
+      const sent = mock.calls.length
+      await eventually(() => mock.calls.slice(sent).some(call => call.kind === 'check'), 'No status poll saw the turn running')
+      const slot = mock.slot(mock.of('send').at(-1).body.slot)
+      const changed = Buffer.concat([original, Buffer.from(`\r\nAgent line for ${note}\r\n`)])
+      if (!late) writeFileSync(file, changed)
+      slot.messages.push({ role: 'assistant', content: 'Done.', meta: { file_changes: [{ path: file, before: '', after: '' }] } })
+      slot.running = false
+      const stopped = Date.now()
+      if (late) {
+        await delay(1000)
+        writeFileSync(file, changed)
+      }
+      await strip.waitFor({ timeout: 45000 })
+      // Polling sees the stop within one poll; the changes load only after the 10 s tail.
+      assert.ok(Date.now() - stopped >= 9500, `The changes loaded ${Date.now() - stopped} ms after the stop, before the tail`)
+      assert.equal(await strip.textContent(), 'Changed 1 note · Review')
+      await button(strip, 'Review').click()
+      await dialog.waitFor()
+      await dialog.getByText(note, { exact: true }).waitFor()
+      assert.deepEqual(readFileSync(file), changed)
+      await button(dialog, 'Undo this note').click()
+      await dialog.getByText('Undone', { exact: true }).waitFor()
+      assert.deepEqual(readFileSync(file), original, `${note} was not restored byte for byte`)
+      await button(dialog, 'Close').click()
+      await dialog.waitFor({ state: 'hidden' })
+    }
+
+    await turn({
+      note: 'ordinary.md', late: false,
+      send: async () => {
+        await startBox(page).fill('Tidy ordinary.md')
+        await button(page, 'Send').click()
+        await embed(page).waitFor()
+      },
+    })
+    await turn({
+      note: 'second.md', late: true,
+      send: async () => {
+        await embed(page).getByRole('textbox', { name: 'Embed message' }).fill('Now tidy second.md')
+        await button(embed(page), 'Send').click()
+      },
+    })
+    // The strip goes with the next message.
+    await embed(page).getByRole('textbox', { name: 'Embed message' }).fill('Thanks')
+    await button(embed(page), 'Send').click()
+    await strip.waitFor({ state: 'hidden' })
+    console.log('PASS a note changed during a turn, or just after it, is listed after the tail and Undo restores its exact bytes')
   })
 }
 
@@ -1261,6 +1493,7 @@ try {
   await customColumnsRegression(page, fixture)
   await notesRegression(page, fixture)
   await wikilinkRegression(page, fixture)
+  await notesFeaturesRegression(page, fixture)
   await noteAppearanceRegression(page, fixture)
   await prerequisiteRegression(browser)
   await personalizationRegression(browser)
@@ -1271,6 +1504,7 @@ try {
   await chatWorkspacesRegression(browser)
   await chatMissingConversationRegression(browser)
   await chatHandOffRegression(browser)
+  await chatTurnUndoRegression(browser)
   await chatNoteLinksRegression(browser)
   await chatPermissionRegression(browser)
   await chatSettingsRegression(browser)

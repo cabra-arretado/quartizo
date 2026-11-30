@@ -71,6 +71,8 @@ class Workspace:
     companion: bool = False
     columns: tuple[Column, ...] = DEFAULT_COLUMNS
     columns_version: int = 0
+    # "Keep note history" (history.py). Off: nothing is recorded for this folder.
+    keep_history: bool = True
 
     @property
     def statuses(self) -> tuple[str, ...]:
@@ -79,13 +81,13 @@ class Workspace:
     def to_json(self) -> dict:
         return {"id": self.id, "uid": self.uid, "name": self.name, "path": self.path,
                 "companion": self.companion, "columns": [column.to_json() for column in self.columns],
-                "columnsVersion": self.columns_version}
+                "columnsVersion": self.columns_version, "keepHistory": self.keep_history}
 
 
 def _workspace(row: sqlite3.Row) -> Workspace:
     columns = tuple(Column(**c) for c in json.loads(row["board_columns"])) if row["board_columns"] else DEFAULT_COLUMNS
     return Workspace(row["id"], row["uid"], row["name"], row["path"], bool(row["companion"]),
-                     columns, row["columns_version"])
+                     columns, row["columns_version"], bool(row["keep_history"]))
 
 
 def validate_columns(raw: object) -> tuple[Column, ...]:
@@ -392,6 +394,15 @@ class Registry:
             raise ApiError(400, "bad_companion", "enabled must be true or false")
         with self._lock, self._conn() as conn:
             if not db.set_companion(conn, workspace_id, enabled):
+                raise ApiError(404, "workspace_not_found", "no such workspace")
+        return self.get(workspace_id)
+
+    def set_keep_history(self, workspace_id: int, enabled: object) -> Workspace:
+        """Turn "Keep note history" on or off for a folder (files untouched)."""
+        if not isinstance(enabled, bool):
+            raise ApiError(400, "bad_keep_history", "enabled must be true or false")
+        with self._lock, self._conn() as conn:
+            if not db.set_keep_history(conn, workspace_id, enabled):
                 raise ApiError(404, "workspace_not_found", "no such workspace")
         return self.get(workspace_id)
 

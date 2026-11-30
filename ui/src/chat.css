@@ -33,3 +33,52 @@
 .qz-chat-composer { display: grid; gap: 8px; padding: 10px; }
 .qz-chat-composer textarea { width: 100%; min-height: 76px; resize: vertical; }
 .qz-chat-composer .qz-actions { justify-content: flex-end; }
+
+/* Changed notes after a Notes agent turn: the strip above the composer and the Review dialog. */
+.qz-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--qz-link, var(--qz-accent));
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.qz-link-button:focus-visible { outline: 2px solid var(--qz-accent); outline-offset: 2px; }
+.qz-changes-dialog {
+  width: min(960px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  padding: 16px;
+  border: 1px solid var(--qz-border);
+  border-radius: 10px;
+  background: var(--qz-elevated, var(--qz-surface));
+  color: var(--qz-text);
+  overflow-y: auto;
+}
+.qz-changes-dialog::backdrop { background: rgb(0 0 0 / 0.35); }
+.qz-changes-dialog h2, .qz-changes-dialog h3 { margin: 0; }
+.qz-changes-heading, .qz-changes-group { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.qz-change-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.qz-change { display: grid; gap: 6px; min-width: 0; padding: 8px; border: 1px solid var(--qz-border); border-radius: 8px; }
+.qz-change-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.qz-change-path { min-width: 0; overflow-wrap: anywhere; }
+.qz-change-counts { color: var(--qz-muted); }
+.qz-change-lint { color: var(--qz-warning); }
+.qz-change-actions { display: flex; gap: 6px; margin-inline-start: auto; }
+.qz-change-summary, .qz-change-outcome { margin: 0; }
+.qz-change-outcome[data-status="restored"] { color: var(--qz-ok); }
+.qz-change-outcome[data-status="conflict"], .qz-change-outcome[data-status="failed"] { color: var(--qz-danger); }
+.qz-change-findings { margin: 0; padding-inline-start: 20px; }
+.qz-change-findings [data-severity="error"] { color: var(--qz-danger); }
+
+/* DiffView: fixed-height rows (DIFF_ROW_HEIGHT), no wrapping, so the virtual list stays exact. */
+.qz-diff { overflow: auto; border: 1px solid var(--qz-border); border-radius: 6px; background: var(--qz-surface); }
+.qz-diff-row { display: flex; box-sizing: border-box; min-width: max-content; line-height: 18px; white-space: pre; }
+.qz-diff-row[data-kind="add"] { background: color-mix(in srgb, var(--qz-ok) 16%, transparent); }
+.qz-diff-row[data-kind="del"] { background: color-mix(in srgb, var(--qz-danger) 16%, transparent); }
+.qz-diff-row[data-kind="hunk"] { color: var(--qz-muted); background: var(--qz-accent-soft); }
+.qz-diff-num { flex: none; width: 4.5ch; padding-inline-end: 1ch; color: var(--qz-muted); text-align: end; user-select: none; }
+.qz-diff-sign { flex: none; width: 2ch; user-select: none; }
+.qz-diff-text { padding-inline-end: 8px; }
+.qz-diff-notes { margin: 0; padding-inline-start: 20px; }
+.qz-diff-both { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px; }

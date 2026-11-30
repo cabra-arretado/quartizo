@@ -80,30 +80,100 @@ order: "7fffffffffffffffffffffffffffffff"
 - Checklist completion is independent of status: finishing every TODO does not
   move a card to Done.
 
-## 4. The ticket helper
+## 4. The notes helper
 
-The helper uses Quartizo's own parser and folder list, so its answers match the
-app. It only reads files.
+The helper uses Quartizo's own parser, link rules and folder list, so its
+answers match the app. Its write commands make small, exact edits: each one
+re-reads the note, keeps its BOM and line endings, refuses anything Quartizo
+would read as broken, writes only if the note did not change in the meantime,
+and records the change in the note's History.
 
 ```bash
 H=~/.kiro/crew/skills/quartizo/quartizo-notes/scripts/quartizo_ticket.py
-python3 "$H" folders                                 # enabled folders, default first
-python3 "$H" new-id                                  # fresh ticket id
-python3 "$H" column "<folder>" backlog               # cards in board order
-python3 "$H" order  "<folder>" backlog               # order for the end of a column
-python3 "$H" order  "<folder>" ready --before tickets/fix-login.md
-python3 "$H" check  "<folder>" tickets/new-thing.md  # validate after writing
+F="<folder>"                                     # absolute folder path
+python3 "$H" folders                             # enabled folders, default first
+python3 "$H" new-id                              # fresh ticket id
+python3 "$H" column "$F" backlog                 # cards in board order
+python3 "$H" order  "$F" backlog                 # order for the end of a column
+python3 "$H" order  "$F" ready --before tickets/fix-login.md
+python3 "$H" check  "$F" tickets/new-thing.md    # validate a ticket after writing
 ```
 
-- Run `order` immediately before writing, because the person may be moving
-  cards at the same time.
-- Exit code 1 means it is not safe: invalid metadata in the column, or no space
-  left between cards. Stop, tell the person what it printed, and point them to
+Reading links and checking notes:
+
+```bash
+python3 "$H" links "$F" projects/alpha.md        # forward links and backlinks
+python3 "$H" links "$F" --dead                   # links to nothing, or to two notes
+python3 "$H" links "$F" --orphans                # notes nothing links to
+python3 "$H" links "$F" --hubs                   # the 20 most-linked notes
+python3 "$H" lint  "$F" projects/alpha.md daily/2026-11-30.md   # or no path: whole folder
+```
+
+`lint` prints one finding per line (`path:line:col code message [severity]`)
+and exits 1 if any is an error. Warnings (dead links, checkboxes Quartizo
+ignores) do not fail it, but mention them.
+
+Editing (paths are relative to the folder):
+
+```bash
+S=(--summary "Add launch date" --turn "<id>")    # drop --turn if there is none; see below
+python3 "$H" replace "$F" projects/alpha.md --find "Launch: TBD" --replace "Launch: May" "${S[@]}"
+python3 "$H" replace "$F" projects/alpha.md --find "- [ ] Call" --replace "- [x] Call" --occurrence 2 "${S[@]}"
+python3 "$H" replace "$F" projects/alpha.md --find-file /tmp/old.txt --replace-file /tmp/new.txt "${S[@]}"
+python3 "$H" append  "$F" projects/alpha.md --text "- [ ] Book venue" --under "## Tasks" "${S[@]}"
+python3 "$H" append  "$F" daily/2026-11-30.md --text-file /tmp/entry.md "${S[@]}"
+python3 "$H" set-property   "$F" projects/alpha.md due 2026-12-01 "${S[@]}"
+python3 "$H" set-property   "$F" projects/alpha.md done true "${S[@]}"      # true/false, numbers as such
+python3 "$H" set-property   "$F" projects/alpha.md code 0042 --kind string "${S[@]}"
+python3 "$H" set-property   "$F" projects/alpha.md tags --item work --item q4 "${S[@]}"  # a list
+python3 "$H" unset-property "$F" projects/alpha.md draft "${S[@]}"
+python3 "$H" create "$F" ideas/new-idea.md --text $'# New idea\n' "${S[@]}"
+python3 "$H" create "$F" ideas/long.md --from-file /tmp/long.md "${S[@]}"
+python3 "$H" move   "$F" ideas/new-idea.md projects/beta.md --update-links "${S[@]}"
+```
+
+- `replace` matches literal text, line endings included as you type them (they
+  are converted to the note's). If the text is missing, or appears more than
+  once without `--occurrence N`, nothing changes and it prints the line numbers
+  of every match: make the text longer, or pick one. Use `--find-file` and
+  `--replace-file` for multi-line text, so you need no shell quoting (the
+  file's final newline is part of the text).
+- `append` adds the text, ending it with a newline, at the end of the note, or
+  at the end of the section under the heading (before the next heading of the
+  same or higher level). `--under Tasks` matches any level, `--under "## Tasks"`
+  only level 2. A missing or repeated heading stops it.
+- `set-property` and `unset-property` change one frontmatter property and leave
+  every other byte as it was. They refuse a ticket's `id`, `type`, `status` and
+  `order`. To move a card, take a value from `order`, then change the `status:`
+  and `order:` lines with `replace`, and run `check`.
+- `create` refuses a path that already exists. `move` refuses an existing
+  destination; with `--update-links` it rewrites the links in other notes so
+  they still reach the note (each as its own change) and lists any note it
+  skipped because it changed meanwhile. Fix those with `replace`.
+- On success each write prints `ok <path> <old-hash> -> <new-hash>`. A warning
+  that the change was not recorded in History is not a failure: mention it.
+
+**Summary and turn.** Always pass `--summary` (at most 80 characters, shown in
+the note's History, for example "Add launch date"). When the hidden chat
+context has a line `Quartizo turn: <id>`, pass that id as `--turn <id>` on
+every write, so the person can review and undo the turn's changes together.
+If there is more than one such line, use the last one.
+
+**Exit codes.**
+
+- 0: done.
+- 1: not safe, nothing was written. It prints why: the note changed underneath
+  you, the text was not found or is ambiguous, invalid metadata in a column, no
+  space left between cards, and so on. Re-read and retry if the note changed;
+  otherwise stop and tell the person. For card order problems, point them to
   **Tasks → More actions → Rebalance…** in Quartizo. Do not try to repair
   orders yourself.
-- Exit code 2 means the helper could not load Quartizo's parser. Report that,
-  and do not invent an order value.
-- Always run `check` on a ticket you created or moved. It must print `ok`.
+- 2: bad usage, or the helper could not load Quartizo's code. Report it, and do
+  not invent an order value or fall back to guessing.
+
+Run `order` immediately before writing, because the person may be moving cards
+at the same time. Always run `check` on a ticket you created or moved. It must
+print `ok`.
 
 ## 5. TODOs
 
@@ -118,6 +188,9 @@ python3 "$H" check  "<folder>" tickets/new-thing.md  # validate after writing
 
 - Stay inside the confirmed folder. If you hand work to another agent, give it
   the absolute path and have it check that its changes land there.
+- Edit existing notes with the helper's `replace`, `append` and
+  `set-property` rather than `fs_write`. Use `fs_write` only for new notes
+  (or `create`) and for large rewrites the person asked for.
 - Edit in place and preserve everything you were not asked to change: other
   text, YAML properties and their order, blank lines, and line endings.
 - If a note uses CRLF line endings, its TODOs need LF. Explain this and ask
@@ -126,5 +199,7 @@ python3 "$H" check  "<folder>" tickets/new-thing.md  # validate after writing
   changed underneath you. Tell the person rather than overwrite their edit.
 - Never delete notes or folders unless explicitly asked, and then name each file
   first.
+- Run `lint` on every note you created or changed before you reply, and fix
+  any error it reports.
 - Finish by listing the paths you created or changed, and anything you skipped
   and why.

@@ -8,6 +8,7 @@ hash check narrows, but cannot eliminate, the check-to-replace race.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -22,7 +23,11 @@ from contextlib import contextmanager
 from dataclasses import replace
 
 import companion
+import frontmatter_patch
+import history as note_history
 import mdsource
+import note_links
+import note_lint
 from columns import DEFAULT_STATUSES, valid_status_id
 from mdsource import MAX_RANK, _Source
 from workspace import (
@@ -138,6 +143,94 @@ def _fsync(fd: int) -> None:
         pass
 
 
+_NO_LINK_ERRNOS = (errno.EXDEV, errno.EPERM, errno.ENOTSUP, errno.EOPNOTSUPP, errno.EMLINK)
+
+
+def _create_exclusive(parent: int, name: str, data: bytes, mode: int) -> None:
+    """Create *name* under *parent* with *data*, never replacing anything (no hard links needed).
+
+    ``O_CREAT | O_EXCL | O_NOFOLLOW`` refuses an existing file or symlink. Unlike
+    the link-based publish in ``_write``, readers can see the file while it is
+    being written; the caller rechecks its bytes before going on.
+    """
+    try:
+        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, mode,
+                     dir_fd=parent)
+    except FileExistsError:
+        raise ApiError(409, "exists", "a note already exists at this path") from None
+    try:
+        os.fchmod(fd, mode)
+        view = memoryview(data)
+        while view:
+            view = view[os.write(fd, view):]
+        os.fsync(fd)
+    except BaseException:
+        os.close(fd)
+        os.unlink(name, dir_fd=parent)
+        raise
+    os.close(fd)
+
+
+def _remove_moved_source(src: int, name: str, expected: str, linked: os.stat_result | None) -> None:
+    """Remove the moved note's old entry, but only if it is still the file that was moved.
+
+    An atomic save (a rename onto *name*) can land after the move rechecked the
+    source; unlinking *name* then would delete that save. So the entry is first
+    renamed to a private name in the same directory, which captures exactly one
+    entry atomically, and only the captured file is inspected: the same inode
+    as the new link (*linked*), or for a copied move the expected bytes. If it
+    is ours it is unlinked. If not, it goes back under *name* without replacing
+    anything and the move fails with 409, so the caller removes the new path.
+
+    Residual window: between the capture and putting a foreign file back, the
+    old name is briefly absent. If something creates *name* in that window the
+    captured file is kept under its private name (the error says which). On a
+    filesystem without hard links the put-back is an existence check then a
+    rename (stdlib has no ``renameat2(RENAME_NOREPLACE)``), so a file created
+    between those two calls would be replaced.
+    """
+    capture = f".quartizo-move-{secrets.token_hex(12)}.tmp"
+    try:
+        os.rename(name, capture, src_dir_fd=src, dst_dir_fd=src)
+    except FileNotFoundError:
+        raise ApiError(409, "conflict", "the note was removed or moved", currentHash=None) from None
+    try:
+        data, st = _read(src, capture)
+        ours = digest(data) == expected and (
+            linked is None or (st.st_dev, st.st_ino) == (linked.st_dev, linked.st_ino))
+    except BaseException:
+        ours = False
+        current = None
+    else:
+        current = digest(data)
+    if ours:
+        try:
+            os.unlink(capture, dir_fd=src)
+        except OSError:
+            pass  # the move stands; a hidden leftover copy is harmless
+        return
+    kept = f"; the version found there was kept as {capture}"
+    try:
+        os.link(capture, name, src_dir_fd=src, dst_dir_fd=src, follow_symlinks=False)
+    except FileExistsError:
+        raise ApiError(409, "conflict", "the note changed while it was being moved" + kept,
+                       currentHash=None) from None
+    except OSError as err:
+        if err.errno not in _NO_LINK_ERRNOS:
+            raise ApiError(409, "conflict", "the note changed while it was being moved" + kept,
+                           currentHash=None) from None
+        try:
+            os.stat(name, dir_fd=src, follow_symlinks=False)
+        except FileNotFoundError:
+            os.rename(capture, name, src_dir_fd=src, dst_dir_fd=src)
+        else:
+            raise ApiError(409, "conflict", "the note changed while it was being moved" + kept,
+                           currentHash=None) from None
+    else:
+        os.unlink(capture, dir_fd=src)
+    raise ApiError(409, "conflict", "the note changed while it was being moved", currentHash=current)
+
+
 def _write(ws: Workspace, path: str, data: bytes, expected: str | None, *, validate=None) -> dict:
     if len(data) > mdsource.MAX_FILE_BYTES:
         raise ApiError(413, "too_large", "notes are limited to 2 MiB")
@@ -149,6 +242,11 @@ def _write(ws: Workspace, path: str, data: bytes, expected: str | None, *, valid
             if not st.st_mode & stat.S_IWUSR:
                 raise ApiError(403, "read_only", "the note is read-only on disk")
             mode = stat.S_IMODE(st.st_mode) & 0o777
+            if current == data:
+                # Identical bytes: leave the file (inode, mtime) untouched.
+                if validate is not None:
+                    validate()
+                return {"path": path, "hash": digest(data)}
         temp = f".quartizo-{secrets.token_hex(12)}.tmp"
         fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, mode, dir_fd=parent)
         try:
@@ -180,6 +278,21 @@ def _write(ws: Workspace, path: str, data: bytes, expected: str | None, *, valid
             except FileNotFoundError:
                 pass
     return {"path": path, "hash": digest(data)}
+
+
+def _exists(ws: Workspace, path: str) -> bool:
+    """Whether anything (file, folder or symlink) is at *path*, without following symlinks."""
+    try:
+        with _parent(ws, path) as (parent, name):
+            try:
+                os.stat(name, dir_fd=parent, follow_symlinks=False)
+            except FileNotFoundError:
+                return False
+            return True
+    except ApiError as err:
+        if err.status == 404:
+            return False
+        raise
 
 
 def write_note(ws: Workspace, path: str, data: bytes, expected_hash: str) -> dict:
@@ -217,10 +330,9 @@ def patch_scalar(path: str, data: bytes, key: str, value: str) -> bytes:
     if not re.fullmatch(r"[a-z0-9_]+", value):
         raise ApiError(400, "bad_value", "unsupported property value")
     # YAML can infer types from plain ranks and some custom status IDs.
-    quote = node.style or ('"' if key == "order" or (key == "status" and value not in DEFAULT_STATUSES) else "")
-    start = source.byte_offset(source.yaml_start + node.start_mark.index)
-    end = source.byte_offset(source.yaml_start + node.end_mark.index)
-    return data[:start] + f"{quote}{value}{quote}".encode("ascii") + data[end:]
+    quote = node.style or ('"' if key == "order" or (key == "status" and value not in DEFAULT_STATUSES) else None)
+    return frontmatter_patch.patch(path, data, {key: value}, kinds={key: "string"}, allow_protected=True,
+                                   styles={key: quote})
 
 
 def promote_bytes(path: str, data: bytes, uid: str, rank: str, status: str = "backlog") -> bytes:
@@ -377,7 +489,7 @@ class CompanionWriter:
                 raise ApiError(409, "maintenance_pending", "finish the pending rebalance before removing that column")
             return self.registry.set_columns(ws_id, columns, body.get("columnsVersion"))
 
-    def _write_source(self, ws: Workspace, path: str, data: bytes, expected: str | None, *, validate=None) -> dict:
+    def _scope_check(self, ws: Workspace, validate=None):
         def validate_scope() -> None:
             current = self._require(ws)
             if current.uid != ws.uid:
@@ -385,12 +497,84 @@ class CompanionWriter:
             if validate is not None:
                 validate()
 
+        return validate_scope
+
+    def _record(self, ws: Workspace, path: str, data: bytes | None, prev_hash: str | None, source: str,
+                *, summary: str | None = None) -> None:
+        """Keep the version just written in note history. Never fails the write (history.py)."""
+        history = self.index.history
+        if history is not None and ws.keep_history:
+            history.record(ws.uid, path, data, prev_hash, source, summary=summary)
+
+    def _write_source(self, ws: Workspace, path: str, data: bytes, expected: str | None, *, validate=None,
+                      source: str = "quartizo") -> dict:
+        validate_scope = self._scope_check(ws, validate)
         # Validate before even creating parent directories, and once more
         # immediately before publishing the staged file.
         validate_scope()
         result = _write(ws, path, data, expected, validate=validate_scope)
+        self._record(ws, path, data, expected, source)
         self.index.request_paths(ws, (path,))
         return result
+
+    def delete_note(self, ws: Workspace, path: str, expected: object, *, source: str = "restore") -> dict:
+        """Hash-checked delete: fd-relative, no symlink followed, rechecked right before unlinking."""
+        with self.lock:
+            expected = _expected_hash(expected)
+            validate_scope = self._scope_check(ws)
+            validate_scope()
+            with _parent(ws, path) as (parent, name):
+                current, st = _read(parent, name)
+                _check_hash(current, expected)
+                if not st.st_mode & stat.S_IWUSR:
+                    raise ApiError(403, "read_only", "the note is read-only on disk")
+                validate_scope()
+                _check_hash(_read(parent, name)[0], expected)
+                os.unlink(name, dir_fd=parent)  # removes the entry itself, never a link target
+                _fsync(parent)
+            self._record(ws, path, None, expected, source)
+            self.index.request_paths(ws, (path,))
+            return {"path": path, "hash": None}
+
+    def restore(self, ws: Workspace, body: dict) -> dict:
+        """Put a recorded version back (History restore and Chat undo).
+
+        ``hash`` is the version to restore (null deletes the note);
+        ``expectedHash`` is what the caller saw on disk (null: nothing may
+        exist there). A mismatch is 409 ``conflict``, like a save.
+        """
+        path, target, expected = body.get("path"), body.get("hash"), body.get("expectedHash")
+        if len(_path(path)) > companion.MAX_DEPTH + 1:
+            raise ApiError(400, "bad_path", "note folders are nested too deeply to index")
+        if target is None and expected is None:
+            raise ApiError(400, "bad_restore", "hash and expectedHash cannot both be null")
+        history = self.index.history
+        if history is None:
+            raise ApiError(503, "history_unavailable", "note history is not available")
+        with self.lock:
+            ws = self.registry.get(ws.id)
+            try:
+                if target is None:
+                    return {**self.delete_note(ws, path, expected), "restored": True}
+                data = history.content(ws.uid, path, target)
+                if expected is None:
+                    try:
+                        result = self._write_source(ws, path, data, None, source="restore")
+                    except ApiError as err:
+                        if err.code != "exists":
+                            raise
+                        try:
+                            current = digest(read_note(ws, path))
+                        except ApiError:
+                            current = None
+                        raise ApiError(409, "conflict", "a note now exists at this path", currentHash=current) from None
+                else:
+                    result = self._write_source(ws, path, data, _expected_hash(expected), source="restore")
+            except ApiError as err:
+                if err.status == 404 and err.code == "not_found":
+                    raise ApiError(409, "conflict", "the note was removed or moved", currentHash=None) from None
+                raise
+            return {"path": path, "hash": result["hash"], "restored": True}
 
     def _finish(self, ws: Workspace, path: str, data: bytes, expected: str | None, *, validate=None) -> dict:
         result = self._write_source(ws, path, data, expected, validate=validate)
@@ -414,6 +598,239 @@ class CompanionWriter:
                 if err.status == 404 and err.code == "not_found":
                     raise ApiError(409, "conflict", "the note was removed or moved") from None
                 raise
+
+    # ------------------------------------------------------------------
+    # Frontmatter properties (frontmatter_patch.py)
+    # ------------------------------------------------------------------
+
+    def properties(self, ws: Workspace, path: object) -> dict:
+        """The note's frontmatter properties; an unreadable block gives none and an ``error``."""
+        self.index._require(ws)
+        data = read_note(ws, path)
+        result: dict = {"path": path, "hash": digest(data)}
+        try:
+            result["properties"] = frontmatter_patch.read_properties(path, data)
+        except ApiError as err:
+            result.update(properties=[], error={"code": err.code, "message": err.message})
+        return result
+
+    def patch_properties(self, ws: Workspace, body: dict) -> dict:
+        """Set and remove simple properties in place, hash-checked like a save.
+
+        A ticket's id/type/order/status are refused (the board moves status).
+        A change that would turn a note into a ticket or back is refused too:
+        that is Promote/Demote, which keep IDs unique.
+        """
+        path, changes, removed, kinds = body.get("path"), body.get("set", {}), body.get("unset", []), body.get("kinds")
+        if not isinstance(changes, dict) or not isinstance(removed, list) or not isinstance(kinds, (dict, type(None))):
+            raise ApiError(400, "bad_property", "set must be an object, unset a list and kinds an object")
+        with self.lock:
+            expected = _expected_hash(body.get("expectedHash"))
+            try:
+                data = read_note(ws, path)
+            except ApiError as err:
+                if err.status == 404 and err.code == "not_found":
+                    raise ApiError(409, "conflict", "the note was removed or moved", currentHash=None) from None
+                raise
+            _check_hash(data, expected)
+            result = frontmatter_patch.patch(path, data, changes, removed, kinds=kinds)
+            before, after = mdsource.parse_metadata(data), mdsource.parse_metadata(result)
+            if (before.ticket, before.ticket_id) != (after.ticket, after.ticket_id):
+                raise ApiError(409, "protected_property", "use Promote or Demote to make a note a ticket or not")
+            try:
+                saved = self._write_source(ws, path, result, expected)
+            except ApiError as err:
+                if err.status == 404 and err.code == "not_found":
+                    raise ApiError(409, "conflict", "the note was removed or moved", currentHash=None) from None
+                raise
+            return {**saved, "properties": frontmatter_patch.read_properties(path, result)}
+
+    # ------------------------------------------------------------------
+    # Lint (note_lint.py)
+    # ------------------------------------------------------------------
+
+    def lint(self, ws: Workspace, path: object) -> dict:
+        """The note_lint findings for one note, with links resolved against the index catalog.
+
+        The catalog (paths, titles, ticket IDs) comes from the derived index
+        rather than a fresh walk of the folder, so a check costs one file read.
+        The note itself is read live and its fresh title replaces the indexed one.
+        """
+        self.index._require(ws)
+        _path(path)
+        data = read_note(ws, path)
+        note = mdsource.parse_note(path, data)
+        catalog = [row for row in self.index.note_catalog(ws) if row["path"] != path]
+        links = note_links.LinkIndex([*((r["path"], r["title"]) for r in catalog), (path, note.title)])
+        findings = note_lint.lint_note(path, data, note, links, list(ws.statuses))
+        others = sorted(r["path"] for r in catalog if note.ticket_id and r["ticketId"] == note.ticket_id)
+        if others:
+            lines = note_lint.Lines(data.decode("utf-8", "replace"))
+            findings.append(note_lint.Finding(path, note_lint.frontmatter_line(lines, "id"), 1, "duplicate-id",
+                                              note_lint.ERROR,
+                                              f"ticket id {note.ticket_id} is also used by {', '.join(others)}"))
+        findings.sort()
+        return {"path": path, "findings": [f.to_json() for f in findings], "hasErrors": note_lint.has_errors(findings)}
+
+    # ------------------------------------------------------------------
+    # Move or rename a note, updating wikilinks (note_links.py)
+    # ------------------------------------------------------------------
+
+    def _move_paths(self, body: dict) -> tuple[str, str]:
+        old, new = body.get("path"), body.get("newPath")
+        for value in (old, new):
+            if len(_path(value)) > companion.MAX_DEPTH + 1:
+                raise ApiError(400, "bad_path", "note folders are nested too deeply to index")
+        if old == new:
+            raise ApiError(400, "same_path", "the new path is the note's current path")
+        return old, new
+
+    def _plan_links(self, ws: Workspace, old: str, new: str, data: bytes) -> tuple[dict, dict, list]:
+        """Plan the link edits for moving *old* to *new*, reading only the notes that could change.
+
+        Returns ``(plan, hashes, skipped)``: the edits per post-move path, the
+        hash each of those notes had when it was read, and the notes that
+        could not be read (``{path, reason}``). A note is read when the index
+        says one of its links names the moved note's old path, title or stem,
+        or its new title or stem (a name the move could make ambiguous), or
+        when its indexed link list is full and might be missing one.
+        """
+        old_note, new_title = mdsource.parse_note(old, data), mdsource.parse_note(new, data).title
+        catalog = {row["path"]: row for row in self.index.note_catalog(ws) if row["path"] != new}
+        titles = {path: row["title"] for path, row in catalog.items()}
+        titles[old] = old_note.title
+        full, title, stem = note_links.note_keys(old, old_note.title)
+        _, title_after, stem_after = note_links.note_keys(new, new_title)
+        needles = {f"path:{full}", *(f"name:{name}" for name in (title, stem, title_after, stem_after) if name)}
+        texts: dict[str, str] = {}
+        hashes: dict[str, str] = {old: digest(data)}
+        skipped: list[dict] = []
+        try:
+            texts[old] = data.decode("utf-8")
+        except UnicodeDecodeError:
+            skipped.append({"path": old, "reason": "not_utf8"})
+        for path, row in catalog.items():
+            if path == old or not (needles.intersection(row["links"]) or len(row["links"]) >= mdsource._MAX_LINKS_PER_NOTE):
+                continue
+            try:
+                content = read_note(ws, path)
+            except ApiError as err:
+                if err.status != 404:
+                    skipped.append({"path": path, "reason": "unreadable"})
+                continue
+            try:
+                texts[path] = content.decode("utf-8")
+            except UnicodeDecodeError:
+                skipped.append({"path": path, "reason": "not_utf8"})
+                continue
+            hashes[path] = digest(content)
+        try:
+            plan = note_links.plan_link_rewrites(((p, t, texts.get(p, "")) for p, t in titles.items()), old, new,
+                                                 new_title)
+        except ValueError:
+            raise ApiError(400, "unlinkable_path", "links can't point to this path; move without updating links") from None
+        after = {(new if path == old else path): h for path, h in hashes.items()}
+        return plan, after, skipped
+
+    def move_preview(self, ws: Workspace, query: dict) -> dict:
+        """What ``move_note`` with ``updateLinks`` would change: ``{links, notes, skipped}`` (current paths)."""
+        self.index._require(ws)
+        old, new = self._move_paths(query)
+        data = read_note(ws, old)
+        if _exists(ws, new):
+            raise ApiError(409, "exists", "a note already exists at this path")
+        plan, _, skipped = self._plan_links(ws, old, new, data)
+        return {"links": sum(len(edits) for edits in plan.values()),
+                "notes": sorted(old if path == new else path for path in plan), "skipped": skipped}
+
+    def move_note(self, ws: Workspace, body: dict) -> dict:
+        """Rename or move a note without clobbering, then rewrite the wikilinks that pointed to it.
+
+        The note is hard-linked at the new path (no-clobber, no symlink
+        followed) and only then unlinked at the old one, so its bytes, mode
+        and timestamps stay as they were. Each linking note is patched only if
+        it still has the hash it had when the edits were planned; otherwise it
+        is reported in ``skipped``. Every write is recorded in note history.
+        """
+        old, new = self._move_paths(body)
+        update_links = body.get("updateLinks", False)
+        if not isinstance(update_links, bool):
+            raise ApiError(400, "bad_update_links", "updateLinks must be true or false")
+        with self.lock:
+            expected = _expected_hash(body.get("expectedHash"))
+            ws = self._require(ws)
+            validate_scope = self._scope_check(ws)
+            try:
+                data = read_note(ws, old)
+            except ApiError as err:
+                if err.status == 404 and err.code == "not_found":
+                    raise ApiError(409, "conflict", "the note was removed or moved", currentHash=None) from None
+                raise
+            _check_hash(data, expected)
+            plan, hashes, skipped = self._plan_links(ws, old, new, data) if update_links else ({}, {}, [])
+            self._publish_move(ws, old, new, expected, validate_scope)
+            if self.index.history is not None and ws.keep_history:
+                # A note history never saw gets its last content as a hidden
+                # baseline first, so the deletion below has a "before".
+                self.index.history.record_many(ws.uid, [note_history.item(old, data, None)], "disk",
+                                               baseline_if_new=True)
+            self._record(ws, old, None, expected, "quartizo", summary=f"Moved to {new}")
+            self._record(ws, new, data, None, "quartizo", summary=f"Moved from {old}")
+            self.index.request_paths(ws, (old, new))
+            result = {"path": new, "hash": expected, "updated": [], "skipped": skipped, "failed": []}
+            for path in sorted(plan):
+                try:
+                    current = read_note(ws, path)
+                    if digest(current) != hashes[path]:
+                        result["skipped"].append({"path": path, "reason": "changed"})
+                        continue
+                    text = note_links.apply_edits(current.decode("utf-8"), plan[path])
+                    saved = self._write_source(ws, path, text.encode("utf-8"), hashes[path])
+                except ApiError as err:
+                    if err.code in ("conflict", "not_found"):
+                        result["skipped"].append({"path": path, "reason": "changed"})
+                    else:
+                        result["failed"].append({"path": path, "error": err.code})
+                    continue
+                except (ValueError, UnicodeError):
+                    result["failed"].append({"path": path, "error": "bad_edit"})
+                    continue
+                result["updated"].append(path)
+                if path == new:
+                    result["hash"] = saved["hash"]
+            return result
+
+    def _publish_move(self, ws: Workspace, old: str, new: str, expected: str, validate_scope) -> None:
+        """Link *new* to *old*'s file (never replacing anything), recheck it, then unlink *old*."""
+        validate_scope()
+        with _parent(ws, old) as (src, src_name), _parent(ws, new, create=True) as (dst, dst_name):
+            current, st = _read(src, src_name)
+            _check_hash(current, expected)
+            if not st.st_mode & stat.S_IWUSR:
+                raise ApiError(403, "read_only", "the note is read-only on disk")
+            validate_scope()
+            linked = True
+            try:
+                os.link(src_name, dst_name, src_dir_fd=src, dst_dir_fd=dst, follow_symlinks=False)
+            except FileExistsError:
+                raise ApiError(409, "exists", "a note already exists at this path") from None
+            except OSError as err:
+                if err.errno not in _NO_LINK_ERRNOS:
+                    raise
+                # No hard links here (another filesystem, FAT, protected_hardlinks):
+                # publish a copy without clobbering instead.
+                _create_exclusive(dst, dst_name, current, stat.S_IMODE(st.st_mode) & 0o777)
+                linked = False
+            try:
+                dst_data, dst_st = _read(dst, dst_name)
+                _check_hash(dst_data, expected)
+                _check_hash(_read(src, src_name)[0], expected)
+                _remove_moved_source(src, src_name, expected, dst_st if linked else None)
+            except BaseException:
+                os.unlink(dst_name, dir_fd=dst)  # ours: created just above, nothing else is there
+                raise
+            _fsync(dst)
+            _fsync(src)
 
     def create(self, ws: Workspace, body: dict) -> dict:
         with self.lock:
@@ -664,6 +1081,7 @@ class CompanionWriter:
                         self._save_journal(path, journal)
                     changed = patch_scalar(step["path"], data, "order", step["rank"])
                     _write(ws, step["path"], changed, current)
+                    self._record(ws, step["path"], changed, current, "quartizo")
                 step["done"] = True
                 self._save_journal(path, journal)
             for step in journal["steps"]:

@@ -1,6 +1,7 @@
 /** Rules for the Chat tab that need no React: delivery of one message, and what to show for a Conversation. */
 import type { AppApi, ChatEmbedSendMeta } from '@kirocrew/app-sdk'
-import type { Workspace } from './companionApi'
+import { endTurn, loadTurnChanges, type TurnChanges, type Workspace } from './companionApi'
+import { type TurnFiles, turnFilePaths, type TurnMarker, type TurnRoot } from './turnFiles'
 import {
   type ChatError, classifyChatError, createConversation, needsFreshConversation, sendMessage,
   slotRunning, type StoredConversation,
@@ -14,10 +15,13 @@ export type DeliveryStep = 'create' | 'check' | 'context' | 'send'
 export class DeliveryError extends Error {
   readonly step: DeliveryStep
   readonly reason: unknown
-  constructor(step: DeliveryStep, reason: unknown) {
+  /** A turn opened for this attempt, which the caller may close. */
+  readonly turnId: string | null
+  constructor(step: DeliveryStep, reason: unknown, turnId: string | null = null) {
     super(reason instanceof Error ? reason.message : String(reason))
     this.step = step
     this.reason = reason
+    this.turnId = turnId
   }
 }
 
@@ -75,13 +79,24 @@ export interface Delivery {
   meta?: ChatEmbedSendMeta
   /** Called as soon as a Conversation exists, and again with its context once the message went out. */
   onConversation: (conversation: StoredConversation) => void
+  /**
+   * Opens a Quartizo turn for this Conversation, between the context and send steps. Its failure
+   * never blocks the message (see `sendMessage`).
+   */
+  openTurn?: (key: string) => Promise<string>
 }
 
-export async function deliver(api: AppApi, options: Delivery): Promise<StoredConversation> {
-  const { workspace, message, meta, note, onConversation } = options
+export interface Delivered extends StoredConversation {
+  /** The turn opened for this message, or null. Not part of the stored Conversation. */
+  turnId: string | null
+}
+
+export async function deliver(api: AppApi, options: Delivery): Promise<Delivered> {
+  const { workspace, message, meta, note, onConversation, openTurn } = options
   const { uid, path } = workspace
   let step: DeliveryStep = 'create'
   const tracked = trackedApi(api, next => { step = next })
+  let opened: string | null = null
   try {
     let conversation = options.stored
     if (!conversation || needsFreshConversation(conversation, workspace)) {
@@ -91,14 +106,15 @@ export async function deliver(api: AppApi, options: Delivery): Promise<StoredCon
     const { key } = conversation
     // Every attempt queues its context again: a restarted gateway drops what an earlier one queued, and a
     // repeat is harmless, while a message without it would reach the agent's default folder.
-    const { context } = await sendMessage(tracked, {
+    const { context, turnId } = await sendMessage(tracked, {
       key, workspace, lastContext: conversation.context || undefined, note, message, meta,
+      ...(openTurn ? { openTurn: async () => (opened = await openTurn(key)) } : {}),
     })
     const delivered = { ...conversation, context }
     onConversation(delivered)
-    return delivered
+    return { ...delivered, turnId }
   } catch (reason) {
-    throw new DeliveryError(step, reason)
+    throw new DeliveryError(step, reason, opened)
   }
 }
 
@@ -131,6 +147,122 @@ export function conversationView(
   if (known?.hasMessages) return 'embed'
   if (!stored.context) return 'start'
   return known ? 'embed' : 'checking'
+}
+
+// --- Turns ----------------------------------------------------------------------------------
+
+/** A turn this page opened, until polling sees the Conversation stop. */
+export interface ActiveTurn {
+  turnId: string
+  workspaceId: number
+  key: string
+  marker: TurnMarker
+  sentAt: number
+  /** A poll has seen the Conversation running since the send. */
+  sawRunning: boolean
+}
+
+/** Without seeing it run, a stopped Conversation only counts as finished after this long. */
+export const TURN_START_GRACE_MS = 20000
+
+/**
+ * Whether a poll result ends the turn: the Conversation is known to be stopped, and either a
+ * poll saw it running or the grace period passed (a read just after the send may predate the run).
+ */
+export function turnFinished(turn: ActiveTurn, status: Pick<ConversationStatus, 'key' | 'running'>, now: number): boolean {
+  if (status.key !== turn.key || status.running !== false) return false
+  return turn.sawRunning || now - turn.sentAt >= TURN_START_GRACE_MS
+}
+
+/** Transcript windows read to reach the message that started a turn. */
+export const TURN_ROW_LIMITS = [50, 200, 500] as const
+
+/** The turn's file paths from the transcript, reading further back until its message is found. */
+export async function readTurnFiles<Id>(api: AppApi, key: string, roots: readonly TurnRoot<Id>[], marker: TurnMarker): Promise<TurnFiles<Id>> {
+  let files: TurnFiles<Id> = { found: false, paths: new Map(), omitted: false }
+  for (const limit of TURN_ROW_LIMITS) {
+    const row = await api.get<{ messages?: unknown; has_more?: unknown } | null>(
+      `/api/chat/slots/${encodeURIComponent(key)}?limit=${limit}`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+    files = turnFilePaths(Array.isArray(row?.messages) ? row.messages : [], roots, marker)
+    if (files.found || row?.has_more !== true) break
+  }
+  return files
+}
+
+/**
+ * How long after the Conversation stops the backend keeps tagging disk changes with the turn
+ * (history.TURN_TAIL_MS). The watcher and index can report a write that late, so the changes are
+ * only loaded once it has passed.
+ */
+export const TURN_TAIL_MS = 10000
+/** When the first load after the tail finds nothing, it is read once more after this long. */
+export const TURN_REFETCH_MS = 3000
+
+/** Resolves after `ms`, or rejects with an AbortError when `signal` aborts first. */
+export function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal?.reason ?? new DOMException('Aborted', 'AbortError'))
+    if (signal?.aborted) return abort()
+    const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve() }, Math.max(0, ms))
+    const onAbort = () => { clearTimeout(timer); abort() }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+/**
+ * Close a turn: pass the paths KiroCrew named for its workspace (or, when the transcript could not
+ * be read or did not reach the message, none, marked as omitted). Never throws: a failed end leaves
+ * the backend to close the turn on its own.
+ */
+export async function closeTurn(api: AppApi, turn: ActiveTurn, roots: readonly TurnRoot<number>[]): Promise<void> {
+  let paths: string[] = []
+  let omitted = true
+  try {
+    const files = await readTurnFiles(api, turn.key, roots, turn.marker)
+    if (files.found) {
+      paths = files.paths.get(turn.workspaceId) ?? []
+      omitted = files.omitted
+    }
+  } catch {
+    /* unread transcript: nothing is relabelled */
+  }
+  try {
+    await endTurn(api, turn.workspaceId, turn.turnId, paths, omitted)
+  } catch {
+    /* still show what the index recorded */
+  }
+}
+
+export interface FinishTurnOptions {
+  /** When polling saw the Conversation stop (default: now). The tail is counted from here. */
+  stoppedAt?: number
+  /** Aborts the wait for the tail: a newer message, or the page went away. */
+  signal?: AbortSignal
+  tailMs?: number
+  refetchMs?: number
+  now?: () => number
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
+}
+
+/**
+ * End a turn right away (so late writes to the listed paths are labelled as the agent's), then wait
+ * until the tail after the stop has passed and load its changes, reading once more if the first
+ * load is empty. Rejects with an AbortError when `signal` aborts during the wait.
+ */
+export async function finishTurn(
+  api: AppApi, turn: ActiveTurn, roots: readonly TurnRoot<number>[], options: FinishTurnOptions = {},
+): Promise<TurnChanges> {
+  const { signal, tailMs = TURN_TAIL_MS, refetchMs = TURN_REFETCH_MS, now = Date.now, sleep = abortableDelay } = options
+  const stoppedAt = options.stoppedAt ?? now()
+  await closeTurn(api, turn, roots)
+  signal?.throwIfAborted()
+  await sleep(stoppedAt + tailMs - now(), signal)
+  signal?.throwIfAborted()
+  const first = await loadTurnChanges(api, turn.workspaceId, turn.turnId)
+  if (first.changes.length || refetchMs <= 0) return first
+  await sleep(refetchMs, signal)
+  signal?.throwIfAborted()
+  return loadTurnChanges(api, turn.workspaceId, turn.turnId)
 }
 
 export function absoluteNotePath(root: string, path: string): string {

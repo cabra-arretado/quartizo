@@ -16,6 +16,7 @@ import {
   requestRefresh,
   saveColumns,
   setCompanion,
+  setKeepHistory,
   toFailure,
   type Workspace,
 } from './companionApi'
@@ -23,6 +24,7 @@ import { agentPrompt } from './agentPrompt'
 import { BoardViewSettings } from './Companion'
 import { DEFAULT_NOTE_APPEARANCE, headingColor, headingColorCss, headingLines } from './noteAppearance'
 import { DEFAULT_FOLDER_APPEARANCE, folderEmoji, NOTE_WIDTHS, type Preferences } from './preferences'
+import { keepHistoryControl } from './settingsHistory'
 import SettingsColor from './SettingsColor'
 import { Dialog, ErrorLine, Icon } from './ui'
 import type { PreferenceStatus } from './usePreferences'
@@ -373,6 +375,8 @@ function WorkspaceItem(props: PreferenceControls & {
   const { busy, failure, run } = useAction()
   const [message, setMessage] = useState<string | null>(null)
   const [confirmRemove, setConfirmRemove] = useState(false)
+  const [confirmHistoryOff, setConfirmHistoryOff] = useState(false)
+  const history = keepHistoryControl(w)
   useEffect(() => {
     if (!message) return
     const t = setTimeout(() => setMessage(null), 3000)
@@ -406,6 +410,20 @@ function WorkspaceItem(props: PreferenceControls & {
           />
           Include in Tasks, Notes, and TODOs
         </label>
+        <label className="qz-settings-check">
+          <input
+            className="qz-settings-toggle"
+            type="checkbox"
+            role="switch"
+            checked={history.checked}
+            disabled={busy || history.disabled}
+            onChange={() => {
+              if (history.checked) setConfirmHistoryOff(true)
+              else void run(() => setKeepHistory(api, w.id, true)).then(ok => ok && props.onChanged())
+            }}
+          />
+          Keep note history
+        </label>
         <div className="qz-settings-actions">
           {!confirmRemove && (
             <button className="qz-button" data-variant="quiet" type="button" onClick={() => setConfirmRemove(true)} disabled={busy}>
@@ -414,6 +432,11 @@ function WorkspaceItem(props: PreferenceControls & {
           )}
         </div>
       </div>
+      <p className="qz-muted qz-settings-help">
+        Quartizo keeps recent versions of each note (up to 30 days) in its app data folder, so you can see changes and undo them.
+        This is a second copy of your notes’ contents.
+        {history.reason && ` ${history.reason}`}
+      </p>
       <div className="qz-settings-fields">
         <label className="qz-field">Folder emoji
           <input className="qz-input" placeholder="Optional" value={appearance.emoji} maxLength={16}
@@ -452,6 +475,20 @@ function WorkspaceItem(props: PreferenceControls & {
               {w.oldTasks ? `Remove and delete ${w.oldTasks} task(s)` : 'Remove'}
             </button>
             <button className="qz-button" data-variant="quiet" type="button" onClick={() => setConfirmRemove(false)} disabled={busy}>
+              Cancel
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {confirmHistoryOff && (
+        <Dialog label="Turn off note history" className="qz-notice qz-settings-notice" onCancel={() => setConfirmHistoryOff(false)}>
+          <p>Turn off note history for {w.name}? Saved versions of its notes will be deleted.</p>
+          <div className="qz-settings-actions">
+            <button className="qz-button" data-destructive type="button" disabled={busy}
+              onClick={() => void run(() => setKeepHistory(api, w.id, false)).then(ok => { if (ok) { setConfirmHistoryOff(false); props.onChanged() } })}>
+              Turn off and delete
+            </button>
+            <button className="qz-button" data-variant="quiet" type="button" onClick={() => setConfirmHistoryOff(false)} disabled={busy}>
               Cancel
             </button>
           </div>

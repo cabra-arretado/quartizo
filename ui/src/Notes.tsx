@@ -5,7 +5,9 @@ import { AskAgentButton } from './AskAgent'
 import {
   type ApiFailure,
   type BacklinksData,
+  type BoardColumn,
   type CompanionWorkspace,
+  type MoveNoteResult,
   type NoteEntry,
   type Workspace,
   companionStatus,
@@ -17,15 +19,23 @@ import {
   toFailure,
   withTimeout,
 } from './companionApi'
+import FindBar from './FindBar'
+import HistoryPanel from './HistoryPanel'
 import { renderMarkdownBlocks } from './markdown'
+import MoveDialog from './MoveDialog'
 import { headingColorCss } from './noteAppearance'
 import type { NoteLocation } from './noteNav'
 import {
-  type NoteDocument, type NoteTree, makeNoteTree, noteBlockOffsets, openDocument, setNoteTaskChecked,
+  type BlockEdit, type NoteDocument, type NoteTree, beginBlockEdit, blockEditText, blockIndexForLine, countTags,
+  documentContent, filterNotes, makeNoteTree, moveSummary, openDocument, setNoteTaskChecked, sortedTags, spliceBlockEdit,
 } from './notesModel'
 import { DEFAULT_NOTE_FOLDER, type NoteFolderPreferences, type NoteWidth, type Preferences } from './preferences'
+import PropertiesPane from './PropertiesPane'
+import SuggestPopup from './SuggestPopup'
+import { placeCaretAtLine, topVisibleLine } from './textareaCaret'
 import { Dialog, ErrorLine, Icon, inDialog, usePageVisible } from './ui'
 import { type NoteEdits, noteKey, useNoteEdits } from './useNoteEdits'
+import { useTextareaSuggest } from './useTextareaSuggest'
 import { makeWikilinkResolver } from './wikilinks'
 
 const POLL_MS = 3000
@@ -114,6 +124,8 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
 }) {
   const [newNoteKey, setNewNoteKey] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [tagFilter, setTagFilter] = useState<string | null>(null)
+  const [movedNotice, setMovedNotice] = useState<{ key: string; message: string } | null>(null)
   const [adding, setAdding] = useState(false)
   const [path, setPath] = useState('')
   const [createFailure, setCreateFailure] = useState<ApiFailure | null>(null)
@@ -135,9 +147,10 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
   const pinnedPaths = useMemo(() => new Set(folder.pinned), [folder.pinned])
   const expanded = useMemo(() => new Set(folder.expanded), [folder.expanded])
   const query = useDeferredValue(search.trim().toLowerCase())
-  const matches = useMemo(() => query
-    ? (notes ?? EMPTY_NOTES).filter(note => note.title.toLowerCase().includes(query) || note.path.toLowerCase().includes(query))
-    : notes ?? EMPTY_NOTES, [notes, query])
+  const matches = useMemo(() => filterNotes(notes ?? EMPTY_NOTES, query, tagFilter), [notes, query, tagFilter])
+  const tagCounts = useMemo(() => countTags(notes ?? EMPTY_NOTES), [notes])
+  const tagOptions = useMemo(() => sortedTags(tagCounts), [tagCounts])
+  const filtering = !!query || !!tagFilter
   const pinned = useMemo(() => matches.filter(note => pinnedPaths.has(note.path)), [matches, pinnedPaths])
   const unpinned = useMemo(() => matches.filter(note => !pinnedPaths.has(note.path)), [matches, pinnedPaths])
   const tree = useMemo(() => makeNoteTree(unpinned.slice(0, limit)), [unpinned, limit])
@@ -165,6 +178,7 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
 
   useEffect(() => {
     setSearch('')
+    setTagFilter(null)
     setAdding(false)
     setPath('')
     setCreateFailure(null)
@@ -239,6 +253,13 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
   const showMore = () => updateFolder(wsId, previous => ({
     ...previous, limit: Math.min(MAX_LIST_LIMIT, previous.limit + DEFAULT_NOTE_FOLDER.limit),
   }))
+  const moved = (oldPath: string, result: MoveNoteResult, updateLinks: boolean) => {
+    const next = { workspaceId: wsId, path: result.path }
+    setMovedNotice({ key: noteKey(next), message: moveSummary(result, updateLinks) })
+    updateFolder(wsId, previous => ({ ...previous, pinned: previous.pinned.map(item => item === oldPath ? result.path : item) }))
+    selectNote(next)
+    refresh()
+  }
   const create = async () => {
     const newPath = path.trim()
     if (!newPath || createPending.current || writeBlocked) return
@@ -305,9 +326,21 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
             <input ref={searchField} type="search" className="qz-input" value={search} placeholder="Title or path (press / to focus)"
               aria-keyshortcuts="/" onChange={event => setSearch(event.target.value)} />
           </label>
+          {(tagOptions.length > 0 || tagFilter) && <div className="qz-note-tag-filter">
+            <label className="qz-field">
+              Filter by tag
+              <select className="qz-input" value={tagFilter ?? ''} onChange={event => setTagFilter(event.target.value || null)}>
+                <option value="">All tags</option>
+                {tagFilter && !tagCounts.has(tagFilter) && <option value={tagFilter}>#{tagFilter} (0)</option>}
+                {tagOptions.map(tag => <option key={tag} value={tag}>#{tag} ({tagCounts.get(tag)})</option>)}
+              </select>
+            </label>
+            {tagFilter && <button type="button" className="qz-button qz-icon-button" data-variant="quiet"
+              aria-label={`Clear tag filter #${tagFilter}`} title="Clear tag filter" onClick={() => setTagFilter(null)}><Icon name="close" /></button>}
+          </div>}
           {notes === null && !failure && <p role="status" className="qz-muted qz-loading">Loading notes…</p>}
           {notes !== null && matches.length === 0 && (
-            <p className="qz-muted">{query ? 'No notes match your search.' : current.index.state === 'scanning' ? 'Indexing notes…' : 'No notes in this folder yet.'}</p>
+            <p className="qz-muted">{filtering ? 'No notes match your search.' : current.index.state === 'scanning' ? 'Indexing notes…' : 'No notes in this folder yet.'}</p>
           )}
           {pinned.length > 0 && <section className="qz-note-pins" aria-labelledby="qz-pinned-notes">
             <h4 id="qz-pinned-notes">Pinned notes</h4>
@@ -315,15 +348,19 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
               {pinned.map(note => <NoteTreeItem key={note.path} note={note} icon="pin" selected={location?.path} onOpen={openNote} />)}
             </ul>
           </section>}
-          {unpinned.length > 0 && <Tree key={query ? 'search' : 'browse'} branch={tree} prefix="" selected={location?.path}
-            searching={!!query} expanded={expanded} onOpen={openNote} onToggle={toggleFolder} />}
+          {unpinned.length > 0 && <Tree key={filtering ? 'search' : 'browse'} branch={tree} prefix="" selected={location?.path}
+            searching={filtering} expanded={expanded} onOpen={openNote} onToggle={toggleFolder} />}
           {unpinned.length > limit && <button type="button" className="qz-button" data-variant="quiet"
             onClick={showMore}>Show more notes ({Math.min(limit, unpinned.length)} of {unpinned.length} shown)</button>}
         </aside>
         {location ? <NoteEditor key={key} api={api} active={active} location={location}
           edits={edits.get(key)} onDraft={(next, expected) => edit(key, next, expected)} onLoaded={saved => loaded(key, saved)}
           onSave={() => { if (!writeBlocked) void save(location) }} writeBlocked={!!writeBlocked}
-          notes={notes ?? EMPTY_NOTES} onOpen={openNote} loadBacklinks={active && visible}
+          notes={notes ?? EMPTY_NOTES} tagCounts={tagCounts} columns={current.workspace.columns} onOpen={openNote}
+          onTag={tag => setTagFilter(tag)} onWritten={refresh} initialNotice={movedNotice?.key === key ? movedNotice.message : undefined}
+          onMoved={(result, updateLinks) => moved(location.path, result, updateLinks)}
+          onDeleted={() => { setNewNoteKey(null); setMovedNotice(null); updateFolder(wsId, previous => ({ ...previous, lastNote: null, pinned: previous.pinned.filter(item => item !== location.path) })); refresh() }}
+          loadBacklinks={active && visible}
           indexRevision={current.index.indexedAt} view={newNoteKey === key ? 'raw' : preferences.noteView}
           focusEditor={newNoteKey === key} width={preferences.noteWidth}
           pinned={pinnedPaths.has(location.path)} pinLimitReached={folder.pinned.length >= MAX_PINNED_NOTES}
@@ -387,15 +424,28 @@ function Tree({ branch, prefix, selected, searching, expanded, onOpen, onToggle 
   )
 }
 
-interface BlockEdit {
-  start: number
-  end: number
-  from: number
-  to: number
-  original: string
+/** The nearest scrolling ancestor, or null for the page. */
+function scrollParent(element: HTMLElement): HTMLElement | null {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node)
+    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) return node
+  }
+  return null
 }
 
-function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, writeBlocked, notes, onOpen, loadBacklinks, indexRevision, view, focusEditor, width, pinned, pinLimitReached, onPin, onViewChange, onWidthChange }: {
+/** The first source line of the first rendered block still in view, or 0 when the preview is not scrolled. */
+function firstVisibleBlockLine(preview: HTMLElement | null): number {
+  if (!preview) return 0
+  const scroller = scrollParent(preview)
+  const top = scroller ? scroller.getBoundingClientRect().top : 0
+  if (preview.getBoundingClientRect().top >= top) return 0
+  for (const element of preview.querySelectorAll<HTMLElement>('[data-block-start]')) {
+    if (element.getBoundingClientRect().bottom > top + 1) return Number(element.dataset.blockStart) || 0
+  }
+  return 0
+}
+
+function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, writeBlocked, notes, tagCounts, columns, onOpen, onTag, onMoved, onDeleted, onWritten, initialNotice, loadBacklinks, indexRevision, view, focusEditor, width, pinned, pinLimitReached, onPin, onViewChange, onWidthChange }: {
   api: AppApi
   active: boolean
   location: NoteLocation
@@ -405,7 +455,15 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
   onSave: () => void
   writeBlocked: boolean
   notes: readonly NoteEntry[]
+  tagCounts: ReadonlyMap<string, number>
+  columns: readonly BoardColumn[]
   onOpen: (path: string) => void
+  onTag: (tag: string) => void
+  onMoved: (result: MoveNoteResult, updateLinks: boolean) => void
+  onDeleted: () => void
+  /** Something other than a save wrote the file (restore, properties). */
+  onWritten: () => void
+  initialNotice?: string
   loadBacklinks: boolean
   indexRevision?: number | null
   view: Preferences['noteView']
@@ -421,7 +479,7 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
   const { draft, saved, saving } = edits ?? {}
   const [source, setSource] = useState<NoteDocument | null>(null)
   const preview = view === 'rendered'
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(initialNotice ?? '')
   const [failure, setFailure] = useState<ApiFailure | null>(null)
   const [loading, setLoading] = useState(false)
   const [reloading, setReloading] = useState(false)
@@ -429,16 +487,25 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
   const [backlinks, setBacklinks] = useState<BacklinksData | null>(null)
   const [backlinkFailure, setBacklinkFailure] = useState<ApiFailure | null>(null)
   const [blockEdit, setBlockEdit] = useState<BlockEdit | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [moving, setMoving] = useState(false)
+  const [find, setFind] = useState<{ token: number; initial: string } | null>(null)
+  const [diskChanged, setDiskChanged] = useState(false)
   const wasActive = useRef(false)
   const reloadButton = useRef<HTMLButtonElement>(null)
+  const historyButton = useRef<HTMLButtonElement>(null)
   const previewRef = useRef<HTMLDivElement>(null)
+  const rawRef = useRef<HTMLTextAreaElement | null>(null)
   const restoreFocus = useRef<string | null>(null)
+  const pendingPosition = useRef<{ line: number; target: Preferences['noteView'] } | null>(null)
   const hasDraft = !!draft
   const doc = draft ?? saved ?? source
   const text = doc?.text
   const readOnly = loading || reloading || writeBlocked || doc?.lineEnding === 'mixed'
-  const blockText = blockEdit && text !== undefined
-    ? text.slice(blockEdit.from, text.length - (blockEdit.original.length - blockEdit.to)) : ''
+  const writeProblem = writeBlocked ? 'Quartizo can’t write to this folder right now.'
+    : doc?.lineEnding === 'mixed' ? 'This note has mixed line endings and opens read-only.'
+    : loading || reloading ? 'Loading the note…' : null
+  const blockText = blockEdit && text !== undefined ? blockEditText(blockEdit, text) : ''
   // Keep the block boundaries stable while typing changes its Markdown structure.
   const renderedText = blockEdit?.original ?? text
   const previewEditable = !readOnly && !blockEdit
@@ -446,6 +513,8 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
   const blocks = useMemo(() => preview && renderedText !== undefined
     ? renderMarkdownBlocks(renderedText, resolveWikilink, { editable: !readOnly }) : [],
     [preview, renderedText, resolveWikilink, readOnly])
+  const rawSuggest = useTextareaSuggest({ notes, tagCounts, resolve: resolveWikilink, enabled: !readOnly })
+  const blockSuggest = useTextareaSuggest({ notes, tagCounts, resolve: resolveWikilink, enabled: !readOnly })
   const columnClass = `qz-note-column qz-note-column-${width}`
   const pinLimitMessage = `Up to ${MAX_PINNED_NOTES} notes can be pinned per folder. Unpin one first.`
 
@@ -456,6 +525,20 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
     const target = previewRef.current?.querySelector<HTMLElement>(selector) ?? previewRef.current
     target?.focus({ preventScroll: true })
   }, [blocks])
+
+  // Keep the reading position across Rendered/Raw (best effort).
+  useLayoutEffect(() => {
+    const pending = pendingPosition.current
+    if (!pending || !doc) return
+    if (pending.target === 'raw' && !preview && rawRef.current) {
+      pendingPosition.current = null
+      placeCaretAtLine(rawRef.current, pending.line)
+    } else if (pending.target === 'rendered' && preview && previewRef.current && blocks.length) {
+      pendingPosition.current = null
+      const block = blocks[blockIndexForLine(blocks, pending.line)]
+      if (block?.start !== undefined) previewRef.current.querySelector(`[data-block-start="${block.start}"]`)?.scrollIntoView?.({ block: 'start' })
+    }
+  }, [blocks, doc, preview])
 
   useEffect(() => {
     const opening = active && !wasActive.current
@@ -495,7 +578,7 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
     return () => { cancelled = true }
   }, [api, indexRevision, loadBacklinks, path, workspaceId])
 
-  const reload = async (confirmed = false) => {
+  const reload = async (confirmed = false, message = 'Note reloaded.') => {
     if (loading || saving || reloading) return
     if (draft && !confirmed) { setConfirmReload(true); return }
     setConfirmReload(false)
@@ -507,7 +590,8 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
       onDraft(null, draft ?? null)
       onLoaded(saved)
       setBlockEdit(null)
-      setNotice('Note reloaded.')
+      setDiskChanged(false)
+      setNotice(message)
     } catch (error) {
       setFailure(toFailure(error))
     } finally {
@@ -523,8 +607,8 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
 
   const startBlockEdit = (start: number, end: number) => {
     if (readOnly || blockEdit || !doc) return
-    const offsets = noteBlockOffsets(doc.text, start, end)
-    if (offsets) setBlockEdit({ start, end, ...offsets, original: doc.text })
+    const next = beginBlockEdit(doc.text, start, end)
+    if (next) setBlockEdit(next)
   }
 
   const finishBlockEdit = (cancel: boolean, focus = true) => {
@@ -535,8 +619,41 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
     setBlockEdit(null)
   }
 
+  const changeView = (next: Preferences['noteView']) => {
+    if (next !== view) {
+      const line = preview ? firstVisibleBlockLine(previewRef.current) : rawRef.current ? topVisibleLine(rawRef.current) : 0
+      pendingPosition.current = line > 0 ? { line, target: next } : null
+    }
+    if (blockEdit) finishBlockEdit(false, false)
+    else if (!readOnly) onSave()
+    if (next === 'rendered') setFind(null)
+    onViewChange(next)
+  }
+
+  const openFind = () => {
+    if (!doc) return
+    const raw = rawRef.current
+    const selected = raw && !preview ? raw.value.slice(raw.selectionStart, raw.selectionEnd) : ''
+    if (preview) changeView('raw')
+    setFind(previous => ({ token: (previous?.token ?? 0) + 1, initial: previous ? previous.initial : selected.includes('\n') ? '' : selected }))
+  }
+
+  const afterRestore = (deleted: boolean) => {
+    onWritten()
+    if (deleted) { setHistoryOpen(false); setFind(null); onDeleted() }
+    else void reload(true, 'Version restored.')
+  }
+
+  const moveBlocked = draft ? 'Save or discard your changes first' : writeProblem
   return (
-    <section className="qz-note-editor qz-panel-surface" aria-label="Note editor">
+    <section className="qz-note-editor qz-panel-surface" aria-label="Note editor" onKeyDown={event => {
+      if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.shiftKey) return
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
+        if (event.target instanceof Element && event.target.closest('dialog,[role=dialog],[role=alertdialog],.qz-note-history')) return
+        event.preventDefault()
+        openFind()
+      }
+    }}>
       <div className="qz-toolbar qz-note-toolbar">
         <div className="qz-note-toolbar-file">
           <code className="qz-mono qz-path" title={path}>{path}</code>
@@ -549,11 +666,7 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
         </div>
         <div className="qz-actions" role="group" aria-label="Reading options">
           <SegmentedControl segments={[{ key: 'rendered', label: 'Rendered' }, { key: 'raw', label: 'Raw' }]}
-            value={view} onChange={next => {
-              if (blockEdit) finishBlockEdit(false, false)
-              else if (!readOnly) onSave()
-              onViewChange(next)
-            }} ariaLabel="Note view" collapse={false} />
+            value={view} onChange={next => changeView(next as Preferences['noteView'])} ariaLabel="Note view" collapse={false} />
           <button type="button" className="qz-button" data-variant="quiet" aria-pressed={width === 'full'}
             title={width === 'full' ? 'Full width is on. Click to return to reading width' : 'Use the full width of the page'}
             onClick={onWidthChange}>Full width</button>
@@ -562,6 +675,14 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
           <span className="qz-muted qz-note-message qz-note-save-status" role="status">
             {saving ? 'Saving note…' : draft ? 'Unsaved changes' : notice || (edits?.didSave ? 'Note saved.' : '')}
           </span>
+          <button type="button" className="qz-button qz-icon-button" data-variant="quiet" aria-label="Find in note"
+            aria-keyshortcuts="Meta+F Control+F" title={`Find in note (${isApple ? '⌘' : 'Ctrl'}+F)`} disabled={!doc}
+            onClick={openFind}><Icon name="search" /></button>
+          <button ref={historyButton} type="button" className="qz-button" data-variant="quiet" aria-expanded={historyOpen}
+            disabled={!doc} onClick={() => setHistoryOpen(value => !value)}>History</button>
+          <button type="button" className="qz-button" data-variant="quiet" aria-disabled={moveBlocked ? true : undefined}
+            title={moveBlocked ?? 'Rename or move this note'} disabled={!doc}
+            onClick={() => { if (!moveBlocked) setMoving(true) }}>Rename or move…</button>
           <button ref={reloadButton} type="button" className="qz-button qz-icon-button" data-variant="quiet"
             aria-label="Reload from disk" title="Reload from disk"
             disabled={loading || saving || reloading} onMouseDown={event => event.preventDefault()}
@@ -578,97 +699,133 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
           <button type="button" className="qz-button" data-variant="quiet" onClick={() => setConfirmReload(false)}>Keep draft</button>
         </div>
       </Dialog>}
+      {moving && doc && <MoveDialog api={api} workspaceId={workspaceId} path={path} hash={doc.source.hash}
+        onClose={() => setMoving(false)} onMoved={(result, updateLinks) => { setMoving(false); onMoved(result, updateLinks) }} />}
       <ErrorLine failure={failure ?? edits?.failure ?? null} />
       {loading && !doc && <p className="qz-muted" role="status">Loading note…</p>}
       {draft?.conflict && <div className="qz-notice" role="alert">
         The note changed on disk. Your draft is still here. Copy or review your changes before reloading from disk.
       </div>}
+      {diskChanged && !draft?.conflict && <div className="qz-notice" role="alert">
+        The note changed on disk. Reload from disk, then try again.
+      </div>}
       {doc?.lineEnding === 'mixed' && <div className="qz-notice" role="note">This note has mixed line endings and opens read-only to preserve them.</div>}
-      {doc && (preview
-        ? <div ref={previewRef} className={`qz-notes-rendered qz-note-headings ${columnClass}`} aria-label="Markdown preview" tabIndex={-1}
-          onClick={event => {
-            if (!(event.target instanceof Element)) return
-            const wikiLink = event.target.closest<HTMLButtonElement>('button.qz-wikilink[data-note-path]')
-            const destination = wikiLink?.dataset.notePath
-            if (destination && notes.some(note => note.path === destination)) onOpen(destination)
-            const checkbox = event.target.closest<HTMLInputElement>('input.qz-note-task-checkbox[data-note-task-line]')
-            if (checkbox && !readOnly) {
-              let line = Number(checkbox.dataset.noteTaskLine)
-              if (blockEdit && line >= blockEdit.end) {
-                line += blockText.split('\n').length - (blockEdit.end - blockEdit.start)
-              }
-              const next = setNoteTaskChecked(doc.text, line, checkbox.checked)
-              if (next !== doc.text) {
-                restoreFocus.current = `input[data-note-task-line="${line}"]`
-                setBlockEdit(null)
-                editText(next)
-                onSave()
-              }
-            }
-          }}>
-          {!blocks.length && <p className="qz-muted">No content yet.</p>}
-          {blocks.map(({ html, start, end }, index) => {
-            if (blockEdit && start === blockEdit.start) {
-              return <div className="qz-note-block-editor" key={index} onBlur={event => {
-                const target = event.relatedTarget
-                if (target === reloadButton.current || inDialog(target) || (target instanceof Node && event.currentTarget.contains(target))) return
-                finishBlockEdit(false, false)
+      <div className="qz-note-split" data-side={historyOpen && doc ? '' : undefined}>
+        <div className="qz-note-main">
+          {doc && preview && <div className={columnClass}>
+            <PropertiesPane api={api} workspaceId={workspaceId} path={path} hash={doc.source.hash} locked={hasDraft || !!blockEdit}
+              writeProblem={writeProblem} columns={columns} onConflict={() => setDiskChanged(true)}
+              onWritten={() => { onWritten(); void reload(true, 'Properties saved.') }} />
+          </div>}
+          {doc && (preview
+            ? <div ref={previewRef} className={`qz-notes-rendered qz-note-headings ${columnClass}`} aria-label="Markdown preview" tabIndex={-1}
+              onClick={event => {
+                if (!(event.target instanceof Element)) return
+                const tagChip = event.target.closest<HTMLButtonElement>('button.qz-tag[data-tag]')
+                if (tagChip?.dataset.tag) { onTag(tagChip.dataset.tag); return }
+                const wikiLink = event.target.closest<HTMLButtonElement>('button.qz-wikilink[data-note-path]')
+                const destination = wikiLink?.dataset.notePath
+                if (destination && notes.some(note => note.path === destination)) onOpen(destination)
+                const checkbox = event.target.closest<HTMLInputElement>('input.qz-note-task-checkbox[data-note-task-line]')
+                if (checkbox && !readOnly) {
+                  let line = Number(checkbox.dataset.noteTaskLine)
+                  if (blockEdit && line >= blockEdit.end) {
+                    line += blockText.split('\n').length - (blockEdit.end - blockEdit.start)
+                  }
+                  const next = setNoteTaskChecked(doc.text, line, checkbox.checked)
+                  if (next !== doc.text) {
+                    restoreFocus.current = `input[data-note-task-line="${line}"]`
+                    setBlockEdit(null)
+                    editText(next)
+                    onSave()
+                  }
+                }
               }}>
-                <textarea aria-label="Block Markdown" className="qz-input qz-note-block-text" autoFocus spellCheck={false}
-                  rows={Math.max(2, (end ?? start + 1) - start)} readOnly={readOnly}
-                  value={blockText}
-                  onChange={event => editText(blockEdit.original.slice(0, blockEdit.from)
-                    + event.target.value + blockEdit.original.slice(blockEdit.to))}
-                  onKeyDown={event => {
-                    if (event.nativeEvent.isComposing) return
-                    if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
-                      event.preventDefault()
-                      event.stopPropagation()
-                      finishBlockEdit(event.key === 'Escape')
-                    }
-                  }} />
-                <div className="qz-actions">
-                  <span className="qz-muted qz-note-message qz-block-hint">Esc cancels · {isApple ? '⌘' : 'Ctrl'}+Enter saves</span>
-                  <button type="button" className="qz-button" onMouseDown={event => event.preventDefault()}
-                    onClick={() => finishBlockEdit(false)}>Done</button>
-                  <button type="button" className="qz-button" data-variant="quiet" onMouseDown={event => event.preventDefault()}
-                    onClick={() => finishBlockEdit(true)}>Cancel</button>
+              {!blocks.length && <p className="qz-muted">No content yet.</p>}
+              {blocks.map(({ html, start, end }, index) => {
+                if (blockEdit && start === blockEdit.start) {
+                  return <div className="qz-note-block-editor" key={index} data-block-start={start} onBlur={event => {
+                    const target = event.relatedTarget
+                    if (target === reloadButton.current || inDialog(target) || (target instanceof Node && event.currentTarget.contains(target))) return
+                    blockSuggest.close()
+                    finishBlockEdit(false, false)
+                  }}>
+                    <textarea ref={blockSuggest.ref} aria-label="Block Markdown" className="qz-input qz-note-block-text" autoFocus spellCheck={false}
+                      rows={Math.max(2, (end ?? start + 1) - start)} readOnly={readOnly}
+                      value={blockText}
+                      {...blockSuggest.textareaProps}
+                      onChange={event => editText(spliceBlockEdit(blockEdit, event.target.value))}
+                      onKeyDown={event => {
+                        if (blockSuggest.onKeyDown(event) || event.nativeEvent.isComposing) return
+                        if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
+                          event.preventDefault()
+                          event.stopPropagation()
+                          finishBlockEdit(event.key === 'Escape')
+                        }
+                      }} />
+                    {blockSuggest.popup && <SuggestPopup {...blockSuggest.popup} />}
+                    <div className="qz-actions">
+                      <span className="qz-muted qz-note-message qz-block-hint">Esc cancels · {isApple ? '⌘' : 'Ctrl'}+Enter saves</span>
+                      <button type="button" className="qz-button" onMouseDown={event => event.preventDefault()}
+                        onClick={() => finishBlockEdit(false)}>Done</button>
+                      <button type="button" className="qz-button" data-variant="quiet" onMouseDown={event => event.preventDefault()}
+                        onClick={() => finishBlockEdit(true)}>Cancel</button>
+                    </div>
+                  </div>
+                }
+                const editable = previewEditable && start !== undefined && end !== undefined
+                return <div className="qz-note-block" key={index} data-block-start={start}>
+                  <div className={editable ? 'qz-note-block-content' : undefined}
+                    onClick={editable ? event => {
+                      if (event.target instanceof Element && !event.target.closest('a, button, input, summary')
+                        && !window.getSelection()?.toString()) startBlockEdit(start, end)
+                    } : undefined}
+                    dangerouslySetInnerHTML={{ __html: html }} />
+                  {editable && <button type="button" className="qz-button qz-note-edit-block" data-edit-start={start}
+                    aria-label={`Edit block at line ${start + 1}`} title="Edit block"
+                    onClick={() => startBlockEdit(start, end)}><Icon name="edit" /></button>}
                 </div>
-              </div>
-            }
-            const editable = previewEditable && start !== undefined && end !== undefined
-            return <div className="qz-note-block" key={index}>
-              <div className={editable ? 'qz-note-block-content' : undefined}
-                onClick={editable ? event => {
-                  if (event.target instanceof Element && !event.target.closest('a, button, input, summary')
-                    && !window.getSelection()?.toString()) startBlockEdit(start, end)
-                } : undefined}
-                dangerouslySetInnerHTML={{ __html: html }} />
-              {editable && <button type="button" className="qz-button qz-note-edit-block" data-edit-start={start}
-                aria-label={`Edit block at line ${start + 1}`} title="Edit block"
-                onClick={() => startBlockEdit(start, end)}><Icon name="edit" /></button>}
+              })}
             </div>
-          })}
+            : <>
+              {find && <div className={columnClass}>
+                <FindBar text={doc.text} textarea={rawRef} canReplace={!readOnly} initialQuery={find.initial}
+                  focusToken={find.token} onReplace={editText} onClose={() => setFind(null)} />
+              </div>}
+              <label className={`qz-field qz-note-source ${columnClass}`}>Note Markdown
+                <textarea ref={element => { rawRef.current = element; rawSuggest.ref(element) }} autoFocus={focusEditor}
+                  className="qz-input qz-note-text" spellCheck={false} value={doc.text}
+                  readOnly={readOnly} {...rawSuggest.textareaProps}
+                  onChange={event => editText(event.target.value)}
+                  onKeyDown={event => { rawSuggest.onKeyDown(event) }}
+                  onBlur={event => {
+                    rawSuggest.close()
+                    if (!readOnly && event.relatedTarget !== reloadButton.current && !inDialog(event.relatedTarget)
+                      && !(event.relatedTarget instanceof Element && event.relatedTarget.closest('.qz-find-bar'))) onSave()
+                  }} />
+              </label>
+              {rawSuggest.popup && <SuggestPopup {...rawSuggest.popup} />}
+            </>)}
+          {doc && (backlinkFailure || !!backlinks?.notes.length) && (
+            <section className="qz-note-backlinks" aria-label="Backlinks">
+              <h3>Backlinks</h3>
+              <ErrorLine failure={backlinkFailure} />
+              {backlinks && <ul>
+                {backlinks.notes.map(note => <li key={note.path}>
+                  <button type="button" className="qz-wikilink" title={note.path} onClick={() => onOpen(note.path)}>
+                    {note.title}
+                  </button>
+                </li>)}
+              </ul>}
+              {backlinks?.truncated && <p className="qz-muted">Only the first {backlinks.notes.length} backlinks are shown.</p>}
+            </section>
+          )}
         </div>
-        : <label className={`qz-field qz-note-source ${columnClass}`}>Note Markdown
-          <textarea autoFocus={focusEditor} className="qz-input qz-note-text" spellCheck={false} value={doc.text}
-            readOnly={readOnly} onChange={event => editText(event.target.value)}
-            onBlur={event => { if (!readOnly && event.relatedTarget !== reloadButton.current && !inDialog(event.relatedTarget)) onSave() }} />
-        </label>)}
-      {doc && (backlinkFailure || !!backlinks?.notes.length) && (
-        <section className="qz-note-backlinks" aria-label="Backlinks">
-          <h3>Backlinks</h3>
-          <ErrorLine failure={backlinkFailure} />
-          {backlinks && <ul>
-            {backlinks.notes.map(note => <li key={note.path}>
-              <button type="button" className="qz-wikilink" title={note.path} onClick={() => onOpen(note.path)}>
-                {note.title}
-              </button>
-            </li>)}
-          </ul>}
-          {backlinks?.truncated && <p className="qz-muted">Only the first {backlinks.notes.length} backlinks are shown.</p>}
-        </section>
-      )}
+        {historyOpen && doc && <HistoryPanel api={api} workspaceId={workspaceId} path={path}
+          currentContent={documentContent(doc)} currentHash={doc.source.hash} hasDraft={hasDraft} writeProblem={writeProblem}
+          onRestored={afterRestore} onConflict={() => setDiskChanged(true)}
+          onClose={() => { setHistoryOpen(false); historyButton.current?.focus() }} />}
+      </div>
     </section>
   )
 }

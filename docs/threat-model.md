@@ -1,7 +1,7 @@
 # Threat model
 
-The summary, residual risks and sections 10 and 11 describe the shared index,
-current file writes and the Chat tab. Section 3 describes the Notes preview.
+The summary, residual risks and sections 10 to 12 describe the shared index,
+current file writes, the Chat tab and note history. Section 3 describes the Notes preview.
 Sections 4–6, 8 and 9 cover removed features and are kept for the record. Historical note
 write details in section 2 are background, not a substitute for the current
 companion mutation implementation.
@@ -16,6 +16,7 @@ companion mutation implementation.
 | T4 | **Shared-folder writes.** Quartizo and Kiro Notes both write a folder and one silently overwrites the other | Quartizo validates source hashes and exact mutation targets; native Notes needs the upstream content-hash save guard; derived indexing remains separate from durable migration state ([§10](#10-kiro-notes-companion)) | Focused mutation tests and the native dirty-buffer scenario; read-only scans retain vault snapshot tests |
 | T5 | **Hostile or damaged Markdown/YAML** exhausts the parser or makes the index lie | 2 MiB per note, 64 KiB / 8,192 events / 64 levels of frontmatter, safe node composition without object construction, anchors/aliases/custom tags refused; checkboxes found by a line rule (no Markdown parser); scan entry/note/depth limits; ruamel.yaml vendored at a pinned version and refused from anywhere else ([§10](#10-kiro-notes-companion)) | `test_companion.py`, `test_vendor.py` |
 | T6 | **Untrusted text in the page.** Note content runs script or fetches external resources | Titles, paths and checkbox labels render as React text. Notes preview escapes raw HTML, restricts links and replaces images with text ([§3](#3-untrusted-markdown)) | Markdown preview tests and browser regressions |
+| T7 | **Note history is a second copy of note contents.** Versions outlive the file, leak across workspaces, or a restore overwrites newer text | Owner-only routes; `history.sqlite3` in the private app data folder (0600); deleted with the workspace, with **Show in Quartizo** off, or with **Keep note history** off; content reads checked against a version row of the same workspace and path; restores are hash-checked writes through `CompanionWriter` (409 `conflict`); bounded by size, age and a per-workspace cap ([§12](#12-note-history)) | `tests/backend/test_history.py` |
 
 ## Residual risks
 
@@ -28,6 +29,7 @@ companion mutation implementation.
 7. **Index freshness.** Filesystem events are batched. Views can show older data until a queued update or reconciliation finishes ([§10](#10-kiro-notes-companion)).
 8. **Line-rule drift.** The TODO rules copy Kiro Notes 0.10.0rc4; if a later Kiro Notes renders checkboxes differently, the lists can disagree until Quartizo follows.
 9. **Chat shares workspace details and relies on KiroCrew.** The Chat tab holds the `/api/chat` grant and shares a Workspace's folder path and board columns with the agent and its model provider. Approvals are KiroCrew's, and some commands run without asking ([§11](#11-chat-tab)).
+10. **History keeps deleted text for up to 30 days.** Deleting a note, or text in it, leaves a copy in `history.sqlite3` until it ages out, the cap drops it, or the owner turns **Keep note history** off or removes the folder ([§12](#12-note-history)).
 
 ## Assets and actors
 
@@ -548,3 +550,51 @@ own for chat. Design: [ADR 0001](adr/0001-embed-kirocrew-chat-per-workspace.md).
 **Residual.** Quartizo shares what it says it shares, but cannot control what
 the agent does with it or which commands KiroCrew lets run. Treat a Conversation
 as giving the agent the access you gave it in KiroCrew.
+
+## 12. Note history
+
+`backend/history.py` keeps recent versions of every note in
+`<data>/history.sqlite3`, beside `quartizo.sqlite3`, so a change can be reviewed
+and undone. This is a **second copy of note contents** outside the folders.
+
+- **Same owner, same boundary.** The file is created in the app data folder
+  (`0700`) with mode `0600` (its WAL side files rely on the folder's mode). Every history route is signed and
+  dashboard-owner-only like the rest of the API. The notes helper writes to it
+  as the same OS user; it never creates the store, and gives up after 2 s if it
+  is locked.
+- **Deleted with the workspace.** Removing a folder, turning off **Show in
+  Quartizo**, or turning off **Keep note history** deletes that workspace's
+  versions and turns, then every blob no version references. With the switch
+  off nothing is recorded for the folder, by the backend or the helper.
+- **Bounded.** Notes over 1 MiB get a version row (hash and size) and no
+  content. A version is dropped 30 days after the version that replaced it;
+  the latest version of every path is always kept. Each workspace is capped at
+  250 MB of compressed content, oldest non-latest versions first.
+- **Content reads are scoped by workspace and path.**
+  `GET .../history/content` returns bytes only when a version row of *this*
+  workspace and *this* path has that hash (as `hash` or `prev_hash`). Blobs are
+  shared by hash across workspaces, so a hash learned elsewhere cannot read
+  another workspace's note. The content is decompressed and its SHA-256
+  checked before it is returned.
+- **Restores never overwrite blindly.** A restore writes through
+  `CompanionWriter` with the hash the page last saw (409 `conflict`
+  otherwise). Restoring a deleted note uses no-clobber creation. Undoing a
+  created note is a hash-checked delete: fd-relative, no symlink followed, the
+  hash rechecked right before `unlink`, which removes the directory entry
+  itself, never a link target. The same check-to-replace race as other
+  writes remains (§10).
+- **Agent text is data.** Summaries are stored and shown as plain text: control
+  characters removed, one line, at most 80 characters. Turn IDs are random
+  128-bit values; a turn ID passed by the helper that is not a turn of that
+  workspace is dropped. Ending a turn only relabels versions the index already
+  recorded in that turn; a path list from the page cannot create versions or
+  touch another workspace.
+- **Attribution is a hint, not proof.** `during-agent` means "seen on disk
+  while a turn was open", which can include the owner's own edits in another
+  app. It is never shown as the agent's work.
+- **Failures do not cost a save.** A history error is logged without paths and
+  counted (`historyErrors` in status). The note write or index update goes on.
+
+**Residual.** History can hold text the owner deleted from a note for up to 30
+days. Anything running as the owner can read `history.sqlite3`, as it can read
+the notes themselves.

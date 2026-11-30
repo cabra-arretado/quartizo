@@ -294,3 +294,119 @@ the upstream merge. Verify the fixed installed Notes editor with a
 disposable vault, including a timestamp-preserving external edit before a
 dirty buffer autosaves. The expected result is a conflict that preserves
 the external bytes until the user resolves it.
+
+## Wikilinks
+
+Quartizo reads `[[target]]` and `[[target|alias]]` in Markdown prose. The
+preview (`ui/src/wikilinks.ts`) and the index (`backend/mdsource.py`) use the
+same pattern and the same Markdown parser rules, and `backend/note_links.py`
+resolves targets exactly as `makeWikilinkResolver` does. The shared cases in
+`tests/fixtures/wikilinks.json` run in both test suites.
+
+Syntax:
+
+- The target ends at the first `|`. It may not contain `|`, `[`, `]` or a line
+  break. The alias is everything after that `|` up to `]]`, and may contain
+  anything but `]` and a line break (so `[[a|b|c]]` shows `b|c`). Each part is
+  at most 256 UTF-16 code units; a longer one is not a link.
+- The preview shows the alias, trimmed. With no alias, or an empty one, it
+  shows the target as typed, or the note's title when the target is a path.
+- Links in code spans, fenced and indented code, Markdown link labels and
+  frontmatter are not links. In a table cell, write the alias pipe as `\|`
+  (`[[target\|alias]]`), because a bare `|` ends the cell.
+- The index stores lookup keys for targets only; aliases never affect
+  resolution or backlinks.
+
+Resolution order:
+
+1. The target is trimmed. It is a path when it contains `/` or ends in `.md`
+   (any case); otherwise it is a name. A leading `/` and a trailing `.md` are
+   dropped, and comparison ignores case. Empty, `.` and `..` segments resolve
+   to nothing.
+2. A path matches a note's workspace path, and never falls back to a name.
+3. A name matches a note's title: its first `# ` heading outside fences, or its
+   file stem when it has none.
+4. Only when no title matches, a name matches a file stem.
+5. A path, title or stem shared by two notes resolves to nothing. A shared title
+   also hides any stem with the same name.
+
+Kiro Notes resolves names by frontmatter `title`, else the file name. A link
+can therefore resolve differently in the two apps when a note's first heading
+and its frontmatter `title` differ. Quartizo keeps its own order so existing
+links keep resolving the same way.
+
+When a note moves, `note_links.plan_link_rewrites` keeps links working: a path
+link to the moved note gets the new path (without `.md`, unless the note is at
+the workspace root where that would make it a name); a title or stem link is
+kept while it still resolves to the same note, else replaced by that note's
+path. This also covers links to other notes that the move makes ambiguous. Only
+the target text changes; the alias, the spaces around the target and links in
+code stay as they are. The moved note's links to itself are planned too.
+
+## Tags
+
+Quartizo reads tags with native Kiro Notes' rules, so both apps list the same
+tags for a note. The rules mirror `md_notebook/notes.py` in KiroCrew 0.14.0rc3
+(`TAG_RE`, `_tag_end`, `mask_code`, `extract_tags`, `parse_frontmatter` and
+`parse_note`; the same code is in 0.13.0rc3). They are not the TODO rules
+above, which follow Kiro Notes' Preview. Re-check them on each KiroCrew upgrade
+by running `~/.kiro/crew-venv-current/bin/python scripts/gen_tags_fixture.py`
+and the tests: the fixture `tests/fixtures/tags.json` holds Kiro Notes' own
+output.
+
+1. Frontmatter is Kiro Notes' block: `---` and a line break at the very start
+   of the file (no byte order mark, no spaces after `---`), up to the first
+   later line that is `---` plus optional spaces or tabs. `---` directly
+   followed by `---` is not frontmatter, so both lines are body. Without such a
+   block, the whole file is body, even when it starts with an unclosed `---`.
+2. Frontmatter `tags:` counts only when it is a YAML list. Any other value
+   (`tags: a, b`, a mapping, null) gives no frontmatter tags. Each item is read
+   the way PyYAML's `safe_load` reads it (YAML 1.1), turned into a string with
+   Python's `str()` and NFC-normalized: `yes` is `True`, `010` is `8`, `null`
+   is `None`, a date is `2026-01-01`, a nested list is `['a', 'b']`.
+3. Inline tags come from the body after code is blanked with two simple
+   patterns: ```` ``` ```` to the next ```` ``` ```` (or the end), then a
+   backtick span on one line. `~~~` fences, indented code and links are not
+   blanked. The text is then NFC-normalized.
+4. A tag is `#` after the start of a line, whitespace or `(`, then a letter or
+   digit in any script, then letters, digits, combining marks, `_`, `/` and
+   `-`. Combining marks keep `#हिन्दी` and vowel-pointed Hebrew whole.
+5. The result is unique tags in first-seen order, frontmatter first. Tags are
+   case-sensitive (`#Tag` and `#tag` are two tags).
+
+Points to note:
+
+- `#1` and `#2026` are tags.
+- A line starting `#tag` is a tag, not a heading. `# Heading` is neither.
+- `a#b`, `http://x#frag`, `*#x*` and `\#x` hold no tag; `(#x)` does.
+- A tag inside a link label (`[see #x](…)`) counts, because Kiro Notes doesn't
+  mask links.
+- A tag stops at punctuation (`#tag.` is `tag`) and at a zero-width space.
+
+Limits Kiro Notes does not have: the index keeps at most 64 tags per note
+(diagnostic `tag_limit`) and drops tags longer than 128 characters (code
+points, after NFC).
+
+Where the index can differ from Kiro Notes (`backend/mdsource.py` `_tags`):
+
+- Frontmatter Quartizo refuses (a duplicate key, anchors, custom tags, non-string
+  keys, over 64 KiB; see the metadata contract) gives no frontmatter tags. Kiro
+  Notes may still read them, for example the last of two `tags:` keys.
+- Quartizo's own frontmatter reading must end at the same place as Kiro Notes'
+  block; when it doesn't (lines ending in a bare carriage return), there are no
+  frontmatter tags.
+- Where Kiro Notes fails the whole note read (an invalid date such as
+  `2026-13-01`, `!!int x` or a huge integer in `tags:`), Quartizo lists the
+  inline tags only. A plain `<<` or `=` item makes PyYAML reject the
+  frontmatter, and both then give no frontmatter tags, but Quartizo checks for
+  them only inside `tags:`.
+- A lenient `!!binary` item can give an empty tag, as in Kiro Notes.
+
+The preview (`ui/src/tags.ts`) renders inline tags as
+`<button type="button" class="qz-tag" data-tag="…">`, a `<span>` with the same
+class inside a link, and leaves tags over 128 characters as text. It reads
+Markdown structure, so it differs from the index where markdown-it does:
+`~~~` fences and indented code have no chips, and a tag right after a
+blockquote marker or table pipe (`>#x`, `|#x|`) gets one, because the inline
+text starts there. `extractTags` in the same file gives exactly Kiro Notes'
+inline tags for a body.

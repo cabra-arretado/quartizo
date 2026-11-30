@@ -46,6 +46,21 @@ class WriteTests(unittest.TestCase):
             fn(*args)
         self.assertEqual(ctx.exception.code, code)
 
+    def test_saving_identical_content_does_not_rewrite_the_file(self):
+        data = self.ticket()
+        target = self.vault / "ticket.md"
+        os.utime(target, ns=(1_000_000_000, 1_000_000_000))
+        before = target.stat()
+        result = self.writer.save_note(self.ws, self.body(content=data.decode()))
+        after = target.stat()
+        self.assertEqual((after.st_ino, after.st_mtime_ns), (before.st_ino, before.st_mtime_ns))
+        self.assertEqual(target.read_bytes(), data)
+        self.assertEqual(result["hash"], writes.digest(data))
+        self.assertEqual(result["path"], "ticket.md")
+        self.assertEqual([p.name for p in self.vault.iterdir()], ["ticket.md"])
+        # The expected hash is still enforced for a no-op save.
+        self.refuse("conflict", self.writer.save_note, self.ws, {"path": "ticket.md", "expectedHash": "0" * 64, "content": data.decode()})
+
     def test_missing_folder_does_not_block_writes_in_other_folders(self):
         gone = self.root / "gone"
         gone.mkdir()
@@ -492,6 +507,29 @@ class WriteTests(unittest.TestCase):
         parsed = mdsource.parse_note("ticket.md", changed)
         self.assertEqual(parsed.order, "1" * 32)
         self.assertFalse(parsed.diagnostics)
+
+    def test_patch_scalar_keeps_its_quoting_rules_through_frontmatter_patch(self):
+        base = '---\nid: "{}"\ntype: ticket\nstatus: {} # c\norder: {}\r\n---\n# T\n'.replace("\r", "")
+        cases = [
+            # (status as written, order as written, key, value, expected replacement)
+            ("ready", "a" * 32, "status", "done", "status: done # c"),
+            ("ready", "a" * 32, "status", "qa_check", 'status: "qa_check" # c'),  # custom IDs quoted
+            ("ready", "a" * 32, "status", "yes", 'status: "yes" # c'),
+            ("'ready'", "a" * 32, "status", "qa_check", "status: 'qa_check' # c"),  # style kept
+            ('"ready"', "a" * 32, "status", "done", 'status: "done" # c'),
+            ("ready", "a" * 32, "order", "0" * 31 + "a", f'order: "{"0" * 31}a"'),  # ranks always quoted
+            ("ready", "'" + "7" * 32 + "'", "order", "8" * 32, f"order: '{'8' * 32}'"),
+        ]
+        for status, order, key, value, line in cases:
+            with self.subTest(status=status, key=key, value=value):
+                data = base.format("a" * 32, status, order).encode()
+                changed = writes.patch_scalar("t.md", data, key, value)
+                old_line = next(x for x in data.decode().splitlines() if x.startswith(f"{key}:"))
+                self.assertEqual(changed, data.replace(old_line.encode(), line.encode()))
+        ticket = base.format("a" * 32, "ready", "a" * 32).encode()
+        self.refuse("bad_value", writes.patch_scalar, "t.md", ticket, "status", "Not Valid")
+        self.refuse("unsupported_scalar", writes.patch_scalar, "t.md", ticket.replace(
+            b"type: ticket\n", b"type: ticket\nother: 5\n"), "other", "five")
 
     def test_read_only_note_and_companion_disabled_refused(self):
         self.ticket()

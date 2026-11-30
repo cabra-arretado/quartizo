@@ -2,7 +2,7 @@ import type { AppApi } from '@kirocrew/app-sdk'
 import { useRef, useState } from 'react'
 import { type ApiFailure, saveNote, toFailure, withTimeout } from './companionApi'
 import type { NoteLocation } from './noteNav'
-import { type NoteDocument, documentContent, openDocument } from './notesModel'
+import { type NoteDocument, isDirty, openDocument, pendingContent } from './notesModel'
 
 export interface NoteEdits {
   draft?: NoteDocument
@@ -13,7 +13,7 @@ export interface NoteEdits {
 }
 
 function dirty(draft: NoteDocument | undefined) {
-  return draft && (draft.conflict || documentContent(draft) !== draft.source.content) ? draft : undefined
+  return isDirty(draft) ? draft : undefined
 }
 
 export function noteKey(note: NoteLocation): string {
@@ -67,8 +67,8 @@ export function useNoteEdits(api: AppApi, onSaved: () => void) {
       let snapshot: NoteDocument | undefined
       while ((snapshot = queue.next)) {
         queue.next = undefined
-        const content = documentContent(snapshot)
-        if (content === snapshot.source.content) continue
+        const content = pendingContent(snapshot)
+        if (content === null) continue
         const result = await withTimeout(saveNote(api, location.workspaceId, location.path, content, snapshot.source.hash))
         const saved = openDocument({ ...result, content })
         // The next write must use the hash returned by the preceding write.

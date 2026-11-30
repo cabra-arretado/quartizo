@@ -1,0 +1,451 @@
+{
+  "kiroCrewVersion": "0.14.0rc3",
+  "cases": [
+    {
+      "name": "devanagari",
+      "text": "Notes about #हिन्दी and more\n",
+      "tags": [
+        "हिन्दी"
+      ],
+      "inlineTags": [
+        "हिन्दी"
+      ]
+    },
+    {
+      "name": "vowel-pointed hebrew",
+      "text": "#שָׁלוֹם text\n",
+      "tags": [
+        "שָׁלוֹם"
+      ],
+      "inlineTags": [
+        "שָׁלוֹם"
+      ]
+    },
+    {
+      "name": "pointed arabic",
+      "text": "Say #مَرْحَبًا\n",
+      "tags": [
+        "مَرْحَبًا"
+      ],
+      "inlineTags": [
+        "مَرْحَبًا"
+      ]
+    },
+    {
+      "name": "thai",
+      "text": "#ภาษาไทย\n",
+      "tags": [
+        "ภาษาไทย"
+      ],
+      "inlineTags": [
+        "ภาษาไทย"
+      ]
+    },
+    {
+      "name": "decomposed accent merges with composed",
+      "text": "#café and #café\n",
+      "tags": [
+        "café"
+      ],
+      "inlineTags": [
+        "café"
+      ]
+    },
+    {
+      "name": "digit",
+      "text": "#1 first\n",
+      "tags": [
+        "1"
+      ],
+      "inlineTags": [
+        "1"
+      ]
+    },
+    {
+      "name": "year",
+      "text": "Plan #2026\n",
+      "tags": [
+        "2026"
+      ],
+      "inlineTags": [
+        "2026"
+      ]
+    },
+    {
+      "name": "parenthesis",
+      "text": "(#x)\n",
+      "tags": [
+        "x"
+      ],
+      "inlineTags": [
+        "x"
+      ]
+    },
+    {
+      "name": "tags inside parentheses",
+      "text": "x #a(#b) c\n",
+      "tags": [
+        "a",
+        "b"
+      ],
+      "inlineTags": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "mid-word",
+      "text": "a#b\n",
+      "tags": [],
+      "inlineTags": []
+    },
+    {
+      "name": "url fragment",
+      "text": "see http://x#frag\n",
+      "tags": [],
+      "inlineTags": []
+    },
+    {
+      "name": "heading",
+      "text": "# Heading\n",
+      "tags": [],
+      "inlineTags": []
+    },
+    {
+      "name": "tag at line start",
+      "text": "#tag at start\n",
+      "tags": [
+        "tag"
+      ],
+      "inlineTags": [
+        "tag"
+      ]
+    },
+    {
+      "name": "heading text holds a tag",
+      "text": "## Plan #roadmap\n",
+      "tags": [
+        "roadmap"
+      ],
+      "inlineTags": [
+        "roadmap"
+      ]
+    },
+    {
+      "name": "tag in fence",
+      "text": "```\n#infence\n```\n#after\n",
+      "tags": [
+        "after"
+      ],
+      "inlineTags": [
+        "after"
+      ]
+    },
+    {
+      "name": "tag in unclosed fence",
+      "text": "#before\n```\n#infence\n",
+      "tags": [
+        "before"
+      ],
+      "inlineTags": [
+        "before"
+      ]
+    },
+    {
+      "name": "tag in inline code",
+      "text": "use `#code` and #real\n",
+      "tags": [
+        "real"
+      ],
+      "inlineTags": [
+        "real"
+      ]
+    },
+    {
+      "name": "tag in tilde fence",
+      "text": "~~~\n#tilde\n~~~\n",
+      "tags": [
+        "tilde"
+      ],
+      "inlineTags": [
+        "tilde"
+      ]
+    },
+    {
+      "name": "tag in indented code",
+      "text": "Text\n\n    #indented\n",
+      "tags": [
+        "indented"
+      ],
+      "inlineTags": [
+        "indented"
+      ]
+    },
+    {
+      "name": "non-list frontmatter tags",
+      "text": "---\ntags: a, b\n---\n#body\n",
+      "tags": [
+        "body"
+      ],
+      "inlineTags": [
+        "body"
+      ]
+    },
+    {
+      "name": "list frontmatter tags",
+      "text": "---\ntags:\n  - alpha\n  - beta\n---\nText\n",
+      "tags": [
+        "alpha",
+        "beta"
+      ],
+      "inlineTags": []
+    },
+    {
+      "name": "flow list frontmatter tags",
+      "text": "---\ntitle: T\ntags: [x, y]\n---\n",
+      "tags": [
+        "x",
+        "y"
+      ],
+      "inlineTags": []
+    },
+    {
+      "name": "frontmatter tag repeated inline",
+      "text": "---\ntags: [x]\n---\n#y #x\n",
+      "tags": [
+        "x",
+        "y"
+      ],
+      "inlineTags": [
+        "y",
+        "x"
+      ]
+    },
+    {
+      "name": "frontmatter tags are NFC-normalized",
+      "text": "---\ntags: [café]\n---\n#café\n",
+      "tags": [
+        "café"
+      ],
+      "inlineTags": [
+        "café"
+      ]
+    },
+    {
+      "name": "frontmatter scalars are str()-ed",
+      "text": "---\ntags: [yes, 010, 1.5, 1e3, 2026-01-01, null, 'q', 7]\n---\n",
+      "tags": [
+        "True",
+        "8",
+        "1.5",
+        "1e3",
+        "2026-01-01",
+        "None",
+        "q",
+        "7"
+      ],
+      "inlineTags": []
+    },
+    {
+      "name": "frontmatter nested list item",
+      "text": "---\ntags: [[a, b], c]\n---\n",
+      "tags": [
+        "['a', 'b']",
+        "c"
+      ],
+      "inlineTags": []
+    },
+    {
+      "name": "frontmatter tags null",
+      "text": "---\ntags:\n---\n#x\n",
+      "tags": [
+        "x"
+      ],
+      "inlineTags": [
+        "x"
+      ]
+    },
+    {
+      "name": "frontmatter duplicate items",
+      "text": "---\ntags: [a, a, b]\n---\n#a\n",
+      "tags": [
+        "a",
+        "b"
+      ],
+      "inlineTags": [
+        "a"
+      ]
+    },
+    {
+      "name": "invalid frontmatter yaml",
+      "text": "---\ntags: [a\n---\n#b\n",
+      "tags": [
+        "b"
+      ],
+      "inlineTags": [
+        "b"
+      ]
+    },
+    {
+      "name": "unclosed frontmatter",
+      "text": "---\ntags: [a]\n#x\n",
+      "tags": [
+        "x"
+      ],
+      "inlineTags": [
+        "x"
+      ]
+    },
+    {
+      "name": "empty frontmatter block is body",
+      "text": "---\n---\n#x\n",
+      "tags": [
+        "x"
+      ],
+      "inlineTags": [
+        "x"
+      ]
+    },
+    {
+      "name": "slash dash underscore",
+      "text": "#a/b-c_d\n",
+      "tags": [
+        "a/b-c_d"
+      ],
+      "inlineTags": [
+        "a/b-c_d"
+      ]
+    },
+    {
+      "name": "underscore cannot start a tag",
+      "text": "#_x #-y\n",
+      "tags": [],
+      "inlineTags": []
+    },
+    {
+      "name": "trailing punctuation",
+      "text": "#tag. and #two, #three!\n",
+      "tags": [
+        "tag",
+        "two",
+        "three"
+      ],
+      "inlineTags": [
+        "tag",
+        "two",
+        "three"
+      ]
+    },
+    {
+      "name": "hash after a tag",
+      "text": "#tag#second\n",
+      "tags": [
+        "tag"
+      ],
+      "inlineTags": [
+        "tag"
+      ]
+    },
+    {
+      "name": "zero-width space ends a tag",
+      "text": "#a​b\n",
+      "tags": [
+        "a"
+      ],
+      "inlineTags": [
+        "a"
+      ]
+    },
+    {
+      "name": "case-sensitive",
+      "text": "#Tag #tag\n",
+      "tags": [
+        "Tag",
+        "tag"
+      ],
+      "inlineTags": [
+        "Tag",
+        "tag"
+      ]
+    },
+    {
+      "name": "link label",
+      "text": "[see #x](u)\n",
+      "tags": [
+        "x"
+      ],
+      "inlineTags": [
+        "x"
+      ]
+    },
+    {
+      "name": "escaped hash",
+      "text": "\\#escaped\n",
+      "tags": [],
+      "inlineTags": []
+    },
+    {
+      "name": "emphasis before hash",
+      "text": "*#x* and _#y_\n",
+      "tags": [],
+      "inlineTags": []
+    },
+    {
+      "name": "blockquote marker before hash",
+      "text": ">#quoted\n",
+      "tags": [],
+      "inlineTags": []
+    },
+    {
+      "name": "blockquote with space",
+      "text": "> #quoted\n",
+      "tags": [
+        "quoted"
+      ],
+      "inlineTags": [
+        "quoted"
+      ]
+    },
+    {
+      "name": "table cell without space",
+      "text": "|#cell|\n|-|\n",
+      "tags": [],
+      "inlineTags": []
+    },
+    {
+      "name": "table cell with space",
+      "text": "| #cell |\n|---|\n",
+      "tags": [
+        "cell"
+      ],
+      "inlineTags": [
+        "cell"
+      ]
+    },
+    {
+      "name": "byte order mark",
+      "text": "﻿#tag\n",
+      "tags": [],
+      "inlineTags": []
+    },
+    {
+      "name": "crlf",
+      "text": "---\r\ntags: [c]\r\n---\r\n#a\r\n#b\r\n",
+      "tags": [
+        "c",
+        "a",
+        "b"
+      ],
+      "inlineTags": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "empty",
+      "text": "",
+      "tags": [],
+      "inlineTags": []
+    }
+  ]
+}

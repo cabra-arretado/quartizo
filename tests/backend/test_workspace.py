@@ -128,6 +128,7 @@ class RegistrationTests(TmpTree):
         self.assertRegex(ws.uid, r"^[0-9a-f]{32}$")
         data = ws.to_json()
         self.assertEqual(data.pop("columnsVersion"), 0)
+        self.assertIs(data.pop("keepHistory"), True)
         self.assertEqual([c["id"] for c in data.pop("columns")], ["backlog", "ready", "in_progress", "review", "done"])
         self.assertEqual(data, {"id": ws.id, "uid": ws.uid, "name": ws.name, "path": ws.path, "companion": False})
         self.registry.unregister(ws.id)

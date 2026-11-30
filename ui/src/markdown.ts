@@ -9,6 +9,7 @@ import python from 'highlight.js/lib/languages/python'
 import bash from 'highlight.js/lib/languages/bash'
 import yaml from 'highlight.js/lib/languages/yaml'
 import sql from 'highlight.js/lib/languages/sql'
+import { installTags } from './tags'
 import { installWikilinks, type WikilinkResolver } from './wikilinks'
 
 // Notes may come from a Bot or synced folder. Keep raw HTML disabled and
@@ -26,6 +27,8 @@ const markdown = new MarkdownIt({ html: false, highlight: (code, language) => {
     : ''
 } })
 installWikilinks(markdown)
+// After wikilinks, so `#` inside `[[...]]` stays part of the link.
+installTags(markdown)
 markdown.validateLink = url => /^(https?:\/\/|mailto:)/i.test(url)
 markdown.renderer.rules.image = (tokens, index) => {
   const alt = markdown.utils.escapeHtml(tokens[index].content || 'image')

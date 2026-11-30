@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **Note history.** Quartizo keeps recent versions of each note (30 days, 250 MB
+  per folder, notes over 1 MiB without content) and shows who made each: you,
+  the Notes agent, a restore, or another program. The Notes **History** panel
+  shows a diff and restores a version. **Keep note history** in Settings is per
+  folder; turning it off deletes that folder's history. A failure never blocks a
+  save.
+- **Review the agent's changes.** After a Chat turn, a strip lists the notes the
+  Notes agent changed. **Review** shows a diff and lint findings per note and can
+  undo one note or all of them.
+- **Move or rename a note** and update the wikilinks that point to it, with a
+  preview. Wikilinks accept aliases, `[[note|shown text]]`.
+- The Notes agent has precise commands: replace, append, set or unset a
+  property, create, move, links and lint, each with a short summary.
+- **Editor:** `[[` suggests notes, `#` suggests tags, `/` opens an insert menu,
+  find and replace, a **Properties** pane for frontmatter, and Rendered/Raw keeps
+  your position. Tags (Kiro Notes rules) show as chips in the preview and filter
+  the sidebar.
+- Opening, editing a block, toggling a task or saving unchanged content never
+  changes bytes you did not edit, and an unchanged save does not touch the file.
 - New **Chat** tab, now the first tab and where Quartizo opens. Chat with the
   Notes agent in the selected Workspace. Each Workspace keeps its own
   Conversation and unsent text, and the Conversation is remembered across

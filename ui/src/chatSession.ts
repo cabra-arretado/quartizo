@@ -19,6 +19,8 @@ const SLOTS_PATH = '/api/chat/slots'
 const SEND_PATH = '/api/chat?ws=1'
 /** Pending note context older than this (seconds) is dropped by KiroCrew instead of surprising a later message. */
 const NOTE_CONTEXT_MAX_AGE = 86400
+/** A turn line is useless once the backend closes the turn (30 minutes), so it expires sooner than a note. */
+const TURN_CONTEXT_MAX_AGE = 1800
 
 // --- Conversation names ---------------------------------------------------------------------
 
@@ -142,6 +144,13 @@ export function noteContext(absolutePath: string): string {
   return `The person is referring to this note: ${q(absolutePath)}`
 }
 
+/** Hidden context naming the Quartizo turn, so the Notes agent can pass `--turn` to the notes helper. */
+export function turnContext(turnId: string): string {
+  return `Quartizo turn: ${turnId}`
+}
+
+const TURN_ID_RE = /^[0-9a-f]{32}$/
+
 /** Short deterministic non-crypto digest: two FNV-1a variants plus the length, base36, at most 64 characters. */
 export function contextDigest(text: string): string {
   let a = 0x811c9dc5
@@ -203,16 +212,22 @@ export interface SendMessageOptions {
   note?: string
   message: string
   meta?: ChatEmbedSendMeta
+  /**
+   * Opens a Quartizo turn right before the send. A failure (or a malformed id) never blocks the
+   * message: the turn line is then left out of the context.
+   */
+  openTurn?: () => Promise<string>
 }
 
 /**
  * Check the Conversation exists, queue workspace context (only when its digest differs from
  * `lastContext`) and note context, then send. Any failing step throws before the message is sent:
  * without its context the agent would fall back to its default folder. Resolves to the workspace
- * context digest, for the caller to store as the next `lastContext`.
+ * context digest, for the caller to store as the next `lastContext`, and the turn id when
+ * `openTurn` opened one (the turn line itself is best effort).
  */
-export async function sendMessage(api: AppApi, opts: SendMessageOptions): Promise<{ context: string }> {
-  const { key, workspace, lastContext, note, message, meta } = opts
+export async function sendMessage(api: AppApi, opts: SendMessageOptions): Promise<{ context: string; turnId: string | null }> {
+  const { key, workspace, lastContext, note, message, meta, openTurn } = opts
   if (!isAnyConversationKey(key)) throw new Error(`refusing to use a key not named by Quartizo: ${JSON.stringify(key)}`)
   const slot = encodeURIComponent(key)
   // /api/chat recreates a missing slot, so confirm it exists first. A 404 here propagates as-is.
@@ -225,8 +240,19 @@ export async function sendMessage(api: AppApi, opts: SendMessageOptions): Promis
   const context = contextDigest(wsText)
   if (context !== lastContext) await queue(wsText)
   if (note) await queue(noteContext(note), NOTE_CONTEXT_MAX_AGE)
+  let turnId: string | null = null
+  if (openTurn) {
+    try {
+      const id = await openTurn()
+      if (typeof id === 'string' && TURN_ID_RE.test(id)) turnId = id
+    } catch {
+      /* the message goes out without a turn */
+    }
+    // Best effort too: without the line the agent's helper writes only count as "during the turn".
+    if (turnId) await queue(turnContext(turnId), TURN_CONTEXT_MAX_AGE).catch(() => {})
+  }
   await api.post(SEND_PATH, { message, slot: key, agent: NOTES_AGENT, ...(meta ? { meta } : {}) })
-  return { context }
+  return { context, turnId }
 }
 
 // --- Note paths -----------------------------------------------------------------------------

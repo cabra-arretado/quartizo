@@ -84,6 +84,22 @@ again when its digest changes. A failed attempt queues it again, because a
 restarted gateway forgets what an earlier one queued. A repeat is harmless. The note entry is queued only with the message it
 was handed off for, and the chip is cleared once that message is delivered.
 
+**Turns and review.** Around step 4 the page also tracks the Notes agent's turn
+for [note history](#note-history). Before the send it calls `POST turns` with
+the Conversation key and adds a hidden context entry `Quartizo turn: <id>`, so
+the agent can pass the ID to the notes helper (`--turn`). If that call fails the
+message is still sent, without attribution. When the turn stops, the page reads
+the transcript row's `meta.file_changes` paths (each checked again as a note path
+inside the Workspace), sends them to `POST turns/{id}/end`, which relabels the
+turn's `during-agent` versions of those paths as `agent`, and shows a strip under
+the transcript. **Review** opens a dialog with a line diff per note, lint
+findings, **Open in Notes**, and **Undo** per note or for all of the agent's
+changes (undo is a restore, so it is itself recorded and can be undone). Undo
+refuses a note that changed since the agent wrote it. The backend waits about
+10 s after a turn ends before it stops tagging disk changes as `during-agent`,
+and the page waits as long before loading the changes, so late writes are not
+lost.
+
 The page polls `GET /api/chat/slots/{key}?limit=1` every 5 s while Chat is
 visible. A Conversation that is running, stopping or waiting for approval
 disables **New chat**. A 404 clears the stored key and the next message starts
@@ -125,6 +141,23 @@ survive any normalizing editor, so it opens read-only with a notice.
 Revisit if highlighting becomes a requirement; the editor is one element in
 `NoteEditor`.
 
+**Editing aids** (all plain text, none touches the file until Save):
+
+- `[[` suggests notes by title or path (`suggest.ts`), `#` suggests tags from
+  the index, and `/` at a line start opens an insert menu (`insertMenu.ts`:
+  heading, task, table, code block, link to note, date and so on). They share one
+  popup (`SuggestPopup.tsx`, positioned from `textareaCaret.ts`). Inserted text
+  goes through `execCommand('insertText')` so native undo keeps working.
+- **Find and replace** (`FindBar.tsx`, `findReplace.ts`): match case, whole
+  word, replace one or all, as one undo step.
+- **Properties pane** (`PropertiesPane.tsx`): frontmatter as a table above the
+  Rendered view. Edits go straight to disk through `POST properties` with the
+  file's hash, so the pane is read-only while the note has an unsaved draft.
+  Only scalars and lists of scalars are editable; anything else says "Edit this
+  in Raw". A ticket's `id`, `type` and `order` are protected, and its status uses
+  the board's columns.
+- **Rendered/Raw** keeps your place (the first source line in view) when you switch.
+
 ## Markdown preview
 
 `markdown-it` 15.0.2 (its prebuilt minified ESM build, `markdown-it/browser`),
@@ -145,6 +178,14 @@ editor keeps the user's text and shows a notice with three choices:
   next Save with the hash now on disk (or re-creates a deleted note).
 
 Nothing is ever overwritten automatically (`editorDoc.ts`, tested).
+
+**Byte-for-byte.** Opening a note, editing one block, toggling a task, or saving
+unchanged content never alters bytes you did not edit (BOM, CRLF and trailing
+whitespace included), and an unchanged save does not touch the file; this is
+pinned by `ui/test/roundtrip.test.ts` (fixtures in
+`ui/test/fixtures/roundtrip/`) and
+`test_saving_identical_content_does_not_rewrite_the_file` in
+`tests/backend/test_companion_write.py`.
 Delete asks for confirmation inline, and a rename onto an existing note asks
 again before sending `overwrite` + `confirm`.
 
@@ -384,3 +425,74 @@ Native Kiro Notes can also attach those folders. See the
   The shared index stores outgoing link targets during each note update.
   A per-note read resolves backlinks against the same workspace and returns
   up to 200 source notes.
+- **Wikilink aliases.** `[[target|alias]]` links to `target` and shows `alias`;
+  the first `|` splits them. The resolution rules live in
+  [markdown-tickets-phase1.md](markdown-tickets-phase1.md) and are implemented
+  twice, in `backend/note_links.py` and `ui/src/wikilinks.ts`. Both test suites
+  run the same cases from `tests/fixtures/wikilinks.json`, so they cannot drift.
+- **Tags.** `mdsource.py` lists a note's tags by Kiro Notes' rules (frontmatter
+  `tags`, then inline `#tag` after code is blanked, unique, NFC). The index
+  stores them in `companion_notes.tags` (migration 11, `INDEX_VERSION` 7, so
+  existing rows are re-parsed on the next scan). `tests/fixtures/tags.json` is
+  generated from Kiro Notes' own parser by `scripts/gen_tags_fixture.py` (run by
+  hand with KiroCrew 0.14.0rc3's interpreter, never in tests); the index and the
+  preview rule in `ui/src/tags.ts` are both tested against it. The preview shows
+  tags as chips, and the Notes sidebar can filter by tag.
+- **Properties and lint.** `frontmatter_patch.py` reads and patches simple
+  frontmatter values by byte span, never reserializing, and refuses any result
+  that does not read back as intended; `patch_scalar` is built on it. It backs
+  `GET/POST /api/workspaces/{id}/properties` and the notes helper's
+  `set-property` and `unset-property`. `note_lint.py` checks one note or a
+  folder (invalid UTF-8, control characters, mixed endings, parser diagnostics,
+  unknown status, duplicate IDs, dead or ambiguous links, ignored checkboxes)
+  for `GET .../lint` and the helper's `lint`.
+- **Move and rename.** `POST .../notes/move` (`path`, `newPath`, optional
+  `expectedHash`, `updateLinks`) and `GET .../notes/move-preview` (what links
+  would change, and which notes would be skipped). The note is hard-linked at
+  the new path (no clobber, no symlink followed) and only then unlinked at the
+  old one, so bytes, mode and timestamps are kept. With `updateLinks`,
+  `plan_link_rewrites` edits only link targets: a path link to the moved note
+  becomes the new path; any other link is kept if it still resolves to the same
+  note, else it becomes that note's path (so a name the move made ambiguous gets
+  a path). Aliases, spacing and links in code are untouched. A linking note that
+  changed since planning is reported in `skipped` rather than overwritten. Every
+  write is a history row.
+
+## Note history
+
+`backend/history.py` keeps recent versions of every note in
+`data/history.sqlite3` (tables `blobs`, `versions`, `turns`), separate from
+`quartizo.sqlite3` so it can be deleted on its own. The files stay
+authoritative; history only stores what the index worker and `CompanionWriter`
+already hold. Blobs are zlib-compressed and keyed by SHA-256, so identical
+content is stored once.
+
+- **Sources.** `quartizo` (saves from the app), `restore`, `agent` (the notes
+  helper, or a turn's file written by the Notes agent), `during-agent` (a disk
+  change seen while a turn was open, until the page names the notes the agent
+  wrote), and `disk` (any other change the index sees). The first scan of a
+  folder records a hidden `baseline` that is never listed.
+- **Limits.** A note over 1 MiB gets a version row without content. A version is
+  kept 30 days from when it was replaced by a newer one, and the stored blobs of
+  a folder are capped at 250 MB; the oldest go first.
+- **Per folder.** `workspaces.keep_history` (migration 10, default on),
+  `PUT /api/workspaces/{id}/keep-history`. Turning it off deletes that folder's
+  history, and the switch applies only to folders shown in Quartizo. Removing a
+  folder also deletes its history.
+- **Never blocks a save.** A history failure is logged and counted;
+  `historyErrors` in `/api/status` shows the count. A disk change the backend sees
+  late for a path a turn lists is labeled `agent`.
+- **Endpoints** (under `/api/workspaces/{id}/`): `history?path=` (versions, newest
+  first, paged), `history/content?path=&hash=`, `history/restore` (written through
+  `CompanionWriter` with the hash guard, so it conflicts instead of overwriting),
+  `POST turns`, `POST turns/{id}/end`, `GET turns/{id}/changes`.
+- **Notes helper.** `quartizo_ticket.py` records its own writes through
+  `record_for_folder` in the app data dir, without creating the store, with
+  `--summary` (80 characters, shown in History) and `--turn` (from the chat
+  context). Its write commands are `replace`, `append`, `set-property`,
+  `unset-property`, `create` and `move`; reading commands include `links` and
+  `lint`. All are hash-guarded and keep the BOM and line endings.
+- **UI.** The Notes **History** panel lists versions with who made them, shows a
+  diff against the current note or the previous version (`lineDiff.ts`,
+  `DiffView.tsx`) and restores one. **Settings** has the per-folder
+  **Keep note history** switch. Threats are in [threat-model.md](threat-model.md).

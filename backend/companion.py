@@ -27,12 +27,13 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 import db
+import history
 from note_links import note_keys
 from note_watcher import FolderWatcher
 from workspace import ApiError, Registry, Workspace, open_dir_at, open_file_at, open_root, validate_relpath
 
 # Bump when parsing or the stored shape changes: older rows are then re-parsed.
-INDEX_VERSION = 6
+INDEX_VERSION = 7  # 7: tags and [[target|alias]] links
 NOTE_SUFFIX = ".md"
 MAX_SCAN_ENTRIES = 200_000
 MAX_NOTES = 50_000
@@ -98,6 +99,12 @@ class _Scan:
         self.cancelled = False
         self.snapshot: Snapshot = {}
         self.removed: set[str] = set()
+        # Note history: None decides from the workspace's own switch.
+        self.keep_history: bool | None = None
+        # history.History.generation() captured before keep_history was read;
+        # a forget() after that (the switch turned off mid-scan) drops later batches.
+        self.history_generation: int | None = None
+        self.history_items: list = []
 
     def progress(self) -> dict:
         return {"notes": self.notes, "startedAt": self.started_ms, "rebuild": self.rebuild}
@@ -125,6 +132,11 @@ class CompanionIndex:
         self._running: dict[str, _Scan] = {}
         self._last_finished: dict[str, float] = {}
         self._thread: threading.Thread | None = None
+        # history.History, set by the server. None records no note history.
+        self.history = None
+        # Workspaces whose every note history has seen in this process. Later
+        # full scans only send history the notes that changed.
+        self._history_baselined: set[str] = set()
 
     # ------------------------------------------------------------------
     # Worker
@@ -289,6 +301,11 @@ class CompanionIndex:
     def _process_job(self, watcher: FolderWatcher, tracked: _Tracking, job: _Job, scan: _Scan) -> None:
         ws = tracked.workspace
         try:
+            # Before reading the switch: the server stores "off" and then calls
+            # history.forget(), so either this read sees "off" or the forget
+            # bumps the generation and every batch of this job is dropped.
+            if self.history is not None:
+                scan.history_generation = self.history.generation(ws.uid)
             try:
                 current = self.registry.get(ws.id)
             except ApiError as err:
@@ -302,6 +319,7 @@ class CompanionIndex:
                     if self._tracking.get(ws.uid) is tracked:
                         self.cancel(ws.uid)
                 return
+            scan.keep_history = current.keep_history
             self._run_job(watcher, tracked, job, scan)
         except Exception as err:  # never let one workspace stop the worker
             if not scan.cancelled:
@@ -319,6 +337,8 @@ class CompanionIndex:
                 except Exception as failure:  # e.g. the database stayed locked, keep working
                     sys.stderr.write(f"quartizo: could not record a scan failure ({type(failure).__name__})\n")
         finally:
+            if self.history is not None:
+                self.history.maybe_prune()  # rate-limited, never raises
             with self._cv:
                 self._running.pop(ws.uid, None)
                 if self._tracking.get(ws.uid) is tracked and job.full:
@@ -342,6 +362,9 @@ class CompanionIndex:
             return
         if not job.full and job.paths:
             job.full = not self._index_paths(ws, job.paths, scan)
+            if not scan.cancelled:
+                self._flush_history(ws, scan)
+            scan.history_items.clear()
         if job.full:
             # Set the deadline before reading in case the root is unavailable.
             tracked.full_at = now + RECONCILE_SECONDS
@@ -433,6 +456,11 @@ class CompanionIndex:
                     self._swap(conn, ws.uid, generation, scan)
             if scan.cancelled:
                 self._discard(conn, ws.uid, generation)
+            elif scan.complete and self._keeps_history(ws, scan):
+                # Only a complete scan proves a note is gone.
+                scan.history_items.extend(history.item(p, None, previous[p]) for p in previous if p not in seen)
+                self._flush_history(ws, scan, baseline=ws.uid not in self._history_baselined)
+                self._history_baselined.add(ws.uid)
 
     @staticmethod
     def _still_companion(conn, uid: str) -> bool:
@@ -458,6 +486,9 @@ class CompanionIndex:
         seen: set[str] = set()
         batch: list[tuple[str, os.stat_result | None, bytes | None]] = []
 
+        keep_history = self._keeps_history(ws, scan)
+        baselined = ws.uid in self._history_baselined
+
         def flush() -> None:
             if not batch:
                 return
@@ -473,11 +504,17 @@ class CompanionIndex:
                             self._insert_unreadable(conn, ws.uid, generation, rel)
                         continue
                     mtime_ms = st.st_mtime_ns // 1_000_000
-                    if active is not None and reusable.get(rel) == hashlib.sha256(data).hexdigest():
+                    data_hash = hashlib.sha256(data).hexdigest()
+                    if keep_history and (not baselined or previous.get(rel) != data_hash):
+                        self._history_item(scan, rel, data, previous.get(rel))
+                    if active is not None and reusable.get(rel) == data_hash:
                         self._copy(conn, ws.uid, active, generation, [rel], retain=False, mtime_ms=mtime_ms)
                     else:
                         self._insert(conn, ws.uid, generation, rel, mtime_ms, self.parse_note(rel, data))
             batch.clear()
+            if not scan.cancelled:
+                self._flush_history(ws, scan, baseline=not baselined)
+            scan.history_items.clear()
 
         for rel, st, data in self._walk(ws, scan):
             if scan.cancelled:
@@ -689,6 +726,7 @@ class CompanionIndex:
                     files -= 1
                     retained -= alias["retained"]
                     changed = True
+                    self._history_item(scan, rel, None, None, ws)
                 rel = result[0]
             key = (uid, generation, rel)
             previous = conn.execute(
@@ -703,6 +741,7 @@ class CompanionIndex:
                     files -= 1
                     retained -= previous["retained"]
                     changed = True
+                    self._history_item(scan, rel, None, previous["hash"], ws)
                 continue
 
             _, st, data = result
@@ -735,6 +774,7 @@ class CompanionIndex:
             else:
                 self._delete_path(conn, key)
                 retained -= previous["retained"]
+            self._history_item(scan, rel, data, previous["hash"] if previous is not None else None, ws)
             self._insert(conn, uid, generation, rel, mtime_ms, self.parse_note(rel, data))
             changed = True
 
@@ -744,6 +784,32 @@ class CompanionIndex:
                 " completed_at = MAX(COALESCE(completed_at, 0) + 1, ?) WHERE workspace_uid = ?",
                 (files, retained, _now_ms(), uid),
             )
+
+    # ------------------------------------------------------------------
+    # Note history (history.py). Items are collected while the index
+    # transaction runs and recorded only after it committed.
+    # ------------------------------------------------------------------
+
+    def _keeps_history(self, ws: Workspace, scan: _Scan) -> bool:
+        if self.history is None:
+            return False
+        return scan.keep_history if scan.keep_history is not None else ws.keep_history
+
+    def _history_item(self, scan: _Scan, rel: str, data: bytes | None, prev_hash: str | None,
+                      ws: Workspace | None = None) -> None:
+        if ws is not None and not self._keeps_history(ws, scan):
+            return
+        scan.history_items.append(history.item(rel, data, prev_hash))
+
+    def _flush_history(self, ws: Workspace, scan: _Scan, *, baseline: bool = False) -> None:
+        items, scan.history_items = scan.history_items, []
+        if items and self._keeps_history(ws, scan):
+            self.history.record_many(ws.uid, items, "disk", baseline_if_new=baseline,
+                                     generation=scan.history_generation)
+
+    def history_reset(self, ws_uid: str) -> None:
+        """The next full scan of this workspace sends history every note again."""
+        self._history_baselined.discard(ws_uid)
 
     @staticmethod
     def _delete_path(conn, key: tuple[str, int, str]) -> None:
@@ -763,9 +829,10 @@ class CompanionIndex:
     def _insert(self, conn, uid: str, generation: int, rel: str, mtime_ms: int, note) -> None:
         conn.execute(
             "INSERT INTO companion_notes (workspace_uid, generation, path, hash, size, mtime_ms, title, ticket,"
-            " ticket_id, status, sort_key, diagnostics, links) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " ticket_id, status, sort_key, diagnostics, links, tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (uid, generation, rel, note.hash, note.size, mtime_ms, note.title, 1 if note.ticket else 0, note.ticket_id, note.status, note.order,
-             json.dumps([{"code": d.code, "message": d.message} for d in note.diagnostics]), json.dumps(note.links)))
+             json.dumps([{"code": d.code, "message": d.message} for d in note.diagnostics]), json.dumps(note.links),
+             json.dumps(note.tags, ensure_ascii=False)))
         conn.executemany(
             "INSERT INTO companion_todos (workspace_uid, generation, path, ordinal, marker_start, line, col, checked,"
             " text, depth, heading) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -784,8 +851,8 @@ class CompanionIndex:
         """Carry rows of *paths* from generation *src* to *dst* (unchanged, or retained as last known)."""
         conn.executemany(
             "INSERT INTO companion_notes (workspace_uid, generation, path, hash, size, mtime_ms, title, ticket,"
-            " ticket_id, status, sort_key, diagnostics, links, retained) SELECT workspace_uid, ?, path, hash, size,"
-            " COALESCE(?, mtime_ms), title, ticket, ticket_id, status, sort_key, diagnostics, links, ?"
+            " ticket_id, status, sort_key, diagnostics, links, tags, retained) SELECT workspace_uid, ?, path, hash,"
+            " size, COALESCE(?, mtime_ms), title, ticket, ticket_id, status, sort_key, diagnostics, links, tags, ?"
             " FROM companion_notes WHERE workspace_uid = ? AND generation = ? AND path = ?",
             [(dst, mtime_ms, 1 if retain else 0, uid, src, p) for p in paths])
         conn.executemany(
@@ -816,6 +883,7 @@ class CompanionIndex:
     def forget(self, ws_uid: str) -> None:
         """Drop the derived index of a workspace that left companion mode (files untouched)."""
         self.cancel(ws_uid)
+        self._history_baselined.discard(ws_uid)
         with self._conn() as conn, db.transaction(conn):
             for table in ("companion_notes", "companion_todos", "companion_index", "companion_generations"):
                 conn.execute(f"DELETE FROM {table} WHERE workspace_uid = ?", (ws_uid,))
@@ -843,6 +911,7 @@ class CompanionIndex:
             "queued": queued,
             "progress": progress,
             "writeBlocked": self.write_blocked,
+            "historyErrors": self.history.errors if self.history is not None else 0,
             "indexedAt": None, "complete": False, "files": 0, "retained": 0, "error": None,
             "maintenance": [s for s in ws.statuses
                             if (self.registry.data_dir / "ticket-maintenance" / f"{ws.uid}-{s}.json").exists()],
@@ -900,10 +969,30 @@ class CompanionIndex:
         with self._conn() as conn, db.transaction(conn, write=False):
             row = conn.execute("SELECT * FROM companion_index WHERE workspace_uid = ?", (ws.uid,)).fetchone()
             notes = conn.execute(
-                "SELECT path, title FROM companion_notes WHERE workspace_uid = ? AND generation IS ? ORDER BY path",
+                "SELECT path, title, tags FROM companion_notes WHERE workspace_uid = ? AND generation IS ? ORDER BY path",
                 (ws.uid, row["generation"] if row else None),
             ).fetchall()
-        return {"notes": [dict(note) for note in notes], "index": self._status(ws, row)}
+        return {"notes": [{"path": note["path"], "title": note["title"], "tags": json.loads(note["tags"])}
+                          for note in notes], "index": self._status(ws, row)}
+
+    def note_catalog(self, ws: Workspace) -> list[dict]:
+        """Every indexed note of *ws* (active generation): path, title, ticket ID and outgoing link keys.
+
+        Used to plan link rewrites and lint links without reading every file.
+        Raises 409 ``index_not_ready`` before the first scan finished.
+        """
+        self._require(ws)
+        with self._conn() as conn, db.transaction(conn, write=False):
+            row = conn.execute("SELECT generation, version FROM companion_index WHERE workspace_uid = ?",
+                               (ws.uid,)).fetchone()
+            if row is None or row["generation"] is None or row["version"] != INDEX_VERSION:
+                self.request(ws)
+                raise ApiError(409, "index_not_ready", "the folder is still being indexed; try again in a moment")
+            rows = conn.execute(
+                "SELECT path, title, ticket_id, links FROM companion_notes WHERE workspace_uid = ? AND generation = ?"
+                " ORDER BY path", (ws.uid, row["generation"])).fetchall()
+        return [{"path": r["path"], "title": r["title"], "ticketId": r["ticket_id"], "links": json.loads(r["links"])}
+                for r in rows]
 
     def backlinks(self, ws: Workspace, path: object) -> dict:
         """Return notes whose outgoing link resolves to the exact indexed path."""

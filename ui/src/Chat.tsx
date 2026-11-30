@@ -2,10 +2,11 @@ import { type AppApi, ChatEmbed, type ChatEmbedSendMeta } from '@kirocrew/app-sd
 import { type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { classifyChatError, needsFreshConversation, NOTES_AGENT, resolveNotePath, type StoredConversation } from './chatSession'
 import {
-  absoluteNotePath, conversationGone, type ConversationStatus, conversationView, deliver, describeFailure,
-  PERMISSION_MESSAGE, readStatus, type SendFailure, SUGGESTIONS, withSuggestion,
+  absoluteNotePath, type ActiveTurn, conversationGone, type ConversationStatus, conversationView, deliver, DeliveryError,
+  closeTurn, describeFailure, finishTurn, PERMISSION_MESSAGE, readStatus, type SendFailure, SUGGESTIONS, turnFinished, withSuggestion,
 } from './chatView'
-import type { Workspace } from './companionApi'
+import ChangesDialog from './ChangesDialog'
+import { endTurn, openTurn, REQUEST_TIMEOUT_MS, type TurnChanges, type Workspace } from './companionApi'
 import type { NoteLocation } from './noteNav'
 import type { Preferences } from './preferences'
 import { Dialog, Icon, usePageVisible } from './ui'
@@ -74,6 +75,16 @@ function ConversationPane({
   const [poll, setPoll] = useState(0)
   const [confirming, setConfirming] = useState(false)
   const [checking, setChecking] = useState(false)
+  // The changes of the last finished turn, shown above the composer until the next message or Dismiss.
+  const [review, setReview] = useState<{ workspaceId: number; data: TurnChanges } | null>(null)
+  const [reviewing, setReviewing] = useState(false)
+  // A turn is open: keep polling for its end even while another tab is shown.
+  const [tracking, setTracking] = useState(false)
+  const activeTurn = useRef<ActiveTurn | null>(null)
+  // Bumped by each send, so a turn that finishes after a newer message shows nothing.
+  const turnGeneration = useRef(0)
+  // Cancels the wait for a finished turn's tail; replaced by each send and aborted on unmount.
+  const turnWait = useRef<AbortController | null>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   const region = useRef<HTMLDivElement>(null)
   const moveFocus = useRef(false)
@@ -83,6 +94,41 @@ function ConversationPane({
   const recovered = useRef<{ message: string; meta?: ChatEmbedSendMeta } | null>(null)
   const latest = useRef({ workspace, stored, note })
   useLayoutEffect(() => { latest.current = { workspace, stored, note } })
+  const roots = useRef<{ workspaceId: number; root: string }[]>([])
+  roots.current = workspaces.filter(w => w.companion).map(w => ({ workspaceId: w.id, root: w.path }))
+
+  /** Close a turn without showing its changes (a newer message, or the Conversation went away). */
+  const dropTurn = useCallback((turn: ActiveTurn | null) => {
+    if (!turn) return
+    if (activeTurn.current === turn) activeTurn.current = null
+    void closeTurn(api, turn, roots.current)
+  }, [api])
+
+  useEffect(() => () => turnWait.current?.abort(), [])
+
+  // Called with each status poll: a turn ends once the Conversation stops running.
+  const onPolled = useRef<(next: ConversationStatus) => void>(() => {})
+  onPolled.current = next => {
+    const turn = activeTurn.current
+    if (!turn || next.key !== turn.key) return
+    if (next.running === true) {
+      turn.sawRunning = true
+      return
+    }
+    const stoppedAt = Date.now()
+    if (!turnFinished(turn, next, stoppedAt)) return
+    activeTurn.current = null
+    setTracking(false)
+    const generation = turnGeneration.current
+    turnWait.current?.abort()
+    const wait = new AbortController()
+    turnWait.current = wait
+    void finishTurn(api, turn, roots.current, { stoppedAt, signal: wait.signal }).then(data => {
+      if (turnWait.current === wait) turnWait.current = null
+      if (wait.signal.aborted || turnGeneration.current !== generation || !data.changes.length) return
+      setReview({ workspaceId: turn.workspaceId, data })
+    }, () => {})
+  }
 
   const view = conversationView(stored, workspace, status)
   const key = stored && !needsFreshConversation(stored, workspace) ? stored.key : null
@@ -96,13 +142,17 @@ function ConversationPane({
 
   const forget = useCallback((target: string) => {
     if (latest.current.stored?.key !== target) return
+    if (activeTurn.current?.key === target) {
+      dropTurn(activeTurn.current)
+      setTracking(false)
+    }
     setStatus(null)
     setConfirming(false)
     persist({ key: '', path: latest.current.workspace.path, context: '' })
-  }, [persist])
+  }, [dropTurn, persist])
 
   useEffect(() => {
-    if (!active || !visible || !key) return
+    if ((!active && !tracking) || !visible || !key) return
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const tick = async () => {
@@ -111,7 +161,10 @@ function ConversationPane({
         try {
           const next = await readStatus(api, key)
           if (cancelled) return
-          if (!inFlight.current) setStatus(next)
+          if (!inFlight.current) {
+            setStatus(next)
+            onPolled.current(next)
+          }
         } catch (err) {
           if (cancelled) return
           const error = classifyChatError(err)
@@ -129,7 +182,7 @@ function ConversationPane({
     }
     void tick()
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [active, api, forget, key, poll, visible])
+  }, [active, api, forget, key, poll, tracking, visible])
 
   useEffect(() => {
     if (!moveFocus.current) return
@@ -142,12 +195,27 @@ function ConversationPane({
     // A newer attempt that carries the failed text replaces it, so it cannot also be retried.
     setFailed(previous => previous && message.includes(previous.message) ? null : previous)
     setNotice('')
+    // A new message replaces the last turn's strip, and closes a turn still open for an earlier one.
+    turnGeneration.current += 1
+    turnWait.current?.abort()
+    turnWait.current = null
+    setReview(null)
+    setReviewing(false)
+    dropTurn(activeTurn.current)
+    const usesTurns = !!target.companion && target.keepHistory !== false
+    const track = (turnId: string, key: string) => {
+      activeTurn.current = { turnId, workspaceId: target.id, key, marker: { sendId: meta?.sendId, message }, sentAt: Date.now(), sawRunning: false }
+      setTracking(true)
+    }
     let usedKey = conversation?.key ?? ''
     try {
       if (expected && (conversation?.key !== expected || needsFreshConversation(conversation, target))) throw conversationGone()
       const delivered = await deliver(api, {
         workspace: target, stored: conversation, message, meta,
         note: path === undefined ? undefined : absoluteNotePath(target.path, path),
+        openTurn: usesTurns
+          ? key => openTurn(api, target.id, key, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }).then(result => result.turnId)
+          : undefined,
         onConversation: value => {
           // Once its message went out, only update the Conversation if it is still the current one.
           if (value.context && latest.current.stored?.key !== value.key) return
@@ -155,6 +223,7 @@ function ConversationPane({
           persist(value)
         },
       })
+      if (delivered.turnId) track(delivered.turnId, delivered.key)
       setStatus({ key: delivered.key, running: true, hasMessages: true, error: null })
       setFailed(previous => previous && message.includes(previous.message) ? null : previous)
       // An unconfirmed first message can be retried from the transcript.
@@ -162,6 +231,12 @@ function ConversationPane({
       if (path !== undefined) onNoteDone(uid, path)
     } catch (error) {
       const failure = describeFailure(error)
+      const turnId = error instanceof DeliveryError ? error.turnId : null
+      if (turnId) {
+        // The message may have reached the agent: watch for the end as usual. Otherwise close the turn.
+        if (failure.uncertain && usedKey) track(turnId, usedKey)
+        else void endTurn(api, target.id, turnId, [], false).catch(() => {})
+      }
       if (failure.kind === 'not_found') {
         forget(expected ?? usedKey)
         recovered.current = { message, meta }
@@ -258,6 +333,16 @@ function ConversationPane({
   const tooltip = `The Notes agent is given this folder’s path, ${workspace.path}, and its board columns.`
 
   const above = <div className="qz-chat-above">
+    {review && <div className="qz-notice qz-chat-message qz-chat-changes" role="status">
+      <span>
+        Changed {review.data.changes.length} {review.data.changes.length === 1 ? 'note' : 'notes'}
+        {review.data.turn.omitted && <span className="qz-muted"> (KiroCrew listed only some of the files)</span>}
+        {' · '}
+        <button type="button" className="qz-link-button" onClick={() => setReviewing(true)}>Review</button>
+      </span>
+      <button type="button" className="qz-button qz-icon-button" data-variant="quiet" aria-label="Dismiss changed notes"
+        onClick={() => { setReviewing(false); setReview(null) }}><Icon name="close" /></button>
+    </div>}
     {notice && <div className="qz-notice qz-chat-message" role="status">
       <span>{notice}</span>
       <button type="button" className="qz-button qz-icon-button" data-variant="quiet" aria-label="Dismiss message"
@@ -301,6 +386,10 @@ function ConversationPane({
         <button type="button" className="qz-button" data-variant="quiet" disabled={checking} onClick={() => setConfirming(false)}>Cancel</button>
       </div>
     </Dialog>}
+    {reviewing && review && <ChangesDialog api={api} workspaceId={review.workspaceId}
+      workspaceName={workspaces.find(w => w.id === review.workspaceId)?.name ?? workspace.name} data={review.data}
+      onOpenNote={path => { setReviewing(false); onOpenNote({ workspaceId: review.workspaceId, path }) }}
+      onClose={() => setReviewing(false)} />}
     {permission ? <div className="qz-notice qz-error qz-stack" role="alert" data-code="permission">
       <p>{PERMISSION_MESSAGE}</p>
       <div><button type="button" className="qz-button" onClick={() => setPoll(value => value + 1)}>Check again</button></div>

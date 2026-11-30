@@ -62,13 +62,13 @@ class NotesHttpTests(unittest.TestCase):
         self.assertEqual((status, created), (201, {"path": path, "hash": hashlib.sha256(original.encode()).hexdigest()}))
         self.assertEqual(self.call("GET", source), (200, {**created, "content": original}))
         # The list is shared with Tasks and TODOs, including ordinary notes.
-        self.wait_for(f"{self.base}/notes", lambda body: body["notes"] == [{"path": path, "title": "Café ☕"}])
+        self.wait_for(f"{self.base}/notes", lambda body: body["notes"] == [{"path": path, "title": "Café ☕", "tags": []}])
         updated = original.replace("Café ☕", "Renamed heading")
         status, saved = self.call("PUT", f"{self.base}/source",
                                   {"path": path, "content": updated, "expectedHash": created["hash"]})
         self.assertEqual((status, saved), (200, {"path": path, "hash": hashlib.sha256(updated.encode()).hexdigest()}))
         self.assertEqual((self.vault / path).read_bytes(), updated.encode())
-        self.wait_for(f"{self.base}/notes", lambda body: body["notes"] == [{"path": path, "title": "Renamed heading"}])
+        self.wait_for(f"{self.base}/notes", lambda body: body["notes"] == [{"path": path, "title": "Renamed heading", "tags": []}])
         status, target = self.call("POST", f"{self.base}/notes", {"path": "target.md", "content": "# Target\n"})
         self.assertEqual(status, 201, target)
         self.wait_for(f"{self.base}/backlinks?path=target.md", lambda body: body == {

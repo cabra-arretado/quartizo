@@ -178,6 +178,16 @@ MIGRATIONS: tuple[str, ...] = (
         data     TEXT NOT NULL
     );
     """,
+    # 10: per-folder "Keep note history" (on by default). The versions live in
+    # history.sqlite3 (history.py); this is only the owner's switch.
+    """
+    ALTER TABLE workspaces ADD COLUMN keep_history INTEGER NOT NULL DEFAULT 1;
+    """,
+    # 11: Kiro Notes tags per note in the derived index (JSON list, mdsource ``Note.tags``).
+    # Existing rows are re-parsed on the next scan (companion.INDEX_VERSION 7).
+    """
+    ALTER TABLE companion_notes ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';
+    """,
 )
 
 
@@ -240,6 +250,11 @@ def get_workspace(conn: sqlite3.Connection, workspace_id: int) -> sqlite3.Row | 
 
 def set_companion(conn: sqlite3.Connection, workspace_id: int, enabled: bool) -> bool:
     return conn.execute("UPDATE workspaces SET companion = ? WHERE id = ?",
+                        (1 if enabled else 0, workspace_id)).rowcount > 0
+
+
+def set_keep_history(conn: sqlite3.Connection, workspace_id: int, enabled: bool) -> bool:
+    return conn.execute("UPDATE workspaces SET keep_history = ? WHERE id = ?",
                         (1 if enabled else 0, workspace_id)).rowcount > 0
 
 

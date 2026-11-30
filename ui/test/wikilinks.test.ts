@@ -1,6 +1,36 @@
+import { readFileSync } from 'node:fs'
 import MarkdownIt from 'markdown-it/browser'
 import { describe, expect, it } from 'vitest'
 import { installWikilinks, makeWikilinkResolver } from '../src/wikilinks'
+
+interface Fixture {
+  notes: { path: string; title: string }[]
+  resolve: { target: string; expected: string | null }[]
+  parse: { markdown: string; links: { target: string; alias: string | null }[] }[]
+}
+
+// Shared with tests/backend/test_note_links.py, so both resolvers and parsers agree.
+const fixture = JSON.parse(readFileSync(new URL('../../tests/fixtures/wikilinks.json', import.meta.url), 'utf8')) as Fixture
+
+const unescape = (text: string) =>
+  text.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+
+describe('shared wikilink fixture', () => {
+  const resolve = makeWikilinkResolver(fixture.notes)
+  it.each(fixture.resolve)('resolves $target', ({ target, expected }) => {
+    expect(resolve(target)?.path ?? null).toBe(expected)
+  })
+
+  it.each(fixture.parse)('parses $markdown', ({ markdown, links }) => {
+    const md = new MarkdownIt({ html: false })
+    installWikilinks(md)
+    // Every target resolves to a note named after it, so each button shows the target and its label.
+    const html = md.render(markdown, { resolveWikilink: (target: string) => ({ path: target, title: target }) })
+    const found = [...html.matchAll(/<button type="button" class="qz-wikilink" data-note-path="([^"]*)">([^<]*)<\/button>/g)]
+      .map(match => ({ target: unescape(match[1]), label: unescape(match[2]) }))
+    expect(found).toEqual(links.map(({ target, alias }) => ({ target, label: alias?.trim() || target })))
+  })
+})
 
 describe('wikilinks', () => {
   const guide = { path: 'Projects/Guide.md', title: 'Project guide' }
@@ -63,5 +93,16 @@ describe('wikilinks', () => {
     expect(html).toContain('<a href="https://example.com">See [[Project guide]]</a>')
     expect(html).toContain('<a href="https://example.org">[Project guide]</a>')
     expect(html.match(/<button/g)).toHaveLength(1)
+  })
+
+  it('keeps the 256-unit limit on the target and on the alias', () => {
+    const markdown = new MarkdownIt({ html: false })
+    installWikilinks(markdown)
+    const env = { resolveWikilink: (target: string) => ({ path: target, title: target }) }
+    const long = 'x'.repeat(256)
+    expect(markdown.render(`[[${long}|${long}]]`, env)).toContain(`>${long}</button>`)
+    expect(markdown.render(`[[${long}x]] [[a|${long}x]]`, env)).not.toContain('<button')
+    // An astral character counts as two units.
+    expect(markdown.render(`[[${'😀'.repeat(128)}]] [[${'😀'.repeat(129)}]]`, env).match(/<button/g)).toHaveLength(1)
   })
 })

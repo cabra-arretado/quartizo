@@ -139,7 +139,7 @@ describe('sendMessage', () => {
     expect(calls[1].body).toEqual({ content: workspaceContext(ws), source: 'quartizo' })
     expect(calls[2].body.content).toBe(noteContext('/notes/a.md'))
     expect(calls[3].body).toEqual({ message: 'hi', slot: KEY, agent: 'quartizo-notes', meta })
-    expect(r).toEqual({ context: contextDigest(workspaceContext(ws)) })
+    expect(r).toEqual({ context: contextDigest(workspaceContext(ws)), turnId: null })
   })
   it('omits meta and skips unchanged workspace context', async () => {
     const { api, calls } = mockApi()

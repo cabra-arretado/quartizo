@@ -51,11 +51,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import companion  # noqa: E402
 import companion_write  # noqa: E402
+import history  # noqa: E402
 import host_compat  # noqa: E402
 import legacy_migration  # noqa: E402
 import preferences  # noqa: E402
 from mdsource import MAX_FILE_BYTES  # noqa: E402
-from workspace import ApiError, Registry, os_error, root_missing  # noqa: E402
+from workspace import ApiError, Registry, os_error, root_missing, validate_relpath  # noqa: E402
 
 APP_NAME = "quartizo"
 APP_VERSION = "0.12.0"
@@ -75,6 +76,7 @@ _NOTE_BODY_PATHS = {
     "PUT": re.compile(r"/api/workspaces/[0-9]{1,12}/source"),
 }
 _TS_RE = re.compile(r"[0-9]{1,12}")
+_TURN_ID_RE = re.compile(r"[0-9a-f]{32}")
 _HEX64_RE = re.compile(r"[0-9a-f]{64}")
 _REQUEST_ID_RE = re.compile(r"[0-9a-f]{32}")
 _PRINCIPAL_KINDS = frozenset({"owner-session", "app-token", "agent-tool", "none"})
@@ -307,6 +309,7 @@ class Handler(BaseHTTPRequestHandler):
                 "principal": {"kind": principal.kind, "ownerId": principal.owner_id},
                 "hostVersion": self.server.host_version,  # type: ignore[attr-defined]
                 "writeBlocked": self.server.companion.write_blocked,  # type: ignore[attr-defined]
+                "historyErrors": self._history().errors if self._history() is not None else 0,
             }
         if parts == ["api", "preferences"]:
             if method == "GET":
@@ -347,6 +350,7 @@ class Handler(BaseHTTPRequestHandler):
                         uid = registry.get(ws_id).uid
                         registry.unregister(ws_id, delete_old_tasks=_q(query, "deleteOldTasks") == "1")
                         self.server.companion.cancel(uid)  # type: ignore[attr-defined]
+                        self._forget_history(uid)
                         try:
                             preferences.drop_workspace(registry.db_path, uid)
                         except sqlite3.Error as err:
@@ -364,7 +368,19 @@ class Handler(BaseHTTPRequestHandler):
                         index.request(ws, manual=True)
                     else:
                         index.forget(ws.uid)  # derived rows only; the folder is untouched
+                        self._forget_history(ws.uid)
                 return 200, {"workspace": ws.to_json(), "index": index.status(ws)}
+            if parts[3:] == ["keep-history"] and method == "PUT":
+                enabled = self._json_body().get("enabled")
+                with self.server.writer.lock:  # type: ignore[attr-defined]
+                    ws = registry.set_keep_history(ws_id, enabled)
+                    index.history_reset(ws.uid)
+                    if not ws.keep_history:
+                        # Off means no copies of this folder's notes: drop what was kept.
+                        self._forget_history(ws.uid)
+                    elif ws.companion:
+                        index.request(ws, manual=True)  # baseline the folder again
+                return 200, {"workspace": ws.to_json()}
             if parts[3:] == ["board"] and method == "GET":
                 return 200, index.board(registry.get(ws_id))
             if parts[3:] == ["columns"] and method == "PUT":
@@ -396,6 +412,20 @@ class Handler(BaseHTTPRequestHandler):
                 except UnicodeDecodeError:
                     raise ApiError(415, "not_utf8", "this note is not valid UTF-8") from None
                 return 200, {"path": path, "hash": companion_write.digest(data), "content": content}
+        if rest == ["properties"]:
+            if self.command == "GET":
+                return 200, writer.properties(ws, _q(query, "path", None))
+            if self.command == "POST":
+                return 200, writer.patch_properties(ws, self._json_body())
+        if rest == ["lint"] and self.command == "GET":
+            return 200, writer.lint(ws, _q(query, "path", None))
+        if rest == ["notes", "move-preview"] and self.command == "GET":
+            return 200, writer.move_preview(ws, {"path": _q(query, "path", None), "newPath": _q(query, "newPath", None)})
+        if rest == ["notes", "move"] and self.command == "POST":
+            return 200, writer.move_note(ws, self._json_body())
+        found = self._handle_history(writer, ws, rest, query)
+        if found is not None:
+            return found
         if rest == ["legacy-tasks"] and self.command == "GET":
             return 200, migration.export(ws)
         if rest == ["migration"]:
@@ -416,6 +446,54 @@ class Handler(BaseHTTPRequestHandler):
         operation = operations.get(tuple(rest))
         if operation is not None:
             return (201 if rest == ["tickets"] else 200), operation(ws, self._json_body())
+        return None
+
+    def _history(self) -> history.History | None:
+        return getattr(self.server, "history", None)
+
+    def _forget_history(self, uid: str) -> None:
+        store = self._history()
+        if store is not None:
+            store.forget(uid)  # never raises; counted in historyErrors
+
+    def _handle_history(self, writer: companion_write.CompanionWriter, ws, rest: list[str],
+                        query: dict) -> tuple[int, dict] | None:
+        """Note history, turns and restore (history.py). Restores write through CompanionWriter."""
+        method = self.command
+        if not rest or rest[0] not in ("history", "turns"):
+            return None
+        store = self._history()
+        if store is None:
+            raise ApiError(503, "history_unavailable", "note history is not available")
+        if rest == ["history"] and method == "GET":
+            limit = _int_query(query, "limit", 50, 1, history.MAX_LIST)
+            raw_before = _q(query, "before")
+            before = _int_query(query, "before", 0, 1, 2**63 - 1) if raw_before else None
+            path = _q(query, "path", None)
+            if not ws.keep_history:
+                validate_relpath(path)
+                return 200, {"versions": [], "hasMore": False, "enabled": False}
+            return 200, {**store.versions(ws.uid, path, limit=limit, before=before), "enabled": True}
+        if rest == ["history", "content"] and method == "GET":
+            path = _q(query, "path", None)
+            data = store.content(ws.uid, path, _q(query, "hash", None))
+            try:
+                content = data.decode("utf-8")
+            except UnicodeDecodeError:
+                raise ApiError(415, "not_utf8", "this version is not valid UTF-8") from None
+            return 200, {"path": path, "hash": companion_write.digest(data), "content": content}
+        if rest == ["history", "restore"] and method == "POST":
+            return 200, writer.restore(ws, self._json_body())
+        if rest == ["turns"] and method == "POST":
+            return 201, store.open_turn(ws.uid, self._json_body().get("conversationKey"))
+        if len(rest) == 3 and rest[0] == "turns":
+            if not _TURN_ID_RE.fullmatch(rest[1]):
+                raise ApiError(404, "turn_not_found", "no such turn")
+            if rest[2] == "end" and method == "POST":
+                body = self._json_body()
+                return 200, store.end_turn(ws.uid, rest[1], body.get("paths", []), body.get("omitted", False))
+            if rest[2] == "changes" and method == "GET":
+                return 200, store.turn_changes(ws.uid, rest[1])
         return None
 
     def _handle_companion(self, registry: Registry, rest: list[str], query: dict) -> tuple[int, dict] | None:
@@ -505,6 +583,15 @@ def _q(query: dict, key: str, default: str | None = "") -> str | None:
     return values[0] if values else default
 
 
+def _int_query(query: dict, key: str, default: int, low: int, high: int) -> int:
+    raw = _q(query, key)
+    if not raw:
+        return default
+    if not raw.isascii() or not raw.isdigit() or len(raw) > 19 or not low <= int(raw) <= high:
+        raise ApiError(400, "bad_query", f"{key} must be a whole number from {low} to {high}")
+    return int(raw)
+
+
 def _parse_id(raw: str) -> int | None:
     return int(raw) if raw.isascii() and raw.isdigit() and len(raw) <= 12 else None
 
@@ -569,6 +656,12 @@ def make_server(port: int, secret: str, registry: Registry, *, host_version: str
     server.replay_cache = ReplayCache()  # type: ignore[attr-defined]
     server.registry = registry  # type: ignore[attr-defined]
     server.companion = companion.CompanionIndex(registry)  # type: ignore[attr-defined]
+    try:
+        server.history = history.History(registry.data_dir)  # type: ignore[attr-defined]
+    except Exception as err:  # notes still work without history
+        sys.stderr.write(f"{APP_NAME}: note history is unavailable ({type(err).__name__})\n")
+        server.history = None  # type: ignore[attr-defined]
+    server.companion.history = server.history  # type: ignore[attr-defined]
     server.host_version = host_version if host_version is not None else host_compat.detect_host_version()  # type: ignore[attr-defined]
     server.companion.write_blocked = host_compat.write_blocked(server.host_version)  # type: ignore[attr-defined]
     server.writer = companion_write.CompanionWriter(registry, server.companion)  # type: ignore[attr-defined]

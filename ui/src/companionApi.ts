@@ -30,6 +30,8 @@ export interface Workspace {
   oldTasks?: number
   /** The folder no longer exists on disk (reported for disabled folders too). */
   missing?: boolean
+  /** Keep note history (versions) for this folder; on by default. */
+  keepHistory?: boolean
 }
 
 export interface ApiFailure {
@@ -309,7 +311,12 @@ export function todoLabel(text: string): string {
 
 export interface SourceNote { path: string; hash: string; content: string }
 export interface MutationResult { path: string; hash: string; id?: string; status?: TaskStatus; order?: string }
-export interface NoteEntry { path: string; title: string }
+export interface NoteEntry {
+  path: string
+  title: string
+  /** Kiro Notes' tag rules (backend/mdsource.py `_tags`); absent from older backends. */
+  tags?: string[]
+}
 export interface NotesData { notes: NoteEntry[]; index: IndexStatus }
 export interface BacklinksData { notes: NoteEntry[]; truncated: boolean }
 export interface NoteSnapshot { path: string; hash: string }
@@ -414,4 +421,179 @@ export function exportLegacyTasks(api: AppApi, wsId: number): Promise<unknown> {
 
 export function demoteTicket(api: AppApi, wsId: number, ticket: Ticket): Promise<MutationResult> {
   return api.post(workspacePath(wsId, 'tickets/demote'), { path: ticket.path, expectedHash: ticket.hash })
+}
+
+// --- Note history, turns, restore and lint (plan item 1) -------------------------------------
+// Wire shapes in backend/history.py and backend/server.py `_handle_history`.
+
+export type VersionSource = 'quartizo' | 'restore' | 'agent' | 'during-agent' | 'disk' | 'baseline' | (string & {})
+
+export interface NoteVersion {
+  id: number
+  /** null: the note was deleted. */
+  hash: string | null
+  /** null: the note was created. */
+  prevHash: string | null
+  seenAt: number
+  source: VersionSource
+  turnId: string | null
+  summary: string | null
+  size: number | null
+  hasContent: boolean
+}
+
+export interface NoteHistory { versions: NoteVersion[]; hasMore: boolean; enabled: boolean }
+
+export interface TurnInfo {
+  id: string
+  conversationKey: string
+  startedAt: number
+  endedAt: number | null
+  open: boolean
+  omitted: boolean
+}
+
+export interface TurnChange {
+  path: string
+  /** null: created during the turn. */
+  prevHash: string | null
+  /** null: deleted during the turn. */
+  hash: string | null
+  source: VersionSource
+  sources: VersionSource[]
+  /** null when either side's content was not kept. */
+  added: number | null
+  removed: number | null
+  beforeAvailable: boolean
+  afterAvailable: boolean
+  summaries: string[]
+  firstVersionId: number
+  lastVersionId: number
+  seenAt: number
+}
+
+export interface TurnChanges { turn: TurnInfo; changes: TurnChange[] }
+export interface VersionContent { path: string; hash: string; content: string }
+export interface RestoreResult { path: string; hash: string | null; restored: true }
+
+export interface LintFinding {
+  path: string
+  line: number
+  col: number
+  code: string
+  severity: 'error' | 'warning' | 'info' | (string & {})
+  message: string
+}
+export interface LintReport { path: string; findings: LintFinding[]; hasErrors: boolean }
+
+/** Opens a turn for one Conversation; the index tags what changes on disk while it is open. */
+export function openTurn(api: AppApi, wsId: number, conversationKey: string, init?: RequestInit): Promise<{ turnId: string; startedAt: number }> {
+  return api.post(workspacePath(wsId, 'turns'), { conversationKey }, init)
+}
+
+/** Closes a turn; its `during-agent` versions of `paths` become `agent`. */
+export function endTurn(api: AppApi, wsId: number, turnId: string, paths: readonly string[], omitted: boolean): Promise<{ turnId: string; relabelled: number }> {
+  return api.post(workspacePath(wsId, `turns/${encodeURIComponent(turnId)}/end`), { paths, omitted })
+}
+
+export function loadTurnChanges(api: AppApi, wsId: number, turnId: string): Promise<TurnChanges> {
+  return api.get(workspacePath(wsId, `turns/${encodeURIComponent(turnId)}/changes`))
+}
+
+export function loadHistory(api: AppApi, wsId: number, path: string, opts: { limit?: number; before?: number } = {}): Promise<NoteHistory> {
+  return api.get(workspacePath(wsId, 'history') + query({
+    path, limit: opts.limit === undefined ? undefined : String(opts.limit), before: opts.before === undefined ? undefined : String(opts.before),
+  }))
+}
+
+/** 404 `version_not_found` / `content_unavailable`, 415 `not_utf8`. */
+export function readVersion(api: AppApi, wsId: number, path: string, hash: string): Promise<VersionContent> {
+  return api.get(workspacePath(wsId, 'history/content') + query({ hash, path }))
+}
+
+/**
+ * Call only after the user asked for it (and confirmed a delete). `hash` null deletes the note,
+ * `expectedHash` null requires that nothing exists there. 409 `conflict` carries `currentHash`.
+ */
+export function restoreVersion(api: AppApi, wsId: number, path: string, hash: string | null, expectedHash: string | null): Promise<RestoreResult> {
+  return api.post(workspacePath(wsId, 'history/restore'), { path, hash, expectedHash })
+}
+
+export function setKeepHistory(api: AppApi, wsId: number, enabled: boolean): Promise<{ workspace: Workspace }> {
+  return api.put(workspacePath(wsId, 'keep-history'), { enabled })
+}
+
+export function lintNote(api: AppApi, wsId: number, path: string): Promise<LintReport> {
+  return api.get(workspacePath(wsId, 'lint') + query({ path }))
+}
+
+// --- Frontmatter properties (plan 5e) and note move (plan 6) ---------------------------------
+// Wire shapes in backend/frontmatter_patch.py and backend/companion_write.py.
+
+export type PropertyKind = 'string' | 'number' | 'bool' | 'date' | 'list' | 'other'
+export type PropertyScalar = string | number | boolean
+export type PropertyValue = PropertyScalar | PropertyScalar[] | null
+
+export interface NoteProperty {
+  key: string
+  kind: PropertyKind
+  /** `date` is `YYYY-MM-DD`; `other` is null. */
+  value: PropertyValue
+  editable: boolean
+  /** null when editable; else `edit_in_raw`, `ticket_identity` or `ticket_status`. */
+  reason: string | null
+}
+
+export interface NoteProperties {
+  path: string
+  hash: string
+  properties: NoteProperty[]
+  /** The frontmatter could not be read (e.g. `invalid_metadata`); `properties` is then empty. */
+  error?: { code: string; message: string }
+}
+
+export interface PropertyPatch {
+  path: string
+  expectedHash: string
+  set?: Record<string, PropertyScalar | PropertyScalar[]>
+  unset?: string[]
+  /** Force text or a date for a value being set. */
+  kinds?: Record<string, 'string' | 'date'>
+}
+
+export function loadProperties(api: AppApi, wsId: number, path: string): Promise<NoteProperties> {
+  return api.get(workspacePath(wsId, 'properties') + query({ path }))
+}
+
+/** 409 `conflict` (with `currentHash`), `edit_in_raw`, `invalid_metadata`, `protected_property`; 400 `bad_property`. */
+export function patchProperties(api: AppApi, wsId: number, body: PropertyPatch): Promise<NoteProperties> {
+  return api.post(workspacePath(wsId, 'properties'), { set: {}, unset: [], ...body })
+}
+
+export interface MovePreview {
+  /** Wikilinks that would be rewritten. */
+  links: number
+  /** Notes (current paths) that would change. */
+  notes: string[]
+  /** Notes that could not be read: `unreadable`, `not_utf8`. */
+  skipped: { path: string; reason: string }[]
+}
+
+export interface MoveNoteResult {
+  path: string
+  hash: string
+  updated: string[]
+  /** `changed` (changed on disk since the plan), `unreadable`, `not_utf8`. */
+  skipped: { path: string; reason: string }[]
+  failed: { path: string; error: string }[]
+}
+
+/** 409 `exists`, 400 `same_path`/`bad_path`/`not_markdown`/`unlinkable_path`, 409 `index_not_ready`. */
+export function previewNoteMove(api: AppApi, wsId: number, path: string, newPath: string, init?: RequestInit): Promise<MovePreview> {
+  return api.get(workspacePath(wsId, 'notes/move-preview') + query({ path, newPath }), init)
+}
+
+/** Call only after the user asked for it. 409 `exists`/`conflict`, 400 `unlinkable_path` (retry without link updates). */
+export function moveNote(api: AppApi, wsId: number, body: { path: string; newPath: string; expectedHash: string; updateLinks: boolean }): Promise<MoveNoteResult> {
+  return api.post(workspacePath(wsId, 'notes/move'), body)
 }

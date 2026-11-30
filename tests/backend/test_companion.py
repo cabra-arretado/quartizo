@@ -217,6 +217,41 @@ class KiroNotesEdgeCaseTests(IndexTestCase):
                          [("a", 0, "Top"), ("b", 1, "Top"), ("c", 1, "Top"), ("d", 1, "Top"), ("e", 0, "Next")])
 
 
+class TagTests(IndexTestCase):
+    def tags(self) -> dict[str, list[str]]:
+        return {row["path"]: row["tags"] for row in self.index.list_notes(self.ws)["notes"]}
+
+    def test_list_notes_returns_kiro_notes_tags(self):
+        self.put("tagged.md", "---\ntags: [projeto, café]\n---\n# T\n#inline and `#code` #café\n".encode())
+        self.scan()
+        tags = self.tags()
+        self.assertEqual(tags["tagged.md"], ["projeto", "café", "inline"])
+        self.assertEqual(tags["ordinary.md"], [])
+        with sqlite3.connect(self.registry.db_path) as conn:
+            stored = conn.execute("SELECT tags FROM companion_notes WHERE path = 'tagged.md'").fetchone()[0]
+        self.assertIn("café", stored)  # stored unescaped (ensure_ascii=False)
+
+    def test_incremental_update_and_unchanged_rows_keep_tags(self):
+        self.put("tagged.md", b"#one\n")
+        self.scan()
+        self.put("tagged.md", b"#two #three\n")
+        self.assertTrue(self.index._index_paths(self.ws, {"tagged.md"}, companion._Scan(False)))
+        self.assertEqual(self.tags()["tagged.md"], ["two", "three"])
+        self.scan()  # unchanged rows are copied into the new generation with their tags
+        self.assertEqual(self.tags()["tagged.md"], ["two", "three"])
+
+    def test_rows_from_an_older_index_version_are_reparsed_to_fill_tags(self):
+        self.put("tagged.md", b"#later\n")
+        self.scan()
+        with sqlite3.connect(self.registry.db_path) as conn:
+            conn.execute("UPDATE companion_notes SET tags = '[]'")
+            conn.execute("UPDATE companion_index SET version = ?", (companion.INDEX_VERSION - 1,))
+        self.assertEqual(self.tags()["tagged.md"], [])
+        self.assertFalse(self.index._index_paths(self.ws, {"tagged.md"}, companion._Scan(False)))
+        self.scan()
+        self.assertEqual(self.tags()["tagged.md"], ["later"])
+
+
 class ReconcileTests(IndexTestCase):
     def test_browsing_refreshing_and_rebuilding_leave_vault_bytes_unchanged(self):
         before = snapshot(self.vault)

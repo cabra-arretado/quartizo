@@ -12,10 +12,16 @@ so a damaged note stays visible.
 """
 from __future__ import annotations
 
+import base64
+import binascii
+import datetime
 import hashlib
+import math
 import re
+import unicodedata
 from bisect import bisect_right
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 import vendored
 from columns import valid_status_id
@@ -61,7 +67,10 @@ _JS_TRIM = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2
 _TABLE_SEP_CELL = re.compile(r":?-+:?\Z")  # SEP_CELL_RE
 _TAB_STOP = 4
 _DELIMITER = re.compile(r"---[ \t]*$")
-_LINK_TOKEN = re.compile(r"\[\[([^\[\]\r\n]{1,256})\]\]")
+# ``[[target]]`` or ``[[target|alias]]``: the target stops at the first ``|``
+# and may not hold ``[`` or ``]``; the alias may hold anything but ``]``. Each
+# part is at most 256 UTF-16 code units, as in the preview (``wikilinks.ts``).
+_LINK_TOKEN = re.compile(r"\[\[([^\[\]|\r\n]{1,256})(?:\|([^\]\r\n]{0,256}))?\]\]")
 _LINK_SCHEME = re.compile(r"^(https?://|mailto:)", re.IGNORECASE)
 _MAX_LINKS_PER_NOTE = 64
 # Unparseable metadata can still say it is a ticket; such a note goes to the
@@ -99,6 +108,8 @@ class Note:
     diagnostics: list[Diagnostic] = field(default_factory=list)
     todos: list[Todo] = field(default_factory=list)
     links: list[str] = field(default_factory=list)
+    # Unique tags, frontmatter first, as native Kiro Notes lists them (``_tags``).
+    tags: list[str] = field(default_factory=list)
 
     def diagnose(self, code: str, message: str) -> None:
         if not any(d.code == code for d in self.diagnostics):
@@ -352,16 +363,186 @@ def _title(source: _Source) -> str | None:
     return None
 
 
+# Tags follow native Kiro Notes (kirocrew 0.14.0rc3, md_notebook/notes.py ``TAG_RE``,
+# ``_tag_end``, ``mask_code``, ``extract_tags``, ``parse_frontmatter`` and ``parse_note``),
+# so both apps list the same tags for a note. These are NOT the TODO rules above:
+# Kiro Notes blanks code with two simple patterns before it looks for tags.
+MAX_TAGS_PER_NOTE = 64
+MAX_TAG_CHARS = 128
+_KIRO_TAG = re.compile(r"(?:^|[\s(])#([^\W_][\w/-]*)", re.MULTILINE)
+_KIRO_FENCED = re.compile(r"```.*?(?:```|$)", re.DOTALL)
+_KIRO_INLINE_CODE = re.compile(r"`[^`\n]*`")
+# Kiro Notes reads frontmatter with PyYAML's ``safe_load``: YAML 1.1 implicit
+# types, so ``yes`` is True and ``010`` is 8. The ruamel nodes mdsource keeps
+# were resolved as YAML 1.2, so plain scalars in ``tags`` are resolved again
+# with PyYAML's patterns (``yaml/resolver.py``) and built like its SafeConstructor.
+_YAML11_BOOL = re.compile(r"yes|Yes|YES|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF")
+_YAML11_FLOAT = re.compile(
+    r"[-+]?(?:[0-9][0-9_]*)\.[0-9_]*(?:[eE][-+][0-9]+)?|\.[0-9][0-9_]*(?:[eE][-+][0-9]+)?"
+    r"|[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)")
+_YAML11_INT = re.compile(
+    r"[-+]?0b[0-1_]+|[-+]?0[0-7_]+|[-+]?(?:0|[1-9][0-9_]*)|[-+]?0x[0-9a-fA-F_]+|[-+]?[1-9][0-9_]*(?::[0-5]?[0-9])+")
+_YAML11_NULL = re.compile(r"~|null|Null|NULL|")
+_YAML11_TIMESTAMP = re.compile(
+    r"(?P<year>[0-9]{4})-(?P<month>[0-9][0-9]?)-(?P<day>[0-9][0-9]?)"
+    r"(?:(?:[Tt]|[ \t]+)(?P<hour>[0-9][0-9]?):(?P<minute>[0-9][0-9]):(?P<second>[0-9][0-9])"
+    r"(?:\.(?P<fraction>[0-9]*))?(?:[ \t]*(?P<tz>Z|(?P<tz_sign>[-+])(?P<tz_hour>[0-9][0-9]?)"
+    r"(?::(?P<tz_minute>[0-9][0-9]))?))?)?")
+_YAML11_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_YAML11_IMPLICIT = (("bool", _YAML11_BOOL), ("float", _YAML11_FLOAT), ("int", _YAML11_INT), ("null", _YAML11_NULL))
+
+
+class _NoFrontmatterTags(ValueError):
+    """PyYAML would reject the document (or raise) here, so Kiro Notes reads no frontmatter tags."""
+
+
+def _yaml11_tag(value: str) -> str:
+    for tag, pattern in _YAML11_IMPLICIT:
+        if pattern.fullmatch(value):
+            return tag
+    if _YAML11_DATE.fullmatch(value) or (_YAML11_TIMESTAMP.fullmatch(value) and ":" in value):
+        return "timestamp"
+    if value in ("<<", "="):  # merge and value types: SafeConstructor has no constructor for them
+        raise _NoFrontmatterTags(value)
+    return "str"
+
+
+def _sexagesimal(text: str, number: type) -> int | float:
+    total, base = number(0), 1
+    for part in reversed(text.split(":")):
+        total += number(part) * base
+        base *= 60
+    return total
+
+
+def _yaml11_scalar(tag: str, value: str) -> object:
+    """One scalar as PyYAML's SafeConstructor builds it, then made JSON-safe like Kiro Notes' ``_json_safe``."""
+    try:
+        if tag == "null":
+            return None
+        if tag == "bool":
+            return {"yes": True, "no": False, "true": True, "false": False, "on": True, "off": False}[value.lower()]
+        if tag in ("int", "float"):
+            digits = value.replace("_", "")
+            if tag == "float":
+                digits = digits.lower()
+            sign = -1 if digits[0] == "-" else 1
+            if digits[0] in "+-":
+                digits = digits[1:]
+            if tag == "int":
+                if digits == "0":
+                    return 0
+                if digits.startswith("0b"):
+                    return sign * int(digits[2:], 2)
+                if digits.startswith("0x"):
+                    return sign * int(digits[2:], 16)
+                if digits[0] == "0":
+                    return sign * int(digits, 8)
+                return sign * (_sexagesimal(digits, int) if ":" in digits else int(digits))
+            if digits == ".inf":
+                return str(sign * math.inf)
+            if digits == ".nan":
+                return str(math.nan)
+            number = sign * (_sexagesimal(digits, float) if ":" in digits else float(digits))
+            return number if math.isfinite(number) else str(number)
+        if tag == "timestamp":
+            match = _YAML11_TIMESTAMP.fullmatch(value)
+            if match is None:
+                raise _NoFrontmatterTags(value)
+            year, month, day = int(match["year"]), int(match["month"]), int(match["day"])
+            if not match["hour"]:
+                return datetime.date(year, month, day).isoformat()
+            fraction = int((match["fraction"] or "")[:6].ljust(6, "0"))
+            tzinfo = None
+            if match["tz_sign"]:
+                delta = datetime.timedelta(hours=int(match["tz_hour"]), minutes=int(match["tz_minute"] or 0))
+                tzinfo = datetime.timezone(-delta if match["tz_sign"] == "-" else delta)
+            elif match["tz"]:
+                tzinfo = datetime.timezone.utc
+            return datetime.datetime(year, month, day, int(match["hour"]), int(match["minute"]),
+                                     int(match["second"]), fraction, tzinfo=tzinfo).isoformat()
+        if tag == "binary":
+            return base64.decodebytes(value.encode("ascii")).decode("utf-8", "replace")
+    except (ValueError, IndexError, KeyError, OverflowError, binascii.Error) as err:
+        raise _NoFrontmatterTags(value) from err
+    return value
+
+
+def _yaml11_value(node, raw: str) -> object:
+    if isinstance(node, SequenceNode):
+        return [_yaml11_value(child, raw) for child in node.value]
+    if isinstance(node, MappingNode):
+        return {str(_yaml11_value(key, raw)): _yaml11_value(value, raw) for key, value in node.value}
+    explicit = raw.startswith("!", node.start_mark.index)
+    tag = _yaml11_tag(node.value) if node.style is None and not explicit else node.tag.rsplit(":", 1)[-1]
+    return _yaml11_scalar(tag, node.value)
+
+
+def _frontmatter_tags(source: _Source, kiro_end: int) -> list[str]:
+    # Only when Quartizo read the same block Kiro Notes found, and accepted it.
+    if source.yaml_start is None or source.yaml_end is None or source.body_start != kiro_end:
+        return []
+    node = source.fields.get("tags")
+    if not isinstance(node, SequenceNode):
+        return []
+    try:
+        items = _yaml11_value(node, source.text[source.yaml_start:source.yaml_end])
+        # str() of an int past Python's digit limit raises (Kiro Notes fails the whole read there).
+        return [unicodedata.normalize("NFC", str(item)) for item in items]
+    except (_NoFrontmatterTags, ValueError):
+        return []
+
+
+def _blank_code(match: re.Match[str]) -> str:
+    return re.sub(r"[^\n]", " ", match[0])
+
+
+def _inline_tags(body: str) -> list[str]:
+    """Kiro Notes' ``extract_tags``: blank code, NFC, then ``#tag`` after a line start, whitespace or ``(``."""
+    text = unicodedata.normalize("NFC", _KIRO_INLINE_CODE.sub(_blank_code, _KIRO_FENCED.sub(_blank_code, body)))
+    tags: list[str] = []
+    for match in _KIRO_TAG.finditer(text):
+        end = match.end(1)
+        # Python's \w has no combining marks, so continue through them: #हिन्दी is one tag, not #ह.
+        while end < len(text) and (text[end].isalnum() or text[end] in "_/-" or unicodedata.category(text[end])[0] == "M"):
+            end += 1
+        tags.append(text[match.start(1):end])
+    return tags
+
+
+def _tags(source: _Source, note: Note) -> None:
+    """Frontmatter ``tags:`` (a YAML list only) then inline ``#tags``, unique, first seen, case-sensitive."""
+    frontmatter = _KIRO_FRONTMATTER.match(source.text)
+    body_start = frontmatter.end() if frontmatter else 0
+    fm_tags = _frontmatter_tags(source, body_start) if frontmatter else []
+    tags: dict[str, None] = {}
+    for tag in [*fm_tags, *_inline_tags(source.text[body_start:])]:
+        if len(tag) > MAX_TAG_CHARS or tag in tags:
+            continue
+        if len(tags) == MAX_TAGS_PER_NOTE:
+            note.diagnose("tag_limit", f"only the first {MAX_TAGS_PER_NOTE} tags are indexed")
+            break
+        tags[tag] = None
+    note.tags = list(tags)
+
+
+def _utf16_units(text: str) -> int:
+    return len(text.encode("utf-16-le")) // 2
+
+
 def _wikilink(state: StateInline, silent: bool) -> bool:
     if silent or state.linkLevel or not state.src.startswith("[[", state.pos):
         return False
     match = _LINK_TOKEN.match(state.src, state.pos, state.posMax)
-    if not match or len(match[1].encode("utf-16-le")) > 512:
+    if not match or _utf16_units(match[1]) > 256 or _utf16_units(match[2] or "") > 256:
         return False
-    key = target_key(match[1].partition("|")[0])
+    key = target_key(match[1])
     if key is None:
         return False
-    state.push("wikilink", "", 0).content = key
+    token = state.push("wikilink", "", 0)
+    token.content = key
+    # Where the link sits in this inline source, for wikilink_spans().
+    token.meta = {"start": match.start(), "end": match.end(), "target": match.span(1), "alias": match[2]}
     state.pos = match.end()
     return True
 
@@ -388,6 +569,99 @@ def _links(source: _Source) -> list[str]:
     return list(targets)
 
 
+class WikilinkSpan(NamedTuple):
+    """One wikilink the index counts, as character offsets into the full text."""
+
+    start: int  # offset of the first '['
+    end: int  # offset just after the closing ']]'
+    target_start: int  # the target without surrounding whitespace
+    target_end: int
+    target: str
+    alias: str | None  # raw text after the first '|', or None
+
+
+def wikilink_spans(text: str) -> list[WikilinkSpan]:
+    """Every wikilink ``_links`` would index in *text*, with exact offsets.
+
+    Uses the same parser and rule as the index, so links in code spans, fences,
+    indented code, link labels and frontmatter are skipped the same way. Each
+    inline source line is mapped back to its physical line; a link that cannot
+    be placed exactly is left out rather than guessed.
+    """
+    source = _Source(text.encode("utf-8"), text, Note(hash="", size=0, title=""))
+    body = text[source.body_start:]
+    if "[[" not in body:
+        return []
+    spans: list[WikilinkSpan] = []
+    cursors: dict[int, int] = {}  # table row -> where its next cell may start
+    tokens = _LINK_MARKDOWN.parse(body)
+    for index, block in enumerate(tokens):
+        if block.type != "inline" or not block.children or block.map is None:
+            continue
+        links = [child for child in block.children if child.type == "wikilink" and child.meta]
+        cell = index > 0 and tokens[index - 1].type in ("th_open", "td_open")
+        if links or cell:
+            spans.extend(_place_links(source, block.content, block.map[0], cursors if cell else None, links))
+    return spans
+
+
+def _place_links(source: _Source, content: str, first_line: int, cursors: dict[int, int] | None,
+                 links: list) -> list[WikilinkSpan]:
+    # A table cell is one trimmed slice of its row in which the parser turned
+    # each ``\|`` into ``|``; any other inline source is a run of physical
+    # lines, each missing only its indentation and block markers. The cells of
+    # one row are placed left to right, so equal cells don't share a place.
+    cell = cursors is not None
+    placed: list[tuple[int, int, int | None, str]] = []  # content start, shift, text offset, stripped line
+    content_start = 0
+    for number, line in enumerate(content.split("\n")):
+        stripped = line.lstrip(" \t")
+        physical = source.body_line + first_line + number
+        at = None
+        if physical < len(source.lines):
+            line_start = source.char_starts[physical]
+            if physical == 0 and source.body_start == 1:
+                line_start = 1  # after the BOM
+            original = source.text[line_start:source.char_starts[physical + 1]].rstrip("\r\n").replace("\0", "\ufffd")
+            wanted = stripped.replace("|", "\\|") if cell else stripped
+            found = original.find(wanted, cursors.get(physical, 0) if cursors is not None else 0)
+            if found >= 0:
+                at = line_start + found
+                if cursors is not None:
+                    cursors[physical] = found + len(wanted)
+        placed.append((content_start, len(line) - len(stripped), at, stripped))
+        content_start += len(line) + 1
+
+    def locate(position: int) -> int | None:
+        for begin, shift, at, stripped in reversed(placed):
+            if begin <= position:
+                column = position - begin - shift
+                if at is None or not 0 <= column <= len(stripped):
+                    return None
+                return at + column + (stripped[:column].count("|") if cell else 0)
+        return None
+
+    spans = []
+    for link in links:
+        meta = link.meta
+        raw_start, raw_end = meta["target"]
+        raw_target = content[raw_start:raw_end]
+        target = raw_target.strip(_JS_TRIM)
+        start, last = locate(meta["start"]), locate(meta["end"] - 1)
+        target_start = locate(raw_start + len(raw_target) - len(raw_target.lstrip(_JS_TRIM)))
+        if start is None or last is None or target_start is None:
+            continue
+        original = source.text[start:last + 1]
+        if cell:
+            original = original.replace("\\|", "|")
+        if original.replace("\0", "\ufffd") != content[meta["start"]:meta["end"]]:
+            continue
+        if source.text[target_start:target_start + len(target)] != target:
+            continue
+        spans.append(WikilinkSpan(start, last + 1, target_start, target_start + len(target), target, meta["alias"]))
+    return spans
+
+
 def parse_note(path: str, data: bytes) -> Note:
     """Everything the index stores for one note. Never raises for bad content."""
     note = Note(hash=hashlib.sha256(data).hexdigest(), size=len(data), title=_stem(path))
@@ -404,6 +678,7 @@ def parse_note(path: str, data: bytes) -> Note:
     note.title = _title(source) or note.title
     _todos(source, note)
     note.links = _links(source)
+    _tags(source, note)
     return note
 
 
