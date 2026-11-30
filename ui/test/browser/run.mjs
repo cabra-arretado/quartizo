@@ -1514,7 +1514,12 @@ try {
   success = true
   console.log('All browser regressions passed with the production bundle and real signed backend.')
 } catch (error) {
-  if (page && !page.isClosed()) await page.screenshot({ path: path.join(artifacts, 'failure.png'), fullPage: true }).catch(() => {})
+  if (page && !page.isClosed()) {
+    await page.screenshot({ path: path.join(artifacts, 'failure.png'), fullPage: true }).catch(() => {})
+    // CI keeps no artifacts, so the page's text is the only record of what was on screen.
+    const text = await page.locator('body').innerText({ timeout: 5000 }).catch(() => '(page text unavailable)')
+    console.error(`--- page text at failure (${page.url()}) ---\n${text}\n--- end page text ---`)
+  }
   console.error(`Browser regression failed. Artifacts: ${artifacts}`)
   throw error
 } finally {
