@@ -12,6 +12,7 @@ from unittest import mock
 from tests.backend.test_http import SECRET, _request, _start, _stop
 from tests.backend.test_workspace import TmpTree, signed_json
 
+# isort: split
 import db  # noqa: E402  (test_workspace put backend/ on sys.path)
 import preferences  # noqa: E402
 
@@ -190,7 +191,7 @@ class ChatStartTests(TmpTree):
         for number in range(10):
             owner = f"owner{number}"
             self.store({"startOn": "last"}, owner)
-            calls = [lambda: preferences.read(self.path, owner)] * 4 + [lambda: self.patch(owner, startOn="last")]
+            calls = [lambda owner=owner: preferences.read(self.path, owner)] * 4 + [lambda owner=owner: self.patch(owner, startOn="last")]
             with ThreadPoolExecutor(max_workers=len(calls)) as pool:
                 for future in [pool.submit(call) for call in calls]:
                     future.result()
