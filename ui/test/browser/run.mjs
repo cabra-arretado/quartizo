@@ -1476,6 +1476,8 @@ let browser
 let fixture
 let page
 let success = false
+const errors = []
+const consoleErrors = []
 try {
   await build({ entryPoints: [path.join(here, 'entry.jsx')], bundle: true, outfile: bundle, format: 'esm',
     nodePaths: [path.join(ui, 'node_modules')], alias: {
@@ -1484,8 +1486,9 @@ try {
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) })
   fixture = await startFixture()
   page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
-  const errors = []
   page.on('pageerror', error => errors.push(String(error)))
+  page.on('requestfinished', request => { if (/preferences/.test(request.url())) void request.response().then(response => consoleErrors.push(`${request.method()} ${request.url()} ${response?.status()} ${request.postData()?.slice(0, 200) ?? ''}`)) })
+  page.on('console', message => { if (['error', 'warning'].includes(message.type())) consoleErrors.push(message.text()) })
   await cancelledPreviewRegression(page, fixture)
   await draftAndRequestRegression(page, fixture)
   await selfDropRegression(page, fixture)
@@ -1524,6 +1527,7 @@ try {
       checked: [...document.querySelectorAll('[role=radio]')].map(item => `${item.textContent}=${item.getAttribute('aria-checked')}`),
       storage: Object.fromEntries(Object.keys(localStorage).map(key => [key, localStorage.getItem(key)?.slice(0, 600)])),
     })).catch(error => String(error))
+    console.error(`--- page errors ---\n${errors.join('\n')}\n--- console ---\n${consoleErrors.slice(-30).join('\n')}\n--- end errors ---`)
     console.error(`--- page state at failure ---\n${JSON.stringify(state, null, 1)}\n--- end page state ---`)
   }
   console.error(`Browser regression failed. Artifacts: ${artifacts}`)
