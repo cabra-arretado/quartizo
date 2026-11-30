@@ -85,7 +85,10 @@
 
 .qz-note-message { font-size: calc(12px * var(--qz-scale, 1)); }
 .qz-note-message:empty { display: none; }
-.qz-note-save-status { white-space: nowrap; }
+/* Room for "Unsaved changes" even while empty, so typing does not move the toolbar buttons. */
+.qz-note-save-status { white-space: nowrap; min-inline-size: 16ch; text-align: end; }
+.qz-note-save-status:empty { display: inline-block; }
+@media (max-width: 640px) { .qz-note-save-status { min-inline-size: 0; } .qz-note-save-status:empty { display: none; } }
 .qz-note-pin-button[aria-disabled="true"] { opacity: .55; cursor: default; }
 .qz-notes-rendered {
   min-width: 0;
