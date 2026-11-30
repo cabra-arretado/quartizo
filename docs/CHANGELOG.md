@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Steady note toolbar.** The save status no longer pushes the Rendered/Raw
+  switch aside when a note gets unsaved changes, so a click right after typing
+  lands where you aimed.
+- **Python 3.12 or newer** is now the stated requirement (it said 3.10, which CI
+  never tested). CI tests 3.12 on macOS and Linux, and 3.13 on Linux.
+
 ## 0.13.0 - 2026-11-30
 
 - **Note history.** Quartizo keeps recent versions of each note (30 days, 250 MB

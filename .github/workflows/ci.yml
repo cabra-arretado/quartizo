@@ -24,6 +24,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
         python: ["3.12", "3.13"]
+        # macOS runs only the Python KiroCrew ships (3.12): it is there for the file-system
+        # differences, and macOS runners are slow and scarce.
+        exclude:
+          - os: macos-latest
+            python: "3.13"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -50,8 +50,9 @@ Makefile, ruff.toml, .github/workflows/ci.yml        quality gates
 ## Requirements
 
 - Node 22.12+ and npm (to build the UI; CI uses 22).
-- Python 3.10+ (CI tests 3.12 and 3.13). KiroCrew provisions the native file
-  watcher and Markdown parser for backlinks from `requirements.txt`.
+- Python 3.12+ (CI tests 3.12 on macOS and Linux, and 3.13 on Linux).
+  KiroCrew provisions the native file watcher and Markdown parser for
+  backlinks from `requirements.txt`.
 - macOS or Linux. Windows is unsupported.
 - KiroCrew **0.13.1 or newer** (the Chat tab needs its chat API; the manifest
   declares it as `minKiroCrewVersion`). After updating Quartizo, make sure the
