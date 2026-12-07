@@ -1,9 +1,3 @@
-.qz-start-checklist {
-  margin: 0;
-  padding-inline-start: 1.5em;
-  text-align: start;
-}
-
 .qz-board-view-panel { padding: 14px; }
 .qz-board-view-settings {
   display: flex;
@@ -103,4 +97,10 @@
 /* The keyboard tip is of no use on touch screens. */
 @media (pointer: coarse) {
   .qz-board-hint { display: none; }
+}
+
+/* Phones: get the Tasks board higher up the screen (its description and button words go first). */
+@media (max-width: 640px) {
+  .qz-tasks-view .qz-section-description, .qz-narrow-hide { display: none; }
+  .qz-board-meta { margin-block: -4px; }
 }

@@ -172,9 +172,12 @@ for what the chat grant shares.
    or create a file at a path such as `Projects/launch.md`. If you also use
    native Kiro Notes, attach the same folder there separately.
 
-   Existing notes open in **Rendered** view by default. Click a block to edit
-   it in place, or choose **Raw** to edit the whole file. Edits save when you
-   leave the editor. Checking or unchecking a task saves immediately.
+   Existing notes open in **Rendered** view by default (change it in
+   **Settings → Notes**). Click a block to edit it in place, or choose **Raw**
+   to edit the whole file; that choice lasts until you reopen Quartizo. Edits
+   save when you leave the editor. Checking or unchecking a task saves
+   immediately. **Delete…** removes a note after you confirm, and **Undo**
+   brings it back while note history is on.
    Use **Settings → Notes** to set reading width, text size, line spacing,
    editor size, and heading styles. Pin notes to keep them at the top of the
    browser. Press `/` to search and `Cmd+N` or `Ctrl+N` to create a note.
@@ -209,7 +212,7 @@ for what the chat grant shares.
 3. **Tasks** groups tickets by status and defaults to manual rank order.
    Use **View** to change card density, choose visible fields, hide empty
    columns, or sort a column alphabetically.
-   Tickets without a configured status go to **Needs repair**. Diagnostic
+   Tickets without a configured status go to **Needs a column**. Diagnostic
    badges explain metadata problems such as invalid YAML or duplicate ticket
    IDs. Two notes with the same `id` are shown separately. Arrow keys move
    between cards.
@@ -236,18 +239,18 @@ for what the chat grant shares.
    **Refresh** runs reconciliation immediately. **Rescan folder**, under
    **Settings → Folders → Advanced**, also re-parses every note. An incomplete scan or an unreadable note preserves last-known
    state and shows a warning.
-6. Turning off **Include in Tasks, Notes, and TODOs** drops the folder's index. **Remove**
+6. Turning off **Use in Chat, Tasks, Notes, and TODOs** drops the folder's index. **Remove**
    forgets the folder. Nothing on disk changes either way. A folder that still
    has tasks from Quartizo's old database board says how many, and removing it
    deletes them only once you confirm.
 
 ### Board columns and working with an agent
 
-In **Settings → Board**, expand **Board columns** under a connected folder.
+In **Settings → Board**, pick the folder with the **Workspace** picker; **Board columns** shows its columns.
 Rename, recolor, reorder, add, or remove columns and choose **Save columns**. The first column
 is the default when you create a ticket or use an existing note. A rename
 keeps the status ID stored in Markdown. If you remove a column, its tickets
-appear in **Needs repair**. Move them to a configured column or add a column
+appear in **Needs a column**. Move them to a configured column or add a column
 with the same status ID to restore them to the board. Custom status IDs start
 with a lowercase letter, use lowercase letters, digits, and underscores, and
 are at most 32 characters. Quote them in Markdown frontmatter.

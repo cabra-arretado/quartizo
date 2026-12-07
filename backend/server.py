@@ -423,6 +423,9 @@ class Handler(BaseHTTPRequestHandler):
             return 200, writer.move_preview(ws, {"path": _q(query, "path", None), "newPath": _q(query, "newPath", None)})
         if rest == ["notes", "move"] and self.command == "POST":
             return 200, writer.move_note(ws, self._json_body())
+        if rest == ["notes", "delete"] and self.command == "POST":
+            body = self._json_body()
+            return 200, writer.delete_note(ws, body.get("path"), body.get("expectedHash"), source="quartizo")
         found = self._handle_history(writer, ws, rest, query)
         if found is not None:
             return found

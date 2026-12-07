@@ -28,6 +28,18 @@ const icons = {
 
 export type IconName = keyof typeof icons
 
+/** The same "no folder yet" panel on every tab, with a line about what that tab needs it for. */
+export function ConnectFolder({ children, onSettings }: { children: ReactNode; onSettings: () => void }) {
+  return (
+    <div className="qz-empty">
+      <span className="qz-empty-icon"><Icon name="folder" /></span>
+      <h2>Connect a notes folder</h2>
+      <p>{children}</p>
+      <button type="button" className="qz-button" data-variant="primary" onClick={onSettings}>Connect a folder</button>
+    </div>
+  )
+}
+
 export function Icon({ name }: { name: IconName }) {
   return <svg className="qz-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[name]}</svg>

@@ -41,7 +41,7 @@ import {
 import { KIRO_NOTES_ROUTE, type NoteLocation, noteName } from './noteNav'
 import { headingColorCss } from './noteAppearance'
 import type { Preferences } from './preferences'
-import { Dialog, ErrorLine, Icon, Menu, usePageVisible } from './ui'
+import { ConnectFolder, Dialog, ErrorLine, Icon, Menu, usePageVisible } from './ui'
 
 /** Visible views poll SQLite results. Only an explicit Refresh requests a full scan. */
 export const SCANNING_MS = 1500
@@ -230,19 +230,11 @@ function CopyName({ path, compact = false }: { path: string; compact?: boolean }
   )
 }
 
-function NoCompanions({ onSettings }: { onSettings: () => void }) {
-  return (
-    <div className="qz-empty">
-      <span className="qz-empty-icon"><Icon name="folder" /></span>
-      <h2>Get started with Quartizo</h2>
-      <ol className="qz-start-checklist">
-        <li>Add a folder of Markdown files in Settings.</li>
-        <li>Create a note in Notes.</li>
-        <li>Create a ticket or turn your note into one in Tasks.</li>
-      </ol>
-      <button type="button" className="qz-button" data-variant="primary" onClick={onSettings}>Open Settings</button>
-    </div>
-  )
+
+/** A diagnostic as a card badge; the badge's tooltip carries the full message. */
+function badgeText(code: string, status: string | null | undefined): string {
+  if (code === 'unconfigured_status') return status ? `no column for “${status}”` : 'needs a column'
+  return code.replace(/_/g, ' ')
 }
 
 // ---------------------------------------------------------------------------
@@ -270,7 +262,7 @@ export function TasksView(props: CompanionViewProps & { onBoardSettings?: () => 
   if (failure && !companions) return <ErrorLine failure={failure} />
   if (!companions) return <p className="qz-muted qz-loading" role="status">Loading folders…</p>
   return (
-    <div className="qz-stack">
+    <div className="qz-stack qz-tasks-view">
       <ErrorLine failure={failure} />
       <div className="qz-view-heading">
         <div>
@@ -278,7 +270,9 @@ export function TasksView(props: CompanionViewProps & { onBoardSettings?: () => 
           <p className="qz-section-description">Plan and track tickets stored in your notes.</p>
         </div>
       </div>
-      {companions.length === 0 && <NoCompanions onSettings={props.onSettings} />}
+      {companions.length === 0 && <ConnectFolder onSettings={props.onSettings}>
+        Tickets are Markdown notes. Connect a folder of Markdown files to plan and track them here.
+      </ConnectFolder>}
       {companions.length > 0 && !current && !failure && <p className="qz-muted qz-loading" role="status">Loading the selected folder…</p>}
       {companions.map(({ workspace }) => <div key={workspace.uid} hidden={workspace.id !== current?.id}>
         <TicketBoard api={props.api} workspace={workspace} active={active && workspace.id === current?.id}
@@ -556,7 +550,7 @@ function TicketBoard(props: Omit<CompanionViewProps, 'workspaceId' | 'active'> &
           {data && hideEmptyLanes && emptyCount > 0 && <button type="button" className="qz-button" data-variant="quiet" aria-expanded={showEmpty}
             onClick={() => setShowEmpty(value => !value)}>{showEmpty ? 'Hide empty columns' : `Show empty columns (${emptyCount})`}</button>}
           <IndexStatusLine statuses={indexes} />
-          <button type="button" className="qz-button" data-variant="quiet" onClick={() => void refresh()} disabled={busy || action.pending}><Icon name="refresh" />Refresh</button>
+          <button type="button" className="qz-button" data-variant="quiet" aria-label="Refresh" title="Refresh" onClick={() => void refresh()} disabled={busy || action.pending}><Icon name="refresh" /><span className="qz-narrow-hide">Refresh</span></button>
         </div>
       </div>
       <IndexWarnings statuses={indexes} names={[workspace.name]} onSettings={props.onSettings} />
@@ -604,7 +598,7 @@ function TicketBoard(props: Omit<CompanionViewProps, 'workspaceId' | 'active'> &
           <button type="button" className="qz-button" disabled={action.pending || formPending} onClick={() => setForm('promote')}><Icon name="note" />Use existing note</button>
         </div>
       </div>}
-      {data && shown.length > 0 && <p className="qz-muted qz-board-hint">Tip: focus a card title, then use the arrow keys to move between cards. Scroll sideways for more columns.</p>}
+      {data && shown.length > 0 && <p className="qz-muted qz-board-hint">Tip: focus a card title, then use the arrow keys to move between cards.{(edges.start || edges.end) && ' Scroll sideways for more columns.'}</p>}
       {data && shown.length > 0 && (
         <div className="qz-board-wrap" data-more-start={edges.start || undefined} data-more-end={edges.end || undefined}>
         <div ref={boardRef} className="qz-board" data-density={preferences.boardDensity} tabIndex={0} onKeyDown={onKey} aria-label={`Board of ${workspace.name}`} role="group">
@@ -793,14 +787,15 @@ function TicketCard(props: {
       </div>}
       {fields.badges && (showFolder || t.diagnostics.length > 0) && <div className="qz-actions qz-ticket-badges">
         {showFolder && <FolderLabel name={props.folder} appearance={folderAppearance} />}
-        {t.diagnostics.map(d => <span key={d.code} className="qz-badge" title={d.message}>{d.code.replace(/_/g, ' ')}</span>)}
+        {t.diagnostics.map(d => <span key={d.code} className="qz-badge" title={d.message}>{badgeText(d.code, t.status)}</span>)}
       </div>}
     </div>
     <div className="qz-ticket-footer">
       <div className="qz-ticket-status">
-        <select className="qz-input" aria-label={`Move ${t.title} to column`} title="Move to column" value={status} disabled={props.disabled}
+        <select className="qz-input" aria-label={`Move ${t.title} to column`} value={status} disabled={props.disabled}
+          title={!status && t.status ? `Status “${t.status}” has no column. Move it to one.` : 'Move to column'}
           onChange={e => props.onMove(e.target.value)}>
-          {!status && <option value="" disabled>{t.status ? `No column for ${t.status}` : 'Needs repair'}</option>}
+          {!status && <option value="" disabled>Choose…</option>}
           {props.columns.map(c => <option key={c.id} value={c.id} disabled={props.maintenance.includes(c.id)}>{c.label}</option>)}
         </select>
       </div>
@@ -897,21 +892,25 @@ export function TodoView(props: CompanionViewProps) {
 
   if (statusFailure) return <ErrorLine failure={statusFailure} />
   if (!companions) return <p className="qz-muted qz-loading" role="status">Loading folders…</p>
-  if (companions.length === 0) return <NoCompanions onSettings={props.onSettings} />
+  const heading = <div>
+    <h2 className="qz-section-title">TODOs</h2>
+    <p className="qz-section-description">Find and complete Markdown TODOs across your connected folders.</p>
+  </div>
+  if (companions.length === 0) return <div className="qz-stack qz-todos">
+    <div className="qz-view-heading">{heading}</div>
+    <ConnectFolder onSettings={props.onSettings}>Connect a folder of Markdown files to find and complete its TODOs.</ConnectFolder>
+  </div>
   return (
     <div className="qz-stack qz-todos">
       <div className="qz-view-heading">
-        <div>
-          <h2 className="qz-section-title">TODOs</h2>
-          <p className="qz-section-description">Find and complete Markdown TODOs across your shared folders.</p>
-        </div>
+        {heading}
         <button type="button" className="qz-button" data-variant="quiet" onClick={() => navigate(KIRO_NOTES_ROUTE)}><Icon name="external" />Open Kiro Notes</button>
       </div>
       <div className="qz-todo-filters qz-panel-surface">
         <label className="qz-field">Search
           <span className="qz-search">
             <Icon name="search" />
-            <input className="qz-input" ref={searchField} type="search" placeholder="Search tasks or notes…"
+            <input className="qz-input" ref={searchField} type="search" placeholder="Search TODOs or notes…"
               value={search} maxLength={MAX_FILTER_SEARCH} onChange={e => setSearch(e.target.value)} />
           </span>
         </label>

@@ -13,6 +13,8 @@ import { ErrorLine, Icon } from './ui'
 
 export type NewPropertyKind = 'string' | 'number' | 'bool' | 'date' | 'list'
 
+const LIST = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
+
 const REASONS: Record<string, string> = {
   edit_in_raw: 'Edit this in Raw',
   ticket_identity: 'Quartizo manages this ticket field',
@@ -86,6 +88,7 @@ export default function PropertiesPane({ api, workspaceId, path, hash, locked, w
   }, [api, hash, path, workspaceId])
 
   const properties = data?.properties ?? []
+  const managed = properties.filter(p => p.reason === 'ticket_identity').map(p => p.key)
   const expanded = open ?? properties.length > 0
   const readOnly = locked || !!writeProblem || busy || data?.hash !== hash
 
@@ -144,6 +147,11 @@ export default function PropertiesPane({ api, workspaceId, path, hash, locked, w
           </tr>)}
         </tbody>
       </table>}
+      {!readOnly && managed.length > 0 && <p className="qz-muted qz-note-message">
+        Quartizo manages {LIST.formatToParts(managed).map((part, index) => part.type === 'element'
+          ? <code key={index} className="qz-mono">{part.value}</code> : <span key={index}>{part.value}</span>)} for
+        this ticket, so {managed.length === 1 ? 'it is' : 'they are'} read-only here.
+      </p>}
       {count === 0 && !data?.error && data && <p className="qz-muted qz-note-message">No properties.</p>}
       {adding && !readOnly
         ? <AddProperty existing={properties.map(p => p.key)} onCancel={() => setAdding(false)}
@@ -177,7 +185,9 @@ function ValueView({ property, readOnly, onEdit, onToggle }: {
   const text = displayValue(property)
   if (!property.editable || readOnly) {
     const reason = property.reason ? REASONS[property.reason] : undefined
-    return <span className="qz-property-text" title={reason}>{text}{reason && !readOnly
+    // Ticket fields get one note under the table instead of the same reason on every row.
+    const inline = reason && !readOnly && property.reason !== 'ticket_identity'
+    return <span className="qz-property-text" title={reason}>{text}{inline
       ? <span className="qz-muted qz-property-reason"> · {reason}</span> : null}</span>
   }
   return <button type="button" className="qz-property-value" aria-label={`Edit ${property.key}`} onClick={onEdit}>

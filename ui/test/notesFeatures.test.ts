@@ -144,7 +144,7 @@ describe('history', () => {
 
   it('labels sources with the glossary wording', () => {
     expect(['quartizo', 'restore', 'agent', 'during-agent', 'disk'].map(versionSourceLabel)).toEqual([
-      'Quartizo', 'Restored', 'Notes agent', 'Changed while the Notes agent was working', 'Changed on disk',
+      'You, in Quartizo', 'Restored', 'Notes agent', 'Changed while the Notes agent was working', 'Changed on disk',
     ])
   })
 

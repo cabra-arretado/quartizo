@@ -166,7 +166,7 @@ export function blockIndexForLine(blocks: readonly { start?: number; end?: numbe
 // --- History and move wording -----------------------------------------------------------------
 
 const SOURCE_LABELS: Record<string, string> = {
-  quartizo: 'Quartizo',
+  quartizo: 'You, in Quartizo',
   restore: 'Restored',
   agent: 'Notes agent',
   'during-agent': 'Changed while the Notes agent was working',

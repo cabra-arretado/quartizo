@@ -593,6 +593,11 @@ export function previewNoteMove(api: AppApi, wsId: number, path: string, newPath
   return api.get(workspacePath(wsId, 'notes/move-preview') + query({ path, newPath }), init)
 }
 
+/** Call only after the user confirmed. Hash-checked: 409 `conflict` when the note changed on disk. `restorable`: Undo can bring it back. */
+export function deleteNote(api: AppApi, wsId: number, path: string, expectedHash: string): Promise<{ path: string; hash: null; restorable: boolean }> {
+  return api.post(workspacePath(wsId, 'notes/delete'), { path, expectedHash })
+}
+
 /** Call only after the user asked for it. 409 `exists`/`conflict`, 400 `unlinkable_path` (retry without link updates). */
 export function moveNote(api: AppApi, wsId: number, body: { path: string; newPath: string; expectedHash: string; updateLinks: boolean }): Promise<MoveNoteResult> {
   return api.post(workspacePath(wsId, 'notes/move'), body)

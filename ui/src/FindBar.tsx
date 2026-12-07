@@ -1,7 +1,7 @@
 /** Find and replace in the open note's Markdown (plan 5d). Replace all is one edit, so one draft change. */
-import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { findAll, replaceAll, replaceOne } from './findReplace'
-import { scrollTextareaTo } from './textareaCaret'
+import { caretPosition, scrollTextareaTo } from './textareaCaret'
 import { Icon } from './ui'
 
 export interface FindBarProps {
@@ -24,6 +24,22 @@ export function firstMatchFrom(matches: readonly { start: number }[], caret: num
   return index < 0 ? 0 : index
 }
 
+/** The vertical band where the textarea is actually on screen: inside it and inside every scrolling ancestor. */
+function visibleBand(element: HTMLElement): { top: number; bottom: number } {
+  const box = element.getBoundingClientRect()
+  let top = Math.max(box.top, 0)
+  let bottom = Math.min(box.bottom, window.innerHeight)
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node)
+    if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'hidden') {
+      const rect = node.getBoundingClientRect()
+      top = Math.max(top, rect.top)
+      bottom = Math.min(bottom, rect.bottom)
+    }
+  }
+  return { top, bottom }
+}
+
 export default function FindBar({ text, textarea, canReplace, initialQuery = '', focusToken, onReplace, onClose }: FindBarProps) {
   const [query, setQuery] = useState(initialQuery)
   const [replacement, setReplacement] = useState('')
@@ -31,6 +47,9 @@ export default function FindBar({ text, textarea, canReplace, initialQuery = '',
   const [wholeWord, setWholeWord] = useState(false)
   const [current, setCurrent] = useState(-1)
   const [status, setStatus] = useState('')
+  // The current match drawn over the textarea: an unfocused textarea hides its own selection.
+  const [mark, setMark] = useState<{ top: number; left: number; width: number; height: number } | null>(null)
+  const marked = useRef<{ start: number; end: number } | null>(null)
   const findField = useRef<HTMLInputElement>(null)
   // Only a find action moves the textarea's selection, never typing in the note.
   const wantSelect = useRef(false)
@@ -50,13 +69,61 @@ export default function FindBar({ text, textarea, canReplace, initialQuery = '',
     setStatus('')
   }, [options, query, textarea])
 
+  const placeMark = useCallback(() => {
+    const element = textarea.current
+    const range = marked.current
+    if (!element || !range || range.end > element.value.length) { setMark(null); return }
+    const box = element.getBoundingClientRect()
+    const start = caretPosition(element, range.start)
+    const end = caretPosition(element, range.end)
+    const top = box.top + start.top - element.scrollTop
+    // A match that wraps is marked to the end of its first line.
+    const right = end.top === start.top ? end.left : element.clientWidth
+    const left = box.left + start.left - element.scrollLeft
+    const visible = visibleBand(element)
+    if (top < visible.top || top + start.height > visible.bottom) { setMark(null); return }
+    setMark({ top, left, width: Math.max(2, right - start.left), height: start.height })
+  }, [textarea])
+
   const select = (at: number) => {
     const match = matches[at]
     const element = textarea.current
     if (!match || !element) return
     element.setSelectionRange(match.start, match.end)
     scrollTextareaTo(element, match.start)
+    marked.current = { start: match.start, end: match.end }
+    placeMark()
   }
+
+  // Follow the textarea as it scrolls or resizes; drop the mark once the note is edited.
+  useEffect(() => {
+    const element = textarea.current
+    if (!element) return
+    const update = () => placeMark()
+    element.addEventListener('scroll', update)
+    window.addEventListener('resize', update)
+    window.addEventListener('scroll', update, true)
+    // Layout changes that move or narrow the textarea without a window event: History opening, Full width, Properties.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
+    observer?.observe(element)
+    const editor = element.closest('.qz-note-editor')
+    if (editor) observer?.observe(editor)
+    return () => {
+      observer?.disconnect()
+      element.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+      window.removeEventListener('scroll', update, true)
+    }
+  }, [placeMark, textarea])
+  useLayoutEffect(() => {
+    const range = marked.current
+    if (range && !matches.some(match => match.start === range.start && match.end === range.end)) {
+      marked.current = null
+      setMark(null)
+    } else if (range) {
+      placeMark()  // an edit after the match can still rewrap the line it is on
+    }
+  }, [matches, placeMark])
 
   useEffect(() => {
     if (!wantSelect.current || index < 0) return
@@ -126,5 +193,6 @@ export default function FindBar({ text, textarea, canReplace, initialQuery = '',
         onClick={close}><Icon name="close" /></button>
     </div>
     {!canReplace && <p className="qz-muted qz-find-note">This note is read-only, so Replace is off.</p>}
+    {mark && <span className="qz-find-mark" aria-hidden="true" style={mark} />}
   </div>
 }

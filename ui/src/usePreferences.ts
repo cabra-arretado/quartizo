@@ -49,6 +49,9 @@ export function usePreferences(api: AppApi) {
   const [cache, setCache] = useState(loadPreferenceCache)
   const current = useRef(cache)
   const wake = useRef<() => void>()
+  // Coalesce a burst of changes (a folder switch touches several fields) into one request. Pending changes
+  // are already in the local cache, so nothing is lost if the page closes inside this window.
+  const wakeTimer = useRef<ReturnType<typeof setTimeout>>()
   const [status, setStatus] = useState<PreferenceStatus>('loading')
   const [ready, setReady] = useState(false)
 
@@ -63,7 +66,8 @@ export function usePreferences(api: AppApi) {
     const changes = changedFields(latest.values, patch)
     if (!Object.keys(changes).length) return
     publish({ ...latest, values: mergeChanges(latest.values, changes), pending: mergeChanges(latest.pending, changes) })
-    wake.current?.()
+    clearTimeout(wakeTimer.current)
+    wakeTimer.current = setTimeout(() => wake.current?.(), 120)
   }, [publish])
 
   useEffect(() => {
@@ -112,6 +116,7 @@ export function usePreferences(api: AppApi) {
     return () => {
       cancelled = true
       clearTimeout(retry)
+      clearTimeout(wakeTimer.current)
       wake.current = undefined
     }
   }, [api, publish])

@@ -9,7 +9,7 @@ import ChangesDialog from './ChangesDialog'
 import { endTurn, openTurn, REQUEST_TIMEOUT_MS, type TurnChanges, type Workspace } from './companionApi'
 import type { NoteLocation } from './noteNav'
 import type { Preferences } from './preferences'
-import { Dialog, Icon, usePageVisible } from './ui'
+import { ConnectFolder, Dialog, Icon, usePageVisible } from './ui'
 
 const POLL_MS = 5000
 const GONE = 'That Conversation was deleted in KiroCrew. Your next message starts a new one.'
@@ -30,10 +30,12 @@ interface ChatProps {
   unsavedNotes: ReadonlySet<string>
   onOpenNote: (note: NoteLocation) => void
   onSettings: () => void
+  /** Bumped by Ask in Chat: put the cursor in the composer once the Conversation is on screen. */
+  focusRequest?: number
 }
 
 /** One pane per visited workspace. Keeping them mounted preserves drafts and keeps each one's state apart. */
-export default function ChatView({ workspaces, workspaceId, active, ready, onSettings, ...props }: ChatProps) {
+export default function ChatView({ workspaces, workspaceId, active, ready, onSettings, focusRequest, ...props }: ChatProps) {
   const visited = useRef(new Set<string>())
   const current = workspaces?.find(w => w.id === workspaceId)
   if (active && ready && current) visited.current.add(current.uid)
@@ -41,15 +43,13 @@ export default function ChatView({ workspaces, workspaceId, active, ready, onSet
   if (!workspaces || !ready) return <p className="qz-muted qz-loading" role="status">
     {workspaces ? 'Loading preferences…' : 'Loading folders…'}
   </p>
-  if (!current) return <div className="qz-empty">
-    <span className="qz-empty-icon"><Icon name="folder" /></span>
-    <h2>Connect a notes folder</h2>
-    <p>The Notes agent works in one Workspace at a time. Connect a folder of Markdown files to start.</p>
-    <button type="button" className="qz-button" data-variant="primary" onClick={onSettings}>Connect a folder</button>
-  </div>
+  if (!current) return <ConnectFolder onSettings={onSettings}>
+    The Notes agent works in one Workspace at a time. Connect a folder of Markdown files to start.
+  </ConnectFolder>
   return <>
     {workspaces.filter(w => visited.current.has(w.uid)).map(w => <div key={w.uid} hidden={w !== current}>
-      <ConversationPane {...props} workspace={w} workspaces={workspaces} active={active && w === current} />
+      <ConversationPane {...props} workspace={w} workspaces={workspaces} active={active && w === current}
+        focusRequest={w === current ? focusRequest : undefined} />
     </div>)}
   </>
 }
@@ -61,7 +61,7 @@ interface FailedMessage {
 }
 
 function ConversationPane({
-  api, active, workspace, workspaces, conversations, onPreferencesChange, notes, onNoteDone, unsavedNotes, onOpenNote,
+  api, active, workspace, workspaces, conversations, onPreferencesChange, notes, onNoteDone, unsavedNotes, onOpenNote, focusRequest = 0,
 }: Omit<ChatProps, 'ready' | 'workspaceId' | 'onSettings' | 'workspaces'> & { workspace: Workspace; workspaces: Workspace[] }) {
   const { uid } = workspace
   const visible = usePageVisible()
@@ -189,6 +189,22 @@ function ConversationPane({
     moveFocus.current = false
     if (active) (view === 'embed' ? region.current : box.current)?.focus()
   }, [active, view, key])
+
+  // Ask in Chat: wait until this pane is active and showing a composer (the embed may still be loading).
+  const handledFocus = useRef(focusRequest)
+  useEffect(() => {
+    if (!active || focusRequest === handledFocus.current || (view !== 'start' && view !== 'embed')) return
+    let frame = 0
+    let tries = 0
+    const attemptFocus = () => {
+      const target = view === 'start' ? box.current : region.current?.querySelector<HTMLTextAreaElement>('textarea')
+      if (target) { handledFocus.current = focusRequest; target.focus(); return }
+      if (++tries < 30) frame = requestAnimationFrame(attemptFocus)
+      else { handledFocus.current = focusRequest; region.current?.focus() }
+    }
+    attemptFocus()
+    return () => cancelAnimationFrame(frame)
+  }, [active, focusRequest, view])
 
   const attempt = async (message: string, meta: ChatEmbedSendMeta | undefined, expected: string | null) => {
     const { workspace: target, stored: conversation, note: path } = latest.current
@@ -369,23 +385,26 @@ function ConversationPane({
   </div>
 
   return <section className="qz-chat qz-stack" aria-label={`Chat in ${workspace.name}`}>
-    <div className="qz-view-heading">
-      <p className="qz-chat-workspace" title={tooltip}>
-        Working in <strong>{workspace.name}</strong><span className="qz-visually-hidden">. {tooltip}</span>
-      </p>
+    <div className="qz-view-heading qz-chat-heading">
+      <div>
+        <h2 className="qz-section-title">Chat</h2>
+        <p className="qz-section-description qz-chat-workspace" title={tooltip}>
+          Working in <strong>{workspace.name}</strong><span className="qz-visually-hidden">. {tooltip}</span>
+        </p>
+      </div>
       {key && <button type="button" className="qz-button" data-variant="quiet" disabled={busy || checking || confirming}
         title={busy ? 'Wait for the agent to finish before starting a new chat' : 'Start a new Conversation in this Workspace'}
         onClick={() => setConfirming(true)}><Icon name="plus" />New chat</button>}
+      {confirming && key && <Dialog label="Start a new Conversation" className="qz-notice qz-stack qz-chat-confirm" onCancel={() => setConfirming(false)}>
+        <p>Start a new Conversation in {workspace.name}? The current one stays in KiroCrew’s chat list.</p>
+        {unknown && <p role="status">Quartizo can’t check whether the agent is still working. If it is, it keeps working in the old Conversation.</p>}
+        <div className="qz-actions">
+          <button type="button" className="qz-button" data-variant="primary" disabled={busy || checking}
+            onClick={() => void startNew()}>Start new chat</button>
+          <button type="button" className="qz-button" data-variant="quiet" disabled={checking} onClick={() => setConfirming(false)}>Cancel</button>
+        </div>
+      </Dialog>}
     </div>
-    {confirming && key && <Dialog label="Start a new Conversation" onCancel={() => setConfirming(false)}>
-      <p>Start a new Conversation in {workspace.name}? The current one stays in KiroCrew’s chat list.</p>
-      {unknown && <p role="status">Quartizo can’t check whether the agent is still working. If it is, it keeps working in the old Conversation.</p>}
-      <div className="qz-actions">
-        <button type="button" className="qz-button" data-variant="primary" disabled={busy || checking}
-          onClick={() => void startNew()}>Start new chat</button>
-        <button type="button" className="qz-button" data-variant="quiet" disabled={checking} onClick={() => setConfirming(false)}>Cancel</button>
-      </div>
-    </Dialog>}
     {reviewing && review && <ChangesDialog api={api} workspaceId={review.workspaceId}
       workspaceName={workspaces.find(w => w.id === review.workspaceId)?.name ?? workspace.name} data={review.data}
       onOpenNote={path => { setReviewing(false); onOpenNote({ workspaceId: review.workspaceId, path }) }}
@@ -418,10 +437,11 @@ function ConversationPane({
       {above}
       <form className="qz-chat-composer qz-panel-surface" onSubmit={event => { event.preventDefault(); sendDraft() }}>
         <textarea ref={box} className="qz-input" rows={3} value={draft} readOnly={sending}
-          aria-label={`Message the Notes agent in ${workspace.name}`}
-          placeholder="Ask the Notes agent… (Shift+Enter for a new line)"
+          aria-label={`Message the Notes agent in ${workspace.name}`} aria-describedby={`qz-chat-keys-${workspace.id}`}
+          placeholder="Ask about your notes, tickets or TODOs…"
           onChange={event => setDraft(event.target.value)} onKeyDown={onBoxKey} />
         <div className="qz-actions">
+          <span id={`qz-chat-keys-${workspace.id}`} className="qz-muted qz-note-message qz-chat-keys">Enter sends · Shift+Enter adds a line</span>
           <span className="qz-muted qz-note-message" role="status">{sending ? 'Sending…' : ''}</span>
           <button type="submit" className="qz-button" data-variant="primary" disabled={sending || !draft.trim()}>Send</button>
         </div>

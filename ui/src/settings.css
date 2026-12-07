@@ -5,7 +5,6 @@
   width: 100%;
   max-width: 1100px;
   min-width: 0;
-  margin-inline: auto;
   container: qz-settings / inline-size;
 }
 
@@ -31,7 +30,7 @@
   border-color: var(--qz-accent);
   background: var(--qz-accent-soft);
 }
-.qz-onboarding { display: grid; gap: 8px; padding-inline-start: 20px; margin-block: 0; }
+.qz-onboarding { display: grid; gap: 8px; padding-inline-start: 20px; margin-block: 0; list-style: decimal; }
 
 .qz-settings-panel {
   display: grid;

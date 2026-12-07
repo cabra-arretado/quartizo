@@ -62,7 +62,7 @@ def digest(data: bytes) -> str:
 def _path(value: object) -> list[str]:
     parts = validate_relpath(value)
     if not parts[-1].endswith(".md") or parts[-1] == ".md":
-        raise ApiError(400, "not_markdown", "only .md files are supported")
+        raise ApiError(400, "not_markdown", "Only Markdown (.md) notes are supported.")
     return parts
 
 
@@ -530,11 +530,32 @@ class CompanionWriter:
                     raise ApiError(403, "read_only", "the note is read-only on disk")
                 validate_scope()
                 _check_hash(_read(parent, name)[0], expected)
+                self._keep_before_delete(ws, path, current)
                 os.unlink(name, dir_fd=parent)  # removes the entry itself, never a link target
                 _fsync(parent)
             self._record(ws, path, None, expected, source)
             self.index.request_paths(ws, (path,))
-            return {"path": path, "hash": None}
+            return {"path": path, "hash": None, "restorable": self._restorable(ws, path, expected)}
+
+    def _keep_before_delete(self, ws: Workspace, path: str, data: bytes) -> None:
+        """Store the bytes about to be deleted, so Undo works even if the watcher never saw them."""
+        history = self.index.history
+        if history is None or not ws.keep_history:
+            return
+        try:
+            history.record_many(ws.uid, [note_history.item(path, data, None)], "disk", baseline_if_new=True)
+        except Exception:  # noqa: BLE001 - history never blocks a write
+            pass
+
+    def _restorable(self, ws: Workspace, path: str, content_hash: str) -> bool:
+        history = self.index.history
+        if history is None or not ws.keep_history:
+            return False
+        try:
+            history.content(ws.uid, path, content_hash)
+        except Exception:  # noqa: BLE001 - too large to keep, pruned, or history unavailable
+            return False
+        return True
 
     def restore(self, ws: Workspace, body: dict) -> dict:
         """Put a recorded version back (History restore and Chat undo).
@@ -555,7 +576,8 @@ class CompanionWriter:
             ws = self.registry.get(ws.id)
             try:
                 if target is None:
-                    return {**self.delete_note(ws, path, expected), "restored": True}
+                    deleted = self.delete_note(ws, path, expected)
+                    return {"path": deleted["path"], "hash": None, "restored": True}
                 data = history.content(ws.uid, path, target)
                 if expected is None:
                     try:

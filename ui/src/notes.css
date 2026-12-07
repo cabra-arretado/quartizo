@@ -24,7 +24,7 @@
 .qz-note-pins { display: grid; gap: 5px; }
 .qz-note-pins h4 { margin: 0; font-size: calc(13px * var(--qz-scale, 1)); }
 .qz-note-create { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
-.qz-note-create .qz-error { grid-column: 1 / -1; }
+.qz-note-create .qz-error, .qz-note-create > p { grid-column: 1 / -1; margin: 0; }
 
 .qz-note-tree { display: grid; gap: 3px; padding: 0; list-style: none; }
 .qz-note-tree .qz-note-tree { margin-inline-start: 10px; }
@@ -82,13 +82,13 @@
 .qz-note-main:has(.qz-note-source) { display: flex; flex-direction: column; gap: 12px; }
 .qz-note-editor:has(.qz-note-source) { align-self: stretch; }
 .qz-note-text { flex: 1 0 auto; min-height: 360px; }
+/* Beat the touch rule that gives every .qz-input a 44px minimum (quartizo.css, pointer: coarse). */
+.qz-app .qz-note-source textarea.qz-note-text { min-height: 360px; }
 
 .qz-note-message { font-size: calc(12px * var(--qz-scale, 1)); }
 .qz-note-message:empty { display: none; }
-/* Room for "Unsaved changes" even while empty, so typing does not move the toolbar buttons. */
-.qz-note-save-status { white-space: nowrap; min-inline-size: 16ch; text-align: end; }
-.qz-note-save-status:empty { display: inline-block; }
-@media (max-width: 640px) { .qz-note-save-status { min-inline-size: 0; } .qz-note-save-status:empty { display: none; } }
+/* Beside the file name and able to shrink, so a changing status never moves or wraps the toolbar buttons. */
+.qz-note-save-status { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qz-note-pin-button[aria-disabled="true"] { opacity: .55; cursor: default; }
 .qz-notes-rendered {
   min-width: 0;
@@ -159,6 +159,9 @@
 .qz-note-backlinks ul { display: grid; gap: 4px; margin: 0; padding-inline-start: 1.25em; }
 .qz-note-image { color: var(--qz-muted); }
 
+.qz-note-deleted { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.qz-note-deleted > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.qz-note-deleted .qz-error { flex-basis: 100%; }
 .qz-notes-back { display: none; justify-self: start; }
 
 /* Editor body: the note, and the History panel beside it. */
@@ -173,7 +176,8 @@
   border: 0;
   border-radius: 999px;
   background: var(--qz-accent-soft);
-  color: color-mix(in srgb, var(--qz-accent) 70%, var(--qz-text));
+  /* 55% keeps 4.5:1 on the tinted chip in dark themes too. */
+  color: color-mix(in srgb, var(--qz-accent) 55%, var(--qz-text));
   font: inherit;
   font-size: .92em;
   white-space: nowrap;
@@ -228,6 +232,14 @@ a .qz-tag { background: transparent; color: inherit; padding: 0; }
 .qz-find-field { flex: 1 1 160px; }
 .qz-find-count { align-self: center; min-width: 7ch; font-size: calc(12px * var(--qz-scale, 1)); }
 .qz-find-options { align-items: center; }
+.qz-find-mark {
+  position: fixed;
+  z-index: 5;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--qz-warning, #e5a50a) 35%, transparent);
+  outline: 2px solid var(--qz-warning, #e5a50a);
+  pointer-events: none;
+}
 .qz-find-note { flex-basis: 100%; margin: 0; font-size: calc(12px * var(--qz-scale, 1)); }
 
 /* History (plan 1.6) */

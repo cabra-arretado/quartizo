@@ -47,7 +47,8 @@ class NotesHttpTests(unittest.TestCase):
             time.sleep(0.05)
 
     def test_signed_routes_require_the_owner_session(self):
-        for method, path in (("GET", "notes"), ("GET", "backlinks"), ("POST", "notes"), ("PUT", "source")):
+        for method, path in (("GET", "notes"), ("GET", "backlinks"), ("POST", "notes"), ("PUT", "source"),
+                             ("POST", "notes/delete")):
             with self.subTest(method=method, path=path):
                 target = f"{self.base}/{path}"
                 self.assertEqual(_request(self.port, method, target)[0], 401)
@@ -144,6 +145,41 @@ class NotesHttpTests(unittest.TestCase):
                                  {"path": "note.md", "content": "recreate", "expectedHash": opened["hash"]})
         self.assertEqual((status, body["code"]), (409, "conflict"))
         self.assertFalse(path.exists())
+
+    def test_delete_is_hash_checked_and_can_be_undone_from_history(self):
+        status, created = self.call("POST", f"{self.base}/notes", {"path": "gone.md", "content": "# Gone\n"})
+        self.assertEqual(status, 201, created)
+        path = self.vault / "gone.md"
+        status, body = self.call("POST", f"{self.base}/notes/delete", {"path": "gone.md", "expectedHash": "0" * 64})
+        self.assertEqual((status, body["code"]), (409, "conflict"))
+        self.assertTrue(path.exists())
+        status, body = self.call("POST", f"{self.base}/notes/delete", {"path": "gone.md", "expectedHash": created["hash"]})
+        self.assertEqual((status, body), (200, {"path": "gone.md", "hash": None, "restorable": True}))
+        self.assertFalse(path.exists())
+        status, body = self.call("POST", f"{self.base}/history/restore",
+                                 {"path": "gone.md", "hash": created["hash"], "expectedHash": None})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(path.read_text(), "# Gone\n")
+
+    def test_delete_keeps_bytes_history_never_saw_so_undo_works(self):
+        path = self.vault / "fresh.md"
+        path.write_text("# Written outside Quartizo\n")  # deleted before the watcher can record it
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        status, body = self.call("POST", f"{self.base}/notes/delete", {"path": "fresh.md", "expectedHash": digest})
+        self.assertEqual((status, body.get("restorable")), (200, True), body)
+        status, body = self.call("POST", f"{self.base}/history/restore",
+                                 {"path": "fresh.md", "hash": digest, "expectedHash": None})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(path.read_text(), "# Written outside Quartizo\n")
+
+    def test_delete_with_history_off_is_not_restorable(self):
+        status, body = self.call("PUT", f"{self.base}/keep-history", {"enabled": False})
+        self.assertEqual(status, 200, body)
+        status, created = self.call("POST", f"{self.base}/notes", {"path": "plain.md", "content": "x\n"})
+        self.assertEqual(status, 201, created)
+        status, body = self.call("POST", f"{self.base}/notes/delete", {"path": "plain.md", "expectedHash": created["hash"]})
+        self.assertEqual((status, body.get("restorable")), (200, False), body)
+        self.assertFalse((self.vault / "plain.md").exists())
 
     def test_bad_paths_content_and_missing_hash_are_refused(self):
         outside = self.root / "outside"

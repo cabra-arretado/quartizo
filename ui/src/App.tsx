@@ -7,7 +7,7 @@ import Settings, { type SettingsSection } from './Settings'
 import { listWorkspaces, type Workspace, withTimeout } from './companionApi'
 import { accentForeground, headingColorCss } from './noteAppearance'
 import type { NoteLocation } from './noteNav'
-import type { Tab } from './preferences'
+import type { Preferences, Tab } from './preferences'
 import { usePreferences } from './usePreferences'
 import { Icon, type IconName } from './ui'
 import styles from './quartizo.css?inline'
@@ -138,11 +138,20 @@ export default function Quartizo() {
     setNoteRequest(null)
     update({ workspaceId: id })
   }
+  const [chatFocus, setChatFocus] = useState(0)
+  // Choosing a Note view in Settings (even the one already saved) ends the Notes tab's toolbar choice for this visit.
+  const [noteViewReset, setNoteViewReset] = useState(0)
+  const updateFromSettings = (patch: Partial<Preferences>) => {
+    if ('noteView' in patch) setNoteViewReset(n => n + 1)
+    update(patch)
+  }
   const askInChat = (target: Workspace, note: string | null = null) => {
     changeWorkspace(target.id)
     if (note !== null) setChatNotes(notes => ({ ...notes, [target.uid]: note }))
     selectTab('chat')
     focusTab('chat')
+    // Then straight into the composer, once Chat has one on screen.
+    setChatFocus(n => n + 1)
   }
   // Only the note that was sent or removed: another may have been handed off in the meantime.
   const clearChatNote = (uid: string, path: string) => setChatNotes(notes => {
@@ -177,11 +186,14 @@ export default function Quartizo() {
             </button>
           ))}
         </div>
-        {showWorkspace && <label className="qz-workspace qz-inline-field">
+        {/* Hidden, not removed, so the header (and the tabs under it on phones) keeps its height. */}
+        <div className="qz-workspace-slot">
+        {!showWorkspace && tab === 'todos' && <span className="qz-muted qz-workspace-note">Showing all folders</span>}
+        <label className="qz-workspace qz-inline-field" data-hidden={showWorkspace ? undefined : ''}>
           {folder?.color && folder.color !== 'theme' && <span aria-hidden="true" className="qz-folder-dot"
             style={{ backgroundColor: headingColorCss(folder.color) }} />}
           <span>Workspace</span>
-          <select className="qz-input" value={workspaceId ?? ''} disabled={!enabled.length || !ready}
+          <select className="qz-input" value={workspaceId ?? ''} disabled={!enabled.length || !ready} title={workspace?.name}
             onChange={e => changeWorkspace(Number(e.currentTarget.value))}>
             {!workspace && <option value="">{workspaces === null ? 'Loading folders…' : 'No folders connected'}</option>}
             {enabled.map(w => {
@@ -189,7 +201,8 @@ export default function Quartizo() {
               return <option key={w.id} value={w.id}>{emoji ? `${emoji} ${w.name}` : w.name}</option>
             })}
           </select>
-        </label>}
+        </label>
+        </div>
       </header>
       <div className="qz-content" id="qz-panel" role="tabpanel" aria-labelledby={`qz-tab-${tab}`}>
         {status === 'unavailable' && <p className="qz-notice qz-preference-notice" role="status">
@@ -201,7 +214,7 @@ export default function Quartizo() {
           {chatVisited.current && <div hidden={tab !== 'chat'}>
             <ChatView api={api} active={tab === 'chat'} ready={ready} workspaces={workspaces && enabled} workspaceId={current?.id ?? null}
               conversations={preferences.conversations} onPreferencesChange={update} notes={chatNotes} onNoteDone={clearChatNote}
-              unsavedNotes={unsavedNotes} onOpenNote={openNote} onSettings={openFolders} />
+              unsavedNotes={unsavedNotes} onOpenNote={openNote} onSettings={openFolders} focusRequest={chatFocus} />
           </div>}
           <div hidden={tab !== 'tasks'}>
             <TasksView api={api} active={tab === 'tasks'} workspaceId={current?.id ?? null} preferences={preferences}
@@ -217,9 +230,9 @@ export default function Quartizo() {
             </button>}
             <NotesView api={api} active={tab === 'notes'} workspaceId={workspaceId} request={noteRequest}
               preferences={preferences} onPreferencesChange={update} onSettings={openFolders}
-              onAskChat={askInChat} onUnsavedChange={setUnsavedNotes} />
+              onAskChat={askInChat} onUnsavedChange={setUnsavedNotes} noteViewReset={noteViewReset} />
           </div>
-          {tab === 'settings' && <Settings api={api} preferences={preferences} onPreferencesChange={update}
+          {tab === 'settings' && <Settings api={api} preferences={preferences} onPreferencesChange={updateFromSettings}
             status={status} section={section} onSectionChange={setSection} workspaceId={workspaceId}
             onWorkspaceChange={changeWorkspace} onWorkspacesChanged={() => setWorkspaceReload(n => n + 1)} />}
         </>

@@ -12,10 +12,12 @@ import {
   type Workspace,
   companionStatus,
   createNote,
+  deleteNote,
   indexWarning,
   listBacklinks,
   listNotes,
   readSource,
+  restoreVersion,
   toFailure,
   withTimeout,
 } from './companionApi'
@@ -33,7 +35,7 @@ import { DEFAULT_NOTE_FOLDER, type NoteFolderPreferences, type NoteWidth, type P
 import PropertiesPane from './PropertiesPane'
 import SuggestPopup from './SuggestPopup'
 import { placeCaretAtLine, topVisibleLine } from './textareaCaret'
-import { Dialog, ErrorLine, Icon, inDialog, usePageVisible } from './ui'
+import { ConnectFolder, Dialog, ErrorLine, Icon, inDialog, usePageVisible } from './ui'
 import { type NoteEdits, noteKey, useNoteEdits } from './useNoteEdits'
 import { useTextareaSuggest } from './useTextareaSuggest'
 import { makeWikilinkResolver } from './wikilinks'
@@ -110,7 +112,7 @@ function useCatalog(api: AppApi, active: boolean, workspaceId: number | null) {
   }
 }
 
-export default function NotesView({ api, active, workspaceId, request, preferences, onPreferencesChange, onSettings, onAskChat, onUnsavedChange }: {
+export default function NotesView({ api, active, workspaceId, request, preferences, onPreferencesChange, onSettings, onAskChat, onUnsavedChange, noteViewReset = 0 }: {
   api: AppApi
   active: boolean
   workspaceId: number | null
@@ -121,11 +123,22 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
   onAskChat: (workspace: Workspace, note: string | null) => void
   /** Keys (see noteKey) of notes whose text is not on disk yet. */
   onUnsavedChange: (keys: ReadonlySet<string>) => void
+  /** Bumped when Settings sets the Note view, even to the saved value. */
+  noteViewReset?: number
 }) {
   const [newNoteKey, setNewNoteKey] = useState<string | null>(null)
+  // The toolbar's Rendered/Raw choice (and Find's switch to Raw) lasts for this visit; only Settings saves the default.
+  const [viewChoice, setViewChoice] = useState<Preferences['noteView'] | null>(null)
+  useEffect(() => setViewChoice(null), [preferences.noteView, noteViewReset])
   const [search, setSearch] = useState('')
   const [tagFilter, setTagFilter] = useState<string | null>(null)
   const [movedNotice, setMovedNotice] = useState<{ key: string; message: string } | null>(null)
+  // The note just deleted from the toolbar, offered back with Undo while it is still the last thing done.
+  // `hash` is null when the note can't be brought back (history off, or too large to keep).
+  const [deleted, setDeleted] = useState<{ workspaceId: number; path: string; hash: string | null; undoing?: boolean; failure?: ApiFailure } | null>(null)
+  // Left out of the tree until the index catches up with the delete.
+  const [gone, setGone] = useState<string | null>(null)
+  const deletedNotice = useRef<HTMLDivElement>(null)
   const [adding, setAdding] = useState(false)
   const [path, setPath] = useState('')
   const [createFailure, setCreateFailure] = useState<ApiFailure | null>(null)
@@ -147,7 +160,8 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
   const pinnedPaths = useMemo(() => new Set(folder.pinned), [folder.pinned])
   const expanded = useMemo(() => new Set(folder.expanded), [folder.expanded])
   const query = useDeferredValue(search.trim().toLowerCase())
-  const matches = useMemo(() => filterNotes(notes ?? EMPTY_NOTES, query, tagFilter), [notes, query, tagFilter])
+  const listed = useMemo(() => gone && notes ? notes.filter(note => noteKey({ workspaceId: workspaceId ?? -1, path: note.path }) !== gone) : notes, [gone, notes, workspaceId])
+  const matches = useMemo(() => filterNotes(listed ?? EMPTY_NOTES, query, tagFilter), [listed, query, tagFilter])
   const tagCounts = useMemo(() => countTags(notes ?? EMPTY_NOTES), [notes])
   const tagOptions = useMemo(() => sortedTags(tagCounts), [tagCounts])
   const filtering = !!query || !!tagFilter
@@ -171,11 +185,21 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
 
   const selectNote = useCallback((note: NoteLocation, created = false) => {
     setNewNoteKey(created ? noteKey(note) : null)
+    setDeleted(null)  // the Undo offer lasts only until the next thing the user opens
     updateFolder(note.workspaceId, previous => ({
       ...previous, lastNote: note.path, expanded: openFolders(previous.expanded, note.path),
     }))
   }, [updateFolder])
 
+  useEffect(() => {
+    if (gone && notes && !notes.some(note => noteKey({ workspaceId: workspaceId ?? -1, path: note.path }) === gone)) setGone(null)
+  }, [gone, notes, workspaceId])
+  // Focus goes to the notice when the editor that held the confirmation disappears.
+  useEffect(() => {
+    if (deleted && !deleted.undoing && !deleted.failure) {
+      (deletedNotice.current?.querySelector<HTMLElement>('button') ?? deletedNotice.current)?.focus()
+    }
+  }, [deleted?.path, deleted?.workspaceId])
   useEffect(() => {
     setSearch('')
     setTagFilter(null)
@@ -222,12 +246,8 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
   if (!current) return (
     <div className="qz-stack">
       <ErrorLine failure={failure} />
-      <div className="qz-empty">
-        <span className="qz-empty-icon"><Icon name="folder" /></span>
-        <h2>Connect a notes folder</h2>
-        <p>Add a folder of Markdown files in Settings to browse and edit your notes.</p>
-        <button type="button" className="qz-button" data-variant="primary" onClick={onSettings}>Open Settings</button>
-      </div>
+      <NotesHeading />
+      <ConnectFolder onSettings={onSettings}>Connect a folder of Markdown files to browse and edit your notes.</ConnectFolder>
     </div>
   )
 
@@ -260,8 +280,27 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
     selectNote(next)
     refresh()
   }
+  const undoDelete = async () => {
+    if (!deleted?.hash || deleted.undoing) return
+    const target = deleted
+    const hash = deleted.hash
+    setDeleted({ ...target, undoing: true, failure: undefined })
+    try {
+      await withTimeout(restoreVersion(api, target.workspaceId, target.path, hash, null))
+      setDeleted(null)
+      setGone(null)
+      const restored = { workspaceId: target.workspaceId, path: target.path }
+      setMovedNotice({ key: noteKey(restored), message: 'Note restored.' })
+      if (latestWorkspace.current === target.workspaceId) selectNote(restored)
+      refresh()
+    } catch (error) {
+      setDeleted({ ...target, undoing: false, failure: toFailure(error) })
+    }
+  }
   const create = async () => {
-    const newPath = path.trim()
+    const typed = path.trim()
+    // Notes are Markdown files; add the extension (lowercase, as the backend wants) rather than refuse the name.
+    const newPath = !typed ? typed : /\.md$/i.test(typed) ? `${typed.slice(0, -3)}.md` : `${typed.replace(/\.+$/, '')}.md`
     if (!newPath || createPending.current || writeBlocked) return
     createPending.current = true
     setCreating(true)
@@ -271,6 +310,7 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
       if (latestWorkspace.current === wsId) {
         setPath('')
         setAdding(false)
+        setGone(null)
         const latestFolder = latestFolders.current[wsId] ?? DEFAULT_NOTE_FOLDER
         if (latestFolder.lastNote === folder.lastNote) selectNote({ workspaceId: wsId, path: result.path }, true)
       }
@@ -286,7 +326,7 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
   return (
     <section ref={viewRoot} className="qz-stack qz-notes-view" aria-label="Notes">
       <div className="qz-view-heading">
-        <h2 className="qz-section-title">Notes</h2>
+        <NotesHeading />
         <div className="qz-actions">
           <AskAgentButton workspace={current.workspace} variant="quiet" onAsk={() => onAskChat(current.workspace, location?.path ?? null)} />
           <button type="button" className="qz-button" data-variant="primary" aria-expanded={adding}
@@ -296,16 +336,24 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
       </div>
       <ErrorLine failure={failure} />
       {warning && <div className="qz-notice" role="note">{warning}</div>}
+      {deleted?.workspaceId === wsId && <div ref={deletedNotice} className="qz-notice qz-note-deleted" role="status" tabIndex={-1}>
+        <span>Deleted <code className="qz-mono">{deleted.path}</code>.{!deleted.hash && ' It can’t be brought back from Quartizo.'}</span>
+        {deleted.hash && <button type="button" className="qz-button" disabled={deleted.undoing} onClick={() => void undoDelete()}>Undo</button>}
+        <button type="button" className="qz-button qz-icon-button" data-variant="quiet" aria-label="Dismiss"
+          onClick={() => setDeleted(null)}><Icon name="close" /></button>
+        <ErrorLine failure={deleted.failure ?? null} />
+      </div>}
       {adding && (
         <form className="qz-note-create qz-panel-surface" onSubmit={event => { event.preventDefault(); void create() }}>
           <label className="qz-field">Note path
-            <input ref={createField} className="qz-input" value={path} placeholder="projects/launch.md"
+            <input ref={createField} className="qz-input" value={path} placeholder="folder/note-name" aria-describedby="qz-note-path-hint"
               disabled={creating} onChange={event => setPath(event.target.value)} required />
           </label>
           <div className="qz-actions">
             <button type="submit" className="qz-button" data-variant="primary" disabled={!path.trim() || creating || !!writeBlocked}>Create note</button>
             <button type="button" className="qz-button" data-variant="quiet" disabled={creating} onClick={() => setAdding(false)}>Cancel</button>
           </div>
+          <p id="qz-note-path-hint" className="qz-muted qz-note-message">Folders are created as needed, and .md is added if you leave it off.</p>
           <ErrorLine failure={createFailure} />
         </form>
       )}
@@ -359,13 +407,14 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
           notes={notes ?? EMPTY_NOTES} tagCounts={tagCounts} columns={current.workspace.columns} onOpen={openNote}
           onTag={tag => setTagFilter(tag)} onWritten={refresh} initialNotice={movedNotice?.key === key ? movedNotice.message : undefined}
           onMoved={(result, updateLinks) => moved(location.path, result, updateLinks)}
-          onDeleted={() => { setNewNoteKey(null); setMovedNotice(null); updateFolder(wsId, previous => ({ ...previous, lastNote: null, pinned: previous.pinned.filter(item => item !== location.path) })); refresh() }}
+          historyOn={current.workspace.keepHistory !== false}
+          onDeleted={deletion => { if (deletion) { setDeleted({ workspaceId: wsId, path: location.path, hash: deletion.hash }); setGone(key) } setNewNoteKey(null); setMovedNotice(null); updateFolder(wsId, previous => ({ ...previous, lastNote: null, pinned: previous.pinned.filter(item => item !== location.path) })); refresh() }}
           loadBacklinks={active && visible}
-          indexRevision={current.index.indexedAt} view={newNoteKey === key ? 'raw' : preferences.noteView}
+          indexRevision={current.index.indexedAt} view={newNoteKey === key ? 'raw' : viewChoice ?? preferences.noteView}
           focusEditor={newNoteKey === key} width={preferences.noteWidth}
           pinned={pinnedPaths.has(location.path)} pinLimitReached={folder.pinned.length >= MAX_PINNED_NOTES}
           onPin={() => togglePin(location.path)}
-          onViewChange={noteView => { setNewNoteKey(null); onPreferencesChange({ noteView }) }}
+          onViewChange={noteView => { setNewNoteKey(null); setViewChoice(noteView) }}
           onWidthChange={() => onPreferencesChange({ noteWidth: preferences.noteWidth === 'full' ? readingWidth.current : 'full' })} /> : (
           <div className="qz-empty">
             <span className="qz-empty-icon"><Icon name="note" /></span>
@@ -376,6 +425,19 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
       </div>
     </section>
   )
+}
+
+/** Matches history.MAX_BLOB_BYTES: larger notes are recorded without content, so a delete can't be undone. */
+const MAX_HISTORY_BYTES = 1 << 20
+function tooLargeForHistory(text: string): boolean {
+  return text.length > MAX_HISTORY_BYTES / 4 && new TextEncoder().encode(text).length > MAX_HISTORY_BYTES
+}
+
+function NotesHeading() {
+  return <div>
+    <h2 className="qz-section-title">Notes</h2>
+    <p className="qz-section-description">Browse, search and edit the Markdown notes in a folder.</p>
+  </div>
 }
 
 function NoteTreeItem({ note, icon = 'note', selected, onOpen }: {
@@ -445,7 +507,7 @@ function firstVisibleBlockLine(preview: HTMLElement | null): number {
   return 0
 }
 
-function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, writeBlocked, notes, tagCounts, columns, onOpen, onTag, onMoved, onDeleted, onWritten, initialNotice, loadBacklinks, indexRevision, view, focusEditor, width, pinned, pinLimitReached, onPin, onViewChange, onWidthChange }: {
+function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, writeBlocked, notes, tagCounts, columns, onOpen, onTag, onMoved, onDeleted, historyOn, onWritten, initialNotice, loadBacklinks, indexRevision, view, focusEditor, width, pinned, pinLimitReached, onPin, onViewChange, onWidthChange }: {
   api: AppApi
   active: boolean
   location: NoteLocation
@@ -460,7 +522,9 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
   onOpen: (path: string) => void
   onTag: (tag: string) => void
   onMoved: (result: MoveNoteResult, updateLinks: boolean) => void
-  onDeleted: () => void
+  /** Set when deleted from the toolbar; `hash` is what Undo restores, or null when it can't. */
+  onDeleted: (deletion?: { hash: string | null }) => void
+  historyOn: boolean
   /** Something other than a save wrote the file (restore, properties). */
   onWritten: () => void
   initialNotice?: string
@@ -489,6 +553,9 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
   const [blockEdit, setBlockEdit] = useState<BlockEdit | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [moving, setMoving] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteFailure, setDeleteFailure] = useState<ApiFailure | null>(null)
   const [find, setFind] = useState<{ token: number; initial: string } | null>(null)
   const [diskChanged, setDiskChanged] = useState(false)
   const wasActive = useRef(false)
@@ -644,6 +711,27 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
     else void reload(true, 'Version restored.')
   }
 
+  const remove = async () => {
+    if (!doc || deleting) return
+    const hash = doc.source.hash
+    setDeleting(true)
+    setDeleteFailure(null)
+    try {
+      const result = await withTimeout(deleteNote(api, workspaceId, path, hash))
+      setConfirmDelete(false)
+      setHistoryOpen(false)
+      setFind(null)
+      onWritten()
+      onDeleted({ hash: result.restorable ? hash : null })
+    } catch (error) {
+      const failed = toFailure(error)
+      if (failed.code === 'conflict') { setConfirmDelete(false); setDiskChanged(true) }
+      else setDeleteFailure(failed)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   const moveBlocked = draft ? 'Save or discard your changes first' : writeProblem
   return (
     <section className="qz-note-editor qz-panel-surface" aria-label="Note editor" onKeyDown={event => {
@@ -663,6 +751,9 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
             title={pinned ? 'Unpin note' : pinLimitReached ? pinLimitMessage : 'Pin note'}
             onClick={() => { if (pinned || !pinLimitReached) onPin() }}><Icon name="pin" /></button>
           {!pinned && pinLimitReached && <span id="qz-pin-limit" className="qz-muted qz-note-message" role="status">{pinLimitMessage}</span>}
+          <span className="qz-muted qz-note-message qz-note-save-status" role="status">
+            {saving ? 'Saving note…' : draft ? 'Unsaved changes' : notice || (edits?.didSave ? 'Note saved.' : '')}
+          </span>
         </div>
         <div className="qz-actions" role="group" aria-label="Reading options">
           <SegmentedControl segments={[{ key: 'rendered', label: 'Rendered' }, { key: 'raw', label: 'Raw' }]}
@@ -672,9 +763,6 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
             onClick={onWidthChange}>Full width</button>
         </div>
         <div className="qz-actions" role="group" aria-label="Note actions">
-          <span className="qz-muted qz-note-message qz-note-save-status" role="status">
-            {saving ? 'Saving note…' : draft ? 'Unsaved changes' : notice || (edits?.didSave ? 'Note saved.' : '')}
-          </span>
           <button type="button" className="qz-button qz-icon-button" data-variant="quiet" aria-label="Find in note"
             aria-keyshortcuts="Meta+F Control+F" title={`Find in note (${isApple ? '⌘' : 'Ctrl'}+F)`} disabled={!doc}
             onClick={openFind}><Icon name="search" /></button>
@@ -683,6 +771,9 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
           <button type="button" className="qz-button" data-variant="quiet" aria-disabled={moveBlocked ? true : undefined}
             title={moveBlocked ?? 'Rename or move this note'} disabled={!doc}
             onClick={() => { if (!moveBlocked) setMoving(true) }}>Rename or move…</button>
+          <button type="button" className="qz-button" data-variant="quiet" aria-disabled={moveBlocked ? true : undefined}
+            title={moveBlocked ?? 'Delete this note'} disabled={!doc}
+            onClick={() => { if (!moveBlocked) { setDeleteFailure(null); setConfirmDelete(true) } }}>Delete…</button>
           <button ref={reloadButton} type="button" className="qz-button qz-icon-button" data-variant="quiet"
             aria-label="Reload from disk" title="Reload from disk"
             disabled={loading || saving || reloading} onMouseDown={event => event.preventDefault()}
@@ -698,6 +789,18 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
           <button type="button" className="qz-button qz-destructive" onClick={() => void reload(true)}>Replace draft</button>
           <button type="button" className="qz-button" data-variant="quiet" onClick={() => setConfirmReload(false)}>Keep draft</button>
         </div>
+      </Dialog>}
+      {confirmDelete && doc && <Dialog label="Delete note" onCancel={() => setConfirmDelete(false)}>
+        <p>Delete <code className="qz-mono">{path}</code>? {!historyOn
+          ? 'Note history is off for this folder, so this can’t be undone.'
+          : tooLargeForHistory(doc.text)
+            ? 'This note is too large for note history (over 1 MiB), so this can’t be undone.'
+            : 'You can undo it right after.'}</p>
+        <div className="qz-actions">
+          <button type="button" className="qz-button qz-destructive" disabled={deleting} onClick={() => void remove()}>Delete note</button>
+          <button type="button" className="qz-button" data-variant="quiet" disabled={deleting} onClick={() => setConfirmDelete(false)}>Cancel</button>
+        </div>
+        <ErrorLine failure={deleteFailure} />
       </Dialog>}
       {moving && doc && <MoveDialog api={api} workspaceId={workspaceId} path={path} hash={doc.source.hash}
         onClose={() => setMoving(false)} onMoved={(result, updateLinks) => { setMoving(false); onMoved(result, updateLinks) }} />}
@@ -765,7 +868,7 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
                       }} />
                     {blockSuggest.popup && <SuggestPopup {...blockSuggest.popup} />}
                     <div className="qz-actions">
-                      <span className="qz-muted qz-note-message qz-block-hint">Esc cancels · {isApple ? '⌘' : 'Ctrl'}+Enter saves</span>
+                      <span className="qz-muted qz-note-message qz-block-hint">Esc to cancel · {isApple ? '⌘' : 'Ctrl'}+Enter for Done</span>
                       <button type="button" className="qz-button" onMouseDown={event => event.preventDefault()}
                         onClick={() => finishBlockEdit(false)}>Done</button>
                       <button type="button" className="qz-button" data-variant="quiet" onMouseDown={event => event.preventDefault()}

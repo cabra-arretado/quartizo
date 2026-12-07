@@ -1,5 +1,55 @@
 # Changelog
 
+## Unreleased
+
+- **Delete a note.** The note toolbar has **Delete…**, with a confirmation and
+  an **Undo** right after (while note history is on for the folder). Undo also
+  works for notes that history had never recorded. When a note can't be
+  brought back (history off, or the note is over 1 MiB), the confirmation and
+  the notice say so.
+- **The Rendered/Raw switch and Find no longer change your default.** The
+  toolbar choice lasts until you reopen Quartizo; **Settings → Notes** sets the
+  default.
+- **Find shows the current match in Raw view** with a highlight, even while
+  you type in the Find field.
+- **Rename or move and Review changes open centred** instead of in the
+  top-left corner.
+- **Adding a folder keeps you in Settings → Folders** and says it was added.
+  Only your first folder becomes the current one.
+- **The header keeps its height on every tab**, so the tabs no longer jump on
+  phones when the Workspace picker isn't needed.
+- **New note adds `.md`** when you leave it off.
+- The board column for tickets without a configured status is called
+  **Needs a column** everywhere.
+- The save status sits beside the note's name, so the toolbar wraps cleanly,
+  and tag chips have enough contrast in dark themes.
+- **Smaller polish.**
+  - Every tab starts at the same left edge.
+  - The "no folder yet" panel is the same on every tab.
+  - Settings shows **Saved** only after a change.
+  - The Get started steps are numbered.
+  - **Settings → Board** edits the folder chosen in the Workspace picker.
+  - **Copy agent prompt** is right on each folder card, and **Remove…** looks
+    destructive.
+  - The ticket Properties pane names the fields Quartizo manages once, instead
+    of on every row.
+  - The New chat confirmation floats instead of pushing the composer down.
+  - **Ask in Chat** puts the cursor in the composer.
+  - Card titles are easier to click.
+  - Long folder names show in full on hover.
+  - On phones the Tasks board starts higher.
+  - Clearer wording: TODOs search, "connected folders", "Use in Chat, Tasks,
+    Notes, and TODOs", and "You, in Quartizo" in note history.
+- **More fixes.**
+  - On phones the Raw editor is tall enough to write in.
+  - Unsaved **Settings → Board** edits survive switching folders.
+  - Chat has a heading showing the current folder, and the composer says what
+    Enter and Shift+Enter do.
+  - The TODOs tab says it is showing all folders.
+  - Find's highlight follows the text when the editor resizes or History opens.
+  - Changing the default view in Settings applies it right away.
+  - Bursts of preference changes are saved in one request.
+
 ## 0.13.1 - 2026-11-30
 
 - **Steady note toolbar.** The save status no longer pushes the Rendered/Raw

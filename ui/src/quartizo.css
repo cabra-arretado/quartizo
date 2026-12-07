@@ -92,8 +92,14 @@
 }
 .qz-mark .qz-icon { width: 21px; height: 21px; }
 .qz-brand h1 { font-size: calc(21px * var(--qz-scale, 1)); font-weight: 700; letter-spacing: -.035em; line-height: 1.1; }
-.qz-workspace { flex: 0 1 auto; max-width: 100%; }
-.qz-workspace .qz-input { max-width: min(240px, 65vw); }
+.qz-workspace-slot { display: grid; flex: 0 1 auto; align-items: center; max-width: 100%; }
+.qz-workspace-slot > * { grid-area: 1 / 1; }
+.qz-workspace { max-width: 100%; }
+.qz-workspace-note { justify-self: end; font-size: calc(13px * var(--qz-scale, 1)); }
+/* visibility (not display) keeps the header's height and takes the picker out of focus and the accessibility tree. */
+.qz-workspace[data-hidden] { visibility: hidden; }
+/* A fixed width, so the header (and the tabs beside it) never shifts with the folder name; the full name is in the tooltip. */
+.qz-workspace .qz-input { width: min(260px, 65vw); }
 .qz-folder-dot {
   width: 12px;
   height: 12px;
@@ -343,7 +349,8 @@
   align-items: start;
   justify-content: space-between;
   gap: 6px;
-  padding: 0;
+  min-height: 28px; /* a comfortable click target on desktop too; touch raises it to 44px */
+  padding: 4px 0;
   border: 0;
   background: transparent;
   color: var(--qz-text);
@@ -371,7 +378,8 @@
 .qz-ticket-action-list { display: grid; gap: 1px; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--qz-border); }
 .qz-ticket-action-list .qz-button { justify-content: start; min-height: 32px; text-align: start; }
 .qz-ticket-action-list .qz-destructive:not(:disabled),
-.qz-notice .qz-destructive:not(:disabled) { color: var(--qz-danger); }
+.qz-notice .qz-destructive:not(:disabled),
+.qz-settings-actions .qz-destructive:not(:disabled) { color: var(--qz-danger); }
 .qz-app [role="alertdialog"]:focus-visible { outline: 2px solid var(--qz-accent); outline-offset: 2px; }
 
 /* Drag feedback: highlight the lane under the pointer and mark the insertion point. */
@@ -395,7 +403,7 @@
 .qz-ticket-form h3 { font-size: calc(17px * var(--qz-scale, 1)); font-weight: 650; }
 .qz-note-preview { max-height: 180px; margin: 0; padding: 10px; overflow: auto; background: var(--qz-canvas); white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.qz-todos { width: 100%; max-width: 1100px; margin-inline: auto; }
+.qz-todos { width: 100%; max-width: 1100px; }
 .qz-todo-filters { display: flex; flex-wrap: wrap; gap: 12px; padding: 12px; }
 .qz-todo-filters .qz-field { flex: 1 1 135px; }
 .qz-todo-filters .qz-field:first-child { flex: 3 1 245px; }

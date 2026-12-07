@@ -91,10 +91,28 @@ export default function Settings({
   // Folders whose directory no longer exists on disk. They are easy to miss and otherwise look normal.
   const [missing, setMissing] = useState<ReadonlySet<number>>(new Set())
   const [reload, setReload] = useState(0)
+  // "Saved" confirms a change made here, then fades; it is not a permanent label.
+  const [recentSave, setRecentSave] = useState(false)
+  // Bring a newly added folder's card into view once the list has it (it can be below the fold).
+  const [justAdded, setJustAdded] = useState<number | null>(null)
+  useEffect(() => {
+    if (justAdded === null || !workspaces?.some(w => w.id === justAdded)) return
+    document.querySelector(`.qz-settings-folder[data-workspace-id="${justAdded}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+    setJustAdded(null)
+  }, [justAdded, workspaces])
+  useEffect(() => {
+    if (status === 'saving') setRecentSave(true)
+    if (status !== 'saved') return
+    const timer = setTimeout(() => setRecentSave(false), 4000)
+    return () => clearTimeout(timer)
+  }, [status])
   // Wait for the folder list before choosing: picking Folders while loading made the page jump to Defaults.
   const selectedSection = section ?? (workspaces === null ? (loadFailure ? 'folders' : null) : workspaces.length ? 'defaults' : 'folders')
   const enabled = workspaces?.filter(w => w.companion) ?? []
   const workspace = enabled.find(w => w.id === workspaceId)
+  const boardFolder = workspace ?? enabled[0]
+  const boardVisited = useRef(new Set<number>())
+  if (boardFolder && selectedSection === 'board') boardVisited.current.add(boardFolder.id)
   const changed = () => {
     setReload(n => n + 1)
     onWorkspacesChanged()
@@ -124,7 +142,7 @@ export default function Settings({
     <div className="qz-settings">
       <header className="qz-settings-header">
         <h2 className="qz-section-title">Settings</h2>
-        <span className="qz-muted qz-settings-saved" role="status">{STATUS[status]}</span>
+        <span className="qz-muted qz-settings-saved" role="status">{status === 'saved' && !recentSave ? '' : STATUS[status]}</span>
       </header>
       <nav aria-label="Settings sections" className="qz-settings-nav">
         {(Object.keys(SECTIONS) as SettingsSection[]).map(key => <button key={key} type="button" className="qz-button"
@@ -171,13 +189,17 @@ export default function Settings({
 
       <div className="qz-stack" hidden={selectedSection !== 'board'}>
         <SettingsPanel title="Board view">
-          <BoardViewSettings preferences={preferences} onPreferencesChange={onPreferencesChange} workspace={workspace} />
+          <BoardViewSettings preferences={preferences} onPreferencesChange={onPreferencesChange} workspace={boardFolder} />
         </SettingsPanel>
         <SettingsPanel title="Board columns">
-          <p className="qz-muted">Customize columns for each enabled folder. Use Save columns to apply your changes.</p>
+          {/* Same folder as the Workspace picker above and the Column order setting, not every folder at once. */}
+          <p className="qz-muted">{boardFolder
+            ? <>Columns for <strong>{boardFolder.name}</strong>. Choose another folder with the Workspace picker. Use Save columns to apply your changes.</>
+            : 'Connect a folder to customize its board columns.'}</p>
           {!enabled.length && <button className="qz-button" type="button" onClick={() => onSectionChange('folders')}>Manage folders</button>}
-          {enabled.map(w => <section key={w.id} aria-label={w.name} className="qz-settings-board-folder">
-            <h4>{w.name}</h4>
+          {/* Folders already opened here stay mounted (hidden), so switching the picker keeps unsaved column edits. */}
+          {enabled.filter(w => w === boardFolder || boardVisited.current.has(w.id)).map(w => <section key={w.id} aria-label={w.name}
+            className="qz-settings-board-folder" hidden={w !== boardFolder}>
             <BoardSettings api={api} workspace={w}
               onSaved={saved => {
                 setWorkspaces(items => items?.map(item => item.id === saved.id ? { ...item, ...saved } : item) ?? null)
@@ -201,7 +223,10 @@ export default function Settings({
           ))}
         </section>}
         <AddFolder api={api} onAdded={w => {
-          onWorkspaceChange(w.id)
+          // Stay on Folders so the new card is in view. Only a first folder becomes the current one.
+          onSectionChange('folders')
+          if (!enabled.length) onWorkspaceChange(w.id)
+          setJustAdded(w.id)
           changed()
         }} />
         {workspaces?.length === 0 && <SettingsPanel title="Get started">
@@ -265,11 +290,13 @@ function AddFolder({ api, onAdded }: { api: AppApi; onAdded: (w: Workspace) => v
     return () => { clearTimeout(timer); controller.abort() }
   }, [api, absolute, trimmed])
 
+  const [added, setAdded] = useState('')
   const add = () => run(async () => {
     const w = await addWorkspace(api, trimmed, name.trim() || undefined)
     setPath('')
     setName('')
     setValidation(null)
+    setAdded(`Added ${w.name}.`)
     onAdded(w)
   })
 
@@ -286,10 +313,10 @@ function AddFolder({ api, onAdded }: { api: AppApi; onAdded: (w: Workspace) => v
       <label className="qz-field">Folder path
         <input className="qz-input" placeholder="/home/you/notes" value={path} disabled={busy}
           aria-invalid={!!pathError} aria-describedby="qz-folder-path-check"
-          onChange={e => { setPath(e.target.value); setValidation(null) }} />
+          onChange={e => { setPath(e.target.value); setValidation(null); setAdded('') }} />
       </label>
       <p className="qz-muted" id="qz-folder-path-check" role="status">
-        {pathError || (currentCheck ? 'Folder is ready to connect.' : '')}
+        {pathError || (currentCheck ? 'Folder is ready to connect.' : added)}
       </p>
     </div>
     <label className="qz-field">
@@ -384,7 +411,7 @@ function WorkspaceItem(props: PreferenceControls & {
   }, [message])
 
   return (
-    <section aria-label={w.name} className="qz-panel-surface qz-settings-folder">
+    <section aria-label={w.name} className="qz-panel-surface qz-settings-folder" data-workspace-id={w.id}>
       <div className="qz-settings-folder-identity">
         <span className="qz-settings-folder-icon" aria-hidden="true" style={{ color: headingColorCss(appearance.color) }}>
           {appearance.emoji || <Icon name="folder" />}
@@ -396,7 +423,7 @@ function WorkspaceItem(props: PreferenceControls & {
       </div>
       {props.missing && <div role="note" className="qz-notice qz-error qz-settings-missing">
         <strong>This folder is missing.</strong> {w.path} no longer exists on disk. Restore or reconnect it, or remove it here.
-        {w.companion && ' Turn off “Include in Tasks, Notes, and TODOs” to hide it from the other views.'}
+        {w.companion && ' Turn off “Use in Chat, Tasks, Notes, and TODOs” to hide it from the other views.'}
       </div>}
       <div className="qz-settings-folder-controls">
         <label className="qz-settings-check">
@@ -408,7 +435,7 @@ function WorkspaceItem(props: PreferenceControls & {
             disabled={busy}
             onChange={() => void run(() => setCompanion(api, w.id, !w.companion)).then(ok => ok && props.onChanged())}
           />
-          Include in Tasks, Notes, and TODOs
+          Use in Chat, Tasks, Notes, and TODOs
         </label>
         <label className="qz-settings-check">
           <input
@@ -426,7 +453,7 @@ function WorkspaceItem(props: PreferenceControls & {
         </label>
         <div className="qz-settings-actions">
           {!confirmRemove && (
-            <button className="qz-button" data-variant="quiet" type="button" onClick={() => setConfirmRemove(true)} disabled={busy}>
+            <button className="qz-button qz-destructive" data-variant="quiet" type="button" onClick={() => setConfirmRemove(true)} disabled={busy}>
               Remove…
             </button>
           )}
@@ -444,6 +471,7 @@ function WorkspaceItem(props: PreferenceControls & {
         </label>
         <SettingsColor label="Folder color" value={appearance.color} onChange={color => personalize({ color })} />
       </div>
+      <AgentPrompt workspace={w} />
       <details className="qz-settings-disclosure">
         <summary>Advanced</summary>
         <div className="qz-stack">
@@ -453,7 +481,6 @@ function WorkspaceItem(props: PreferenceControls & {
               onClick={() => void run(() => requestRefresh(api, { workspaceId: w.id, manual: true, rebuild: true }))
                 .then(ok => ok && setMessage('Folder rescan requested.'))}>Rescan folder</button></div>
           </div>}
-          <AgentPrompt workspace={w} />
           {!!w.oldTasks && <LegacyMigration api={api} workspace={w} writeBlocked={props.writeBlocked} onChanged={props.onChanged} />}
         </div>
       </details>
@@ -576,7 +603,7 @@ function BoardSettings({ api, workspace, onSaved }: { api: AppApi; workspace: Wo
           </div>
           <button className="qz-button" type="submit" disabled={busy || !canAdd}>Add column</button>
         </form>}
-        {removed && <p className="qz-notice">Tickets in removed columns move to Needs repair. Move those tickets to an active column or restore the old status ID.</p>}
+        {removed && <p className="qz-notice">Tickets in removed columns move to Needs a column. Move those tickets to an active column or restore the old status ID.</p>}
         <div className="qz-settings-actions">
           <button className="qz-button" data-variant="primary" type="button" disabled={busy || !changed || columns.some(c => !c.label.trim())} onClick={() => void save()}>Save columns</button>
           {changed && <button className="qz-button" data-variant="quiet" type="button" disabled={busy} onClick={() => { setDraft(null); setMessage('') }}>Discard changes</button>}
@@ -627,29 +654,33 @@ function BotSetup({ defaultFolder }: { defaultFolder: string | null }) {
 function AgentPrompt({ workspace }: { workspace: Workspace }) {
   const prompt = agentPrompt(workspace.path, workspace.columns)
   const field = useRef<HTMLTextAreaElement>(null)
+  const disclosure = useRef<HTMLDetailsElement>(null)
   const [message, setMessage] = useState('')
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(prompt)
       setMessage('Agent prompt copied.')
     } catch {
+      if (disclosure.current) disclosure.current.open = true
       field.current?.focus()
       field.current?.select()
       setMessage('Copy the selected text to use the prompt.')
     }
   }
+  if (!workspace.companion) return <p className="qz-muted">Turn on “Use in Chat, Tasks, Notes, and TODOs” to ask a Bot about this folder’s notes and tickets.</p>
+  // Copy sits on the card; the full text stays folded until asked for.
   return <div className="qz-stack">
-    {workspace.companion ? <details className="qz-settings-disclosure">
+    <div className="qz-settings-actions">
+      <button type="button" className="qz-button" onClick={() => void copy()}><Icon name="copy" />Copy agent prompt</button>
+      <span className="qz-muted" role="status">{message}</span>
+    </div>
+    <details ref={disclosure} className="qz-settings-disclosure">
       <summary>Agent instructions</summary>
       <div className="qz-stack">
-        <p className="qz-muted">Pick a Bot or agent in the KiroCrew chat composer, then add your request and send it. The agent needs access to this folder.</p>
+        <p className="qz-muted">Paste the prompt into another tool or chat, then add your request. Or pick a Bot in the KiroCrew chat composer. The agent needs access to this folder.</p>
         <textarea ref={field} className="qz-input qz-mono qz-agent-prompt" aria-label="Agent prompt" value={prompt} rows={8} readOnly />
-        <div className="qz-settings-actions">
-          <button type="button" className="qz-button" onClick={() => void copy()}><Icon name="copy" />Copy agent prompt</button>
-          <span className="qz-muted" role="status">{message}</span>
-        </div>
       </div>
-    </details> : <p className="qz-muted">Enable this folder to ask a Bot about its notes and tickets.</p>}
+    </details>
   </div>
 }
 

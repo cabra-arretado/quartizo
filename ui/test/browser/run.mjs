@@ -238,7 +238,6 @@ async function customColumnsRegression(page, fixture) {
   await button(folder, 'Save columns').click()
   await folder.getByText('Board columns saved.', { exact: true }).waitFor()
   await settingsSection(page, 'Folders').click()
-  await disclosure('Advanced').click()
   await disclosure('Agent instructions').click()
   const prompt = await textbox(folder, 'Agent prompt').inputValue()
   assert.ok(prompt.includes(fixture.vault))
@@ -298,6 +297,17 @@ async function customColumnsRegression(page, fixture) {
   assert.equal(await lane('On hold').count(), 0)
   await select(page, 'Workspace').selectOption({ label: 'Other vault' })
   await page.getByRole('group', { name: 'Board of Other vault' }).getByRole('region', { name: 'Ready', exact: true }).waitFor()
+
+  // An unsaved Board draft survives switching to another folder and back.
+  await tab(page, 'Settings').click()
+  await settingsSection(page, 'Board').click()
+  const other = page.getByRole('region', { name: 'Other vault', exact: true })
+  await textbox(other, 'Name for ready').fill('Draft name')
+  await select(page, 'Workspace').selectOption({ label: 'Browser vault' })
+  await textbox(folder, 'Name for ready').waitFor()
+  await select(page, 'Workspace').selectOption({ label: 'Other vault' })
+  assert.equal(await textbox(other, 'Name for ready').inputValue(), 'Draft name', 'Switching folders dropped the Board draft')
+  await textbox(other, 'Name for ready').fill('Ready')
   console.log('PASS custom columns persist per folder, keep notes recoverable, and reach the clipboard')
 }
 
@@ -508,8 +518,10 @@ async function wikilinkRegression(page, fixture) {
   await page.getByRole('searchbox', { name: 'Search notes' }).fill('link-source')
   await page.getByRole('button', { name: /Link source/ }).click()
   const editor = textbox(page, 'Note Markdown')
-  assert.equal(await noteView(page, 'Raw').getAttribute('aria-checked'), 'true')
+  // The earlier visit switched notes to Raw from the toolbar and Find; that must not change the saved default.
+  assert.equal(await noteView(page, 'Rendered').getAttribute('aria-checked'), 'true', 'A toolbar view switch changed the default')
   assert.equal(await button(page, 'Full width').getAttribute('aria-pressed'), 'true')
+  await noteView(page, 'Raw').click()
   const updated = source + '\nSaved on view change\n'
   await editor.fill(updated)
   await noteView(page, 'Rendered').click()
@@ -606,6 +618,20 @@ async function notesFeaturesRegression(page, fixture) {
   const finder = page.getByRole('search', { name: 'Find in note' })
   await textbox(finder, 'Find').fill('body')
   await finder.getByText('1 of 1', { exact: true }).waitFor()
+  // The textarea hides its selection while the Find field has focus, so the match is drawn over it.
+  const mark = page.locator('.qz-find-mark')
+  await mark.waitFor()
+  const [markBox, editorBox] = [await mark.boundingBox(), await editor.boundingBox()]
+  assert.ok(markBox.width > 10 && markBox.y >= editorBox.y && markBox.y + markBox.height <= editorBox.y + editorBox.height, 'Find mark is not over the editor')
+  // Opening History narrows the editor; the mark follows the text instead of staying where it was.
+  await button(page, 'History').click()
+  const historyPanel = page.getByRole('complementary', { name: 'History' })
+  await historyPanel.waitFor()
+  await eventually(async () => {
+    const [m, e] = [await mark.boundingBox(), await editor.boundingBox()]
+    return m && e && m.x >= e.x && m.x + m.width <= e.x + e.width && m.y >= e.y && m.y + m.height <= e.y + e.height
+  }, 'Find mark did not follow the editor when History opened')
+  await button(historyPanel, 'Close history').click()
   await textbox(finder, 'Replace with').fill('Text')
   await button(finder, 'Replace all').click()
   assert.equal(await editor.inputValue(), linked.replace('Body', 'Text'))
@@ -644,7 +670,19 @@ async function notesFeaturesRegression(page, fixture) {
   assert.ok(!existsSync(movePath))
   assert.equal(readFileSync(path.join(vault, 'moved', 'renamed-target.md'), 'utf8'), '# Move target\n\nBody\n')
   assert.equal(readFileSync(linkerPath, 'utf8'), '# Move linker\n\nSee [[moved/renamed-target]] here.\n')
-  // The view choice is remembered; later regressions start from Rendered.
+  // Delete asks first, then Undo puts the same bytes back.
+  const renamedPath = path.join(vault, 'moved', 'renamed-target.md')
+  await button(page, 'Delete…').click()
+  const confirm = page.getByRole('alertdialog', { name: 'Delete note' })
+  await confirm.getByText('You can undo it right after.').waitFor()
+  await button(confirm, 'Delete note').click()
+  await eventually(() => !existsSync(renamedPath), 'Delete did not remove the note')
+  const deletedNotice = page.locator('.qz-note-deleted')
+  await deletedNotice.getByText('moved/renamed-target.md', { exact: true }).waitFor()
+  await button(deletedNotice, 'Undo').click()
+  await eventually(() => existsSync(renamedPath) && readFileSync(renamedPath, 'utf8') === '# Move target\n\nBody\n', 'Undo did not restore the note')
+  await page.locator('code[title="moved/renamed-target.md"]').waitFor()
+  await deletedNotice.waitFor({ state: 'hidden' })
   await noteView(page, 'Rendered').click()
   console.log('PASS Notes suggests links and tags, finds and replaces, restores a version, and renames with link updates')
 }
@@ -794,7 +832,8 @@ async function personalizationRegression(browser) {
     await button(page, 'Open note: First TODO').click()
     await button(page, 'Back to TODOs').click()
     assert.equal(await page.getByRole('searchbox', { name: 'Search', exact: true }).inputValue(), 'first')
-    await synced({ lastTab: 'todos', noteWidth: 'narrow', noteView: 'rendered', todoScope: 'workspace', boardDensity: 'compact' })
+    // The toolbar's Rendered click above lasts for this visit only; the saved default stays Raw.
+    await synced({ lastTab: 'todos', noteWidth: 'narrow', noteView: 'raw', todoScope: 'workspace', boardDensity: 'compact' })
 
     const second = await browser.newPage()
     try {
@@ -808,7 +847,8 @@ async function personalizationRegression(browser) {
       assert.equal(await second.getByRole('searchbox', { name: 'Search', exact: true }).inputValue(), 'first')
       await tab(second, 'Notes').click()
       await second.getByRole('region', { name: 'Pinned notes' }).getByRole('button', { name: 'First' }).waitFor()
-      await second.getByLabel('Markdown preview').getByRole('heading', { name: 'First', exact: true }).waitFor()
+      // Opens in the saved default (Raw), not the first visit's toolbar choice.
+      await textbox(second, 'Note Markdown').waitFor()
       await second.route(preferencesUrl, route => route.abort())
       await second.reload()
       await second.getByRole('status').filter({ hasText: 'Quartizo can’t save preferences' }).waitFor()
@@ -831,7 +871,7 @@ async function personalizationRegression(browser) {
     await select(page, 'Start on').selectOption('notes')
     await synced({ highContrast: true, motion: 'reduced', startOn: 'notes' })
     await page.reload()
-    await page.getByLabel('Markdown preview').waitFor()
+    await textbox(page, 'Note Markdown').waitFor()
     assert.equal(await tab(page, 'Notes').getAttribute('aria-selected'), 'true')
     console.log('PASS personalization migrates old values, persists across browsers, and recovers from unavailable storage')
   } finally {
@@ -850,7 +890,7 @@ async function onboardingRegression(browser) {
     await button(page, 'Connect a folder').click()
     await page.getByRole('form', { name: 'Add a folder' }).waitFor()
     await tab(page, 'Tasks').click()
-    await button(page, 'Open Settings').click()
+    await button(page, 'Connect a folder').click()
     const add = page.getByRole('form', { name: 'Add a folder' })
     await add.waitFor()
     assert.equal(await settingsSection(page, 'Folders').getAttribute('aria-current'), 'true')
@@ -861,6 +901,8 @@ async function onboardingRegression(browser) {
     await add.getByRole('status').filter({ hasText: 'Folder is ready to connect.' }).waitFor()
     await button(add, 'Add folder').click()
     await page.getByRole('region', { name: 'vault', exact: true }).waitFor()
+    await page.getByText('Added vault.', { exact: true }).waitFor()
+    assert.equal(await settingsSection(page, 'Folders').getAttribute('aria-current'), 'true', 'Adding a folder left Folders')
     await tab(page, 'Notes').click()
     await select(page, 'Workspace').locator('option:checked').filter({ hasText: /^vault$/ }).waitFor({ state: 'attached' })
     await button(page, 'New note').waitFor()
@@ -1234,6 +1276,8 @@ async function chatHandOffRegression(browser) {
       await editor.fill(`${readFileSync(first, 'utf8')}\nEdited in Notes\n`)
       await button(page, 'Ask in Chat about Browser vault').click()
       assert.equal(await tab(page, 'Chat').getAttribute('aria-selected'), 'true')
+      await eventually(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Message the Notes agent in Browser vault'),
+        'Ask in Chat did not focus the composer')
       const chip = page.getByRole('button', { name: 'Remove first.md from the next message', exact: true })
       await chip.waitFor()
       await page.getByText('This note has unsaved changes. The agent sees only what is saved on disk.', { exact: true }).waitFor()
