@@ -45,6 +45,11 @@ export function ChatEmbed({ slotKey, agent, placeholder, onSend, aboveComposer, 
   }
   return <div data-testid="chat-embed" data-slot={slotKey} data-agent={agent}>
     <p>Embedded chat {slotKey}</p>
+    {/* KiroCrew's transcript markup for one exchange (UserMessage / AssistantMessage), for the bubble styling. */}
+    <div data-role="user" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+      <div className="message-bubble user-bubble" data-testid="stub-user-bubble">A question</div>
+    </div>
+    <div data-role="assistant"><div className="message-bubble" data-testid="stub-agent-bubble">An answer</div></div>
     {(window.testFilePaths ?? []).map(file => <button key={file} type="button" onClick={() => onFileOpen?.(file)}>Open file {file}</button>)}
     {aboveComposer}
     {unconfirmed && <p role="status">delivery unconfirmed</p>}

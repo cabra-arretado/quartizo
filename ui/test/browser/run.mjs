@@ -1479,6 +1479,17 @@ async function chatApprovalModeRegression(browser) {
     await button(page, 'Send').click()
     await embed(page).waitFor()
     const key = mock.keys[0]
+
+    // Who said what: the person's bubble is tinted and bordered, the agent's reply has a rule.
+    const look = await page.evaluate(() => {
+      const user = getComputedStyle(document.querySelector('[data-testid=stub-user-bubble]'))
+      const agent = getComputedStyle(document.querySelector('[data-testid=stub-agent-bubble]'))
+      const panel = getComputedStyle(document.querySelector('.qz-chat-embed'))
+      return { user: user.backgroundColor, userBorder: user.borderTopWidth, panel: panel.backgroundColor, rule: agent.borderInlineStartWidth }
+    })
+    assert.notEqual(look.user, look.panel, `The user bubble blends into the panel: ${JSON.stringify(look)}`)
+    assert.equal(look.userBorder, '1px')
+    assert.equal(look.rule, '3px')
     const controls = embed(page).getByTestId('chat-embed-composer-controls')
     const trigger = name => controls.getByRole('button', { name: `Approval mode: ${name}`, exact: true })
     const choice = name => page.getByRole('radiogroup', { name: 'Approval mode' }).getByRole('radio', { name: new RegExp(`^${name}`) })

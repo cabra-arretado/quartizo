@@ -15,9 +15,10 @@
 .qz-chat-embed { height: max(380px, calc(100dvh - 264px)); overflow: hidden; }
 /*
  * Who said what. The embed draws the person's bubble on `bg-card`, which is this panel's own
- * surface, so it vanished. These target KiroCrew's stable theming hooks (`data-role`,
- * `.message-bubble`, `.user-bubble`): the person's messages are tinted accent bubbles on the
- * right, and the agent's replies sit on the left behind a muted rule.
+ * surface, so it vanished. The person's messages become tinted accent bubbles on the right, and
+ * the agent's replies sit on the left behind a muted rule. Only `.message-bubble` is in KiroCrew's
+ * theming contract; `data-role` and `.user-bubble` are its markup as of 0.16, so a rename upstream
+ * drops this styling (the browser regression checks it against the stub's copy of that markup).
  */
 .qz-chat-embed [data-role="user"] .message-bubble.user-bubble {
   max-width: min(78%, 680px);
@@ -54,14 +55,15 @@
 }
 .qz-approval-trigger:hover, .qz-approval-trigger[aria-expanded="true"] { background: var(--qz-accent-soft); color: var(--qz-text); }
 .qz-approval-trigger:focus-visible { outline: 2px solid var(--qz-accent); outline-offset: -2px; }
-.qz-approval-trigger:disabled { cursor: default; opacity: .6; }
 .qz-approval-trigger .qz-icon { width: 13px; height: 13px; }
 .qz-approval-list {
   position: fixed;
   z-index: 30;
   display: grid;
   gap: 2px;
-  width: 280px;
+  width: min(280px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
   padding: 4px;
   background: var(--qz-elevated, var(--qz-surface));
   box-shadow: 0 8px 24px rgb(0 0 0 / .22);
@@ -82,9 +84,10 @@
   text-align: start;
   cursor: pointer;
 }
-.qz-approval-option:hover:not(:disabled), .qz-approval-option:focus-visible { background: var(--qz-accent-soft); outline: none; }
+.qz-approval-option:hover:not(:disabled), .qz-approval-option:focus-visible { background: var(--qz-accent-soft); }
+.qz-approval-option:focus-visible { outline: 2px solid var(--qz-accent); outline-offset: -2px; }
 .qz-approval-option:disabled { cursor: default; opacity: .55; }
-.qz-approval-option[aria-checked="true"] { color: var(--qz-accent); }
+.qz-approval-option[aria-checked="true"] { color: var(--qz-link); }
 .qz-approval-option .qz-icon { flex: none; width: 13px; height: 13px; margin-block-start: 3px; }
 .qz-approval-text { display: grid; flex: 1; min-width: 0; }
 .qz-approval-text strong { font-weight: 600; }

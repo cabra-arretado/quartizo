@@ -35,6 +35,8 @@ export default function ApprovalPicker({ api, slot, onPicked }: {
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const popup = useRef<HTMLDivElement>(null)
+  const openRef = useRef(false)
+  openRef.current = open
   /** Bumped by every write, so a read that started before it can't put the old mode back. */
   const writes = useRef(0)
 
@@ -147,8 +149,11 @@ export default function ApprovalPicker({ api, slot, onPicked }: {
     try {
       await writeMode(api, slot, next as SettableMode)
       setState(value => ({ yolo: value?.yolo ?? null, blocked: value?.blocked ?? [], slot: next as SettableMode }))
-      close()
-      onPicked?.()
+      // A save that lands after Escape or a click away leaves focus where the person put it.
+      if (openRef.current) {
+        close()
+        onPicked?.()
+      }
     } catch (failure) {
       setError(describeModeFailure(failure))
     } finally {
@@ -172,7 +177,8 @@ export default function ApprovalPicker({ api, slot, onPicked }: {
 
   const current = APPROVAL_MODES.find(item => item.mode === shown)
   const blocked = state?.blocked ?? []
-  // A mode policy forbids is hidden, unless it is the one in force, which stays (held) to explain the label.
+  // A mode policy forbids is hidden, unless it is the one in force, which stays (held) to explain the
+  // label. KiroCrew's policy can only forbid YOLO today, but the list is read as it comes.
   const choices = APPROVAL_MODES.filter(item => !blocked.includes(item.mode) || item.mode === shown)
   return (
     <div ref={root} className="qz-approval"
@@ -180,7 +186,7 @@ export default function ApprovalPicker({ api, slot, onPicked }: {
         // Tabbing away closes it. Focus going nowhere (a click on a note or a held choice) does not.
         if (open && event.relatedTarget instanceof Node && !root.current?.contains(event.relatedTarget)) close()
       }}>
-      <button ref={trigger} type="button" className="qz-approval-trigger" aria-expanded={open} aria-controls={popupId}
+      <button ref={trigger} type="button" className="qz-approval-trigger" aria-expanded={open} aria-controls={open ? popupId : undefined}
         aria-label={`Approval mode: ${current?.label ?? 'unknown'}`} title="Approval mode"
         onClick={() => { setError(''); setOpen(value => !value) }}>
         <span data-mode={TONE[shown ?? 'normal']}><Icon name={ICONS[shown ?? 'normal']} /></span>

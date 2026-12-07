@@ -3,7 +3,7 @@ var $s = (e, t, n) => t in e ? Bs(e, t, { enumerable: !0, configurable: !0, writ
 var sn = (e, t, n) => $s(e, typeof t != "symbol" ? t + "" : t, n);
 import { jsx as l, jsxs as p, Fragment as Fe } from "react/jsx-runtime";
 import { useNavigate as ia, ChatEmbed as Ps, useAppApi as Us } from "@kirocrew/app-sdk";
-import { useRef as Z, useEffect as ae, useState as R, useId as rn, useCallback as Le, useLayoutEffect as At, useMemo as je, useDeferredValue as js } from "react";
+import { useRef as Z, useEffect as ae, useState as S, useId as rn, useCallback as Le, useLayoutEffect as At, useMemo as je, useDeferredValue as js } from "react";
 import { SegmentedControl as Ws } from "@kirocrew/app-sdk/ui";
 const sa = "quartizo-notes", Hs = "quartizo", Kn = "/api/chat/slots", Js = "/api/chat?ws=1", Ks = 86400, Zs = 1800, ti = /^[0-9a-z]{1,64}$/, ni = /^quartizo-w([0-9a-z]{1,64})-[0-9a-z]+-[0-9a-z]{6}$/;
 function Gs(e) {
@@ -741,7 +741,7 @@ function Ee({ failure: e }) {
   }, [e]), e ? /* @__PURE__ */ l("div", { ref: t, role: "alert", className: "qz-notice qz-error", "data-code": e.code, children: e.message }) : null;
 }
 function kl({ label: e, icon: t = "more", children: n }) {
-  const [a, r] = R(!1), i = Z(null);
+  const [a, r] = S(!1), i = Z(null);
   return ae(() => {
     if (!a) return;
     const o = (s) => {
@@ -803,7 +803,7 @@ function gi() {
   }
 }
 function ha() {
-  const [e, t] = R(() => typeof document > "u" || document.visibilityState !== "hidden");
+  const [e, t] = S(() => typeof document > "u" || document.visibilityState !== "hidden");
   return ae(() => {
     const n = () => t(document.visibilityState !== "hidden");
     return document.addEventListener("visibilitychange", n), () => document.removeEventListener("visibilitychange", n);
@@ -811,98 +811,100 @@ function ha() {
 }
 const Fa = { normal: "shield", trust_reads: "book", trust: "handshake", yolo: "rocket" }, Ia = { normal: "normal", trust_reads: "reads", trust: "trust", yolo: "yolo" }, Oa = 6, Ut = 8;
 function ql({ api: e, slot: t, onPicked: n }) {
-  const a = ia(), r = rn(), [i, o] = R(null), [s, c] = R(!1), [d, h] = R(!1), [u, f] = R(""), m = Z(null), g = Z(null), z = Z(null), b = Z(0), k = Le(async () => {
-    const D = b.current;
+  const a = ia(), r = rn(), [i, o] = S(null), [s, c] = S(!1), [d, h] = S(!1), [u, f] = S(""), m = Z(null), g = Z(null), z = Z(null), b = Z(!1);
+  b.current = s;
+  const k = Z(0), w = Le(async () => {
+    const D = k.current;
     try {
-      const I = await gl(e, t);
-      b.current === D && o(I);
+      const C = await gl(e, t);
+      k.current === D && o(C);
     } catch {
-      b.current === D && o(null);
+      k.current === D && o(null);
     }
   }, [e, t]);
   ae(() => {
-    k();
-  }, [k]), ae(() => {
-    s && k();
-  }, [s, k]);
-  const w = Le(() => {
-    const D = z.current, I = g.current;
-    if (!D || !I) return;
-    const A = I.getBoundingClientRect();
+    w();
+  }, [w]), ae(() => {
+    s && w();
+  }, [s, w]);
+  const _ = Le(() => {
+    const D = z.current, C = g.current;
+    if (!D || !C) return;
+    const R = C.getBoundingClientRect();
     D.style.left = "0px", D.style.top = "0px";
-    const S = D.getBoundingClientRect(), y = Math.max(Ut, Math.min(A.left, window.innerWidth - S.width - Ut)), B = A.top - Oa - S.height, E = B >= Ut ? B : Math.min(A.bottom + Oa, window.innerHeight - S.height - Ut);
-    D.style.left = `${y - S.left}px`, D.style.top = `${Math.max(Ut, E) - S.top}px`;
+    const y = D.getBoundingClientRect(), L = Math.max(Ut, Math.min(R.left, window.innerWidth - y.width - Ut)), A = R.top - Oa - y.height, I = A >= Ut ? A : Math.min(R.bottom + Oa, window.innerHeight - y.height - Ut);
+    D.style.left = `${L - y.left}px`, D.style.top = `${Math.max(Ut, I) - y.top}px`;
   }, []);
   At(() => {
     if (!s) return;
-    w();
+    _();
     let D = 0;
-    const I = () => {
-      cancelAnimationFrame(D), D = requestAnimationFrame(w);
+    const C = () => {
+      cancelAnimationFrame(D), D = requestAnimationFrame(_);
     };
-    return window.addEventListener("resize", I), window.addEventListener("scroll", I, !0), () => {
-      cancelAnimationFrame(D), window.removeEventListener("resize", I), window.removeEventListener("scroll", I, !0);
+    return window.addEventListener("resize", C), window.addEventListener("scroll", C, !0), () => {
+      cancelAnimationFrame(D), window.removeEventListener("resize", C), window.removeEventListener("scroll", C, !0);
     };
-  }, [s, w, i, u]), ae(() => {
+  }, [s, _, i, u]), ae(() => {
     if (!s) return;
-    const D = (I) => {
-      var A;
-      I.target instanceof Node && ((A = m.current) != null && A.contains(I.target)) || c(!1);
+    const D = (C) => {
+      var R;
+      C.target instanceof Node && ((R = m.current) != null && R.contains(C.target)) || c(!1);
     };
     return document.addEventListener("mousedown", D), () => document.removeEventListener("mousedown", D);
   }, [s]), ae(() => {
     if (!s) return;
-    const D = (I) => {
-      var A;
-      I.key === "Escape" && (I.stopPropagation(), c(!1), f(""), (A = g.current) == null || A.focus());
+    const D = (C) => {
+      var R;
+      C.key === "Escape" && (C.stopPropagation(), c(!1), f(""), (R = g.current) == null || R.focus());
     };
     return document.addEventListener("keydown", D, !0), () => document.removeEventListener("keydown", D, !0);
   }, [s]);
-  const x = () => {
+  const q = () => {
     var D;
     return [...((D = z.current) == null ? void 0 : D.querySelectorAll('[role="radio"]:not(:disabled)')) ?? []];
   };
   ae(() => {
-    var I;
+    var C;
     if (!s) return;
-    const D = x();
-    (I = D.find((A) => A.getAttribute("aria-checked") === "true") ?? D[0]) == null || I.focus();
+    const D = q();
+    (C = D.find((R) => R.getAttribute("aria-checked") === "true") ?? D[0]) == null || C.focus();
   }, [s]);
-  const q = () => {
+  const N = () => {
     c(!1), f("");
-  }, N = i ? pl(i) : null, v = (i == null ? void 0 : i.yolo) === !0, F = async (D) => {
+  }, v = i ? pl(i) : null, F = (i == null ? void 0 : i.yolo) === !0, M = async (D) => {
     if (D === "yolo") {
-      if (v) return;
-      q(), a(ul);
+      if (F) return;
+      N(), a(ul);
       return;
     }
-    if (D === N) {
-      q(), n == null || n();
+    if (D === v) {
+      N(), n == null || n();
       return;
     }
-    b.current += 1, h(!0), f("");
+    k.current += 1, h(!0), f("");
     try {
-      await ml(e, t, D), o((I) => ({ yolo: (I == null ? void 0 : I.yolo) ?? null, blocked: (I == null ? void 0 : I.blocked) ?? [], slot: D })), q(), n == null || n();
-    } catch (I) {
-      f(vl(I));
+      await ml(e, t, D), o((C) => ({ yolo: (C == null ? void 0 : C.yolo) ?? null, blocked: (C == null ? void 0 : C.blocked) ?? [], slot: D })), b.current && (N(), n == null || n());
+    } catch (C) {
+      f(vl(C));
     } finally {
       h(!1);
     }
-  }, M = (D) => {
-    const I = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[D.key], A = x();
-    if (!A.length) return;
-    const S = A.indexOf(document.activeElement);
-    let y;
-    I ? y = A[(S + I + A.length) % A.length] : D.key === "Home" ? y = A[0] : D.key === "End" && (y = A[A.length - 1]), y && (D.preventDefault(), y.focus());
-  }, C = Ta.find((D) => D.mode === N), _ = (i == null ? void 0 : i.blocked) ?? [], L = Ta.filter((D) => !_.includes(D.mode) || D.mode === N);
+  }, E = (D) => {
+    const C = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[D.key], R = q();
+    if (!R.length) return;
+    const y = R.indexOf(document.activeElement);
+    let L;
+    C ? L = R[(y + C + R.length) % R.length] : D.key === "Home" ? L = R[0] : D.key === "End" && (L = R[R.length - 1]), L && (D.preventDefault(), L.focus());
+  }, x = Ta.find((D) => D.mode === v), O = (i == null ? void 0 : i.blocked) ?? [], j = Ta.filter((D) => !O.includes(D.mode) || D.mode === v);
   return /* @__PURE__ */ p(
     "div",
     {
       ref: m,
       className: "qz-approval",
       onBlur: (D) => {
-        var I;
-        s && D.relatedTarget instanceof Node && !((I = m.current) != null && I.contains(D.relatedTarget)) && q();
+        var C;
+        s && D.relatedTarget instanceof Node && !((C = m.current) != null && C.contains(D.relatedTarget)) && N();
       },
       children: [
         /* @__PURE__ */ p(
@@ -912,46 +914,46 @@ function ql({ api: e, slot: t, onPicked: n }) {
             type: "button",
             className: "qz-approval-trigger",
             "aria-expanded": s,
-            "aria-controls": r,
-            "aria-label": `Approval mode: ${(C == null ? void 0 : C.label) ?? "unknown"}`,
+            "aria-controls": s ? r : void 0,
+            "aria-label": `Approval mode: ${(x == null ? void 0 : x.label) ?? "unknown"}`,
             title: "Approval mode",
             onClick: () => {
               f(""), c((D) => !D);
             },
             children: [
-              /* @__PURE__ */ l("span", { "data-mode": Ia[N ?? "normal"], children: /* @__PURE__ */ l(te, { name: Fa[N ?? "normal"] }) }),
-              (C == null ? void 0 : C.label) ?? "Approval mode"
+              /* @__PURE__ */ l("span", { "data-mode": Ia[v ?? "normal"], children: /* @__PURE__ */ l(te, { name: Fa[v ?? "normal"] }) }),
+              (x == null ? void 0 : x.label) ?? "Approval mode"
             ]
           }
         ),
         s && /* @__PURE__ */ p("div", { ref: z, id: r, className: "qz-approval-list qz-panel-surface", children: [
-          /* @__PURE__ */ l("div", { role: "radiogroup", "aria-label": "Approval mode", "aria-busy": d, className: "qz-approval-choices", onKeyDown: M, children: L.map((D) => {
-            const I = D.mode === N, A = _.includes(D.mode), S = A || v && D.mode !== "yolo", y = A ? "Turned off by KiroCrew’s security policy" : D.mode === "yolo" && !v ? `${D.description}. Turn it on in KiroCrew’s settings.` : D.description;
+          /* @__PURE__ */ l("div", { role: "radiogroup", "aria-label": "Approval mode", "aria-busy": d, className: "qz-approval-choices", onKeyDown: E, children: j.map((D) => {
+            const C = D.mode === v, R = O.includes(D.mode), y = R || F && D.mode !== "yolo", L = R ? "Turned off by KiroCrew’s security policy" : D.mode === "yolo" && !F ? `${D.description}. Turn it on in KiroCrew’s settings.` : D.description;
             return /* @__PURE__ */ p(
               "button",
               {
                 type: "button",
                 role: "radio",
                 className: "qz-approval-option",
-                "aria-checked": I,
-                disabled: S,
-                tabIndex: I ? 0 : -1,
+                "aria-checked": C,
+                disabled: y,
+                tabIndex: C ? 0 : -1,
                 onClick: () => {
-                  d || F(D.mode);
+                  d || M(D.mode);
                 },
                 children: [
                   /* @__PURE__ */ l("span", { "data-mode": Ia[D.mode], children: /* @__PURE__ */ l(te, { name: Fa[D.mode] }) }),
                   /* @__PURE__ */ p("span", { className: "qz-approval-text", children: [
                     /* @__PURE__ */ l("strong", { children: D.label }),
-                    /* @__PURE__ */ l("small", { children: y })
+                    /* @__PURE__ */ l("small", { children: L })
                   ] }),
-                  I && /* @__PURE__ */ l(te, { name: "check" })
+                  C && /* @__PURE__ */ l(te, { name: "check" })
                 ]
               },
               D.mode
             );
           }) }),
-          v && /* @__PURE__ */ l("p", { className: "qz-approval-note", children: "YOLO is on for every chat. Turn it off in KiroCrew to choose a mode for this one." }),
+          F && /* @__PURE__ */ l("p", { className: "qz-approval-note", children: "YOLO is on for every chat. Turn it off in KiroCrew to choose a mode for this one." }),
           i && i.yolo === null && /* @__PURE__ */ l("p", { className: "qz-approval-note", children: "Quartizo can’t tell whether YOLO is on in KiroCrew. If it is, it overrides the choice here." }),
           !i && /* @__PURE__ */ l("p", { className: "qz-approval-note", children: "Quartizo couldn’t read this Conversation’s mode." }),
           u && /* @__PURE__ */ l("p", { className: "qz-approval-error", role: "alert", children: u })
@@ -1038,10 +1040,10 @@ function Cl(e, t, n = yl) {
     for (; b < h.length && h[b].kind === "same"; ) b++;
     if (b >= h.length) break;
     const k = Math.max(0, b - Rn);
-    let w = b, x = b;
-    for (; w < h.length && w - x <= Rn * 2; )
-      h[w].kind !== "same" && (x = w), w++;
-    const q = Math.min(h.length, x + Rn + 1), N = h.slice(k, q), v = N[0];
+    let w = b, _ = b;
+    for (; w < h.length && w - _ <= Rn * 2; )
+      h[w].kind !== "same" && (_ = w), w++;
+    const q = Math.min(h.length, _ + Rn + 1), N = h.slice(k, q), v = N[0];
     z.push({
       oldStart: v.oldLine ?? Ba(N, "oldLine"),
       newStart: v.newLine ?? Ba(N, "newLine"),
@@ -1085,7 +1087,7 @@ function Dl({ row: e }) {
   ] });
 }
 function An({ rows: e, label: t, height: n = El }) {
-  const [a, r] = R(0), i = e.length > Nl, o = Math.min(n, e.length * Jt + 2), [s, c] = i ? Al(a, n, e.length) : [0, e.length];
+  const [a, r] = S(0), i = e.length > Nl, o = Math.min(n, e.length * Jt + 2), [s, c] = i ? Al(a, n, e.length) : [0, e.length];
   return /* @__PURE__ */ l(
     "div",
     {
@@ -1155,7 +1157,7 @@ const Ll = {
   skipped: "Nothing to undo"
 };
 function Bl({ api: e, workspaceId: t, change: n, showDiff: a, lint: r, outcome: i, busy: o, onOpen: s, onUndo: c }) {
-  const [d, h] = R(!1), [u, f] = R(null), m = Z(!1), [g, z] = R(!1), b = `qz-change-${n.firstVersionId}`;
+  const [d, h] = S(!1), [u, f] = S(null), m = Z(!1), [g, z] = S(!1), b = `qz-change-${n.firstVersionId}`;
   ae(() => {
     if (!d || m.current) return;
     if (m.current = !0, n.prevHash && !n.beforeAvailable || n.hash && !n.afterAvailable) {
@@ -1164,16 +1166,16 @@ function Bl({ api: e, workspaceId: t, change: n, showDiff: a, lint: r, outcome: 
     }
     let N = !1, v = !1;
     f({ state: "loading" });
-    const F = (M) => M ? di(e, t, n.path, M).then((C) => C.content) : Promise.resolve("");
-    return Promise.all([F(n.prevHash), F(n.hash)]).then(([M, C]) => {
-      N || (v = !0, M.length > ja || C.length > ja ? f({ state: "unavailable", message: "This note is too large to compare here." }) : f({ state: "ready", oldText: M, newText: C }));
+    const F = (M) => M ? di(e, t, n.path, M).then((E) => E.content) : Promise.resolve("");
+    return Promise.all([F(n.prevHash), F(n.hash)]).then(([M, E]) => {
+      N || (v = !0, M.length > ja || E.length > ja ? f({ state: "unavailable", message: "This note is too large to compare here." }) : f({ state: "ready", oldText: M, newText: E }));
     }, (M) => {
       N || (v = !0, f({ state: "unavailable", message: Fl(M) }));
     }), () => {
       N = !0, v || (m.current = !1);
     };
   }, [e, n, d, t]);
-  const k = Il(n), w = r ?? [], x = (i == null ? void 0 : i.status) === "restored", q = !x && !(n.prevHash === null && n.hash === null);
+  const k = Il(n), w = r ?? [], _ = (i == null ? void 0 : i.status) === "restored", q = !_ && !(n.prevHash === null && n.hash === null);
   return /* @__PURE__ */ p("li", { className: "qz-change", children: [
     /* @__PURE__ */ p("div", { className: "qz-change-head", children: [
       a ? /* @__PURE__ */ l(
@@ -1206,7 +1208,7 @@ function Bl({ api: e, workspaceId: t, change: n, showDiff: a, lint: r, outcome: 
         }
       ),
       /* @__PURE__ */ p("span", { className: "qz-change-actions", children: [
-        n.hash !== null && !x && /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: s, children: "Open in Notes" }),
+        n.hash !== null && !_ && /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: s, children: "Open in Notes" }),
         q && /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: o, onClick: c, children: "Undo this note" })
       ] })
     ] }),
@@ -1244,60 +1246,60 @@ function $l({
 }) {
   const s = Z(null), c = Z(o);
   c.current = o;
-  const [d, h] = R({}), [u, f] = R(!1), [m, g] = R(""), [z, b] = R(null), [k, w] = R({});
+  const [d, h] = S({}), [u, f] = S(!1), [m, g] = S(""), [z, b] = S(null), [k, w] = S({});
   ae(() => {
-    var D;
-    const _ = s.current;
-    if (!_) return;
-    const L = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    return _.open || (D = _.showModal) == null || D.call(_), () => {
-      _.open && _.close(), L != null && L.isConnected && L.focus();
+    var j;
+    const x = s.current;
+    if (!x) return;
+    const O = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return x.open || (j = x.showModal) == null || j.call(x), () => {
+      x.open && x.close(), O != null && O.isConnected && O.focus();
     };
   }, []), ae(() => {
-    let _ = !1;
-    const L = a.changes.filter((D) => D.hash !== null).slice(0, Ml);
+    let x = !1;
+    const O = a.changes.filter((j) => j.hash !== null).slice(0, Ml);
     return (async () => {
-      for (const D of L)
+      for (const j of O)
         try {
-          const I = await Do(e, t, D.path);
-          if (_) return;
-          I.findings.length && w((A) => ({ ...A, [D.path]: I.findings }));
-        } catch (I) {
-          const A = Se(I);
-          if (_ || A.status === 404 && !A.code) return;
+          const D = await Do(e, t, j.path);
+          if (x) return;
+          D.findings.length && w((C) => ({ ...C, [j.path]: D.findings }));
+        } catch (D) {
+          const C = Se(D);
+          if (x || C.status === 404 && !C.code) return;
         }
     })(), () => {
-      _ = !0;
+      x = !0;
     };
   }, [e, a, t]);
-  const x = a.changes.filter((_) => Sa(_) === "agent"), q = a.changes.filter((_) => Sa(_) !== "agent"), N = x.filter((_) => {
-    var L;
-    return ((L = d[_.path]) == null ? void 0 : L.status) !== "restored";
-  }), v = (_) => da(e, t, _.path, _.hash, _.expectedHash), F = async (_) => {
+  const _ = a.changes.filter((x) => Sa(x) === "agent"), q = a.changes.filter((x) => Sa(x) !== "agent"), N = _.filter((x) => {
+    var O;
+    return ((O = d[x.path]) == null ? void 0 : O.status) !== "restored";
+  }), v = (x) => da(e, t, x.path, x.hash, x.expectedHash), F = async (x) => {
     f(!0), g("");
     try {
-      const L = await Ko(_, v);
-      h((D) => ({ ...D, ...Object.fromEntries(L.map((I) => [I.path, I])) })), g(Zo(L));
+      const O = await Ko(x, v);
+      h((j) => ({ ...j, ...Object.fromEntries(O.map((D) => [D.path, D])) })), g(Zo(O));
     } finally {
       f(!1);
     }
-  }, M = (_, L) => {
-    const D = _.filter(jo).map((I) => I.path);
-    D.length ? b({ label: L, files: D, run: () => void F(_) }) : F(_);
-  }, C = (_) => /* @__PURE__ */ l(
+  }, M = (x, O) => {
+    const j = x.filter(jo).map((D) => D.path);
+    j.length ? b({ label: O, files: j, run: () => void F(x) }) : F(x);
+  }, E = (x) => /* @__PURE__ */ l(
     Bl,
     {
       api: e,
       workspaceId: t,
-      change: _,
+      change: x,
       showDiff: r,
-      lint: k[_.path],
-      outcome: d[_.path],
+      lint: k[x.path],
+      outcome: d[x.path],
       busy: u,
-      onOpen: () => i(_.path),
-      onUndo: () => M([_], `Undo ${_.path}`)
+      onOpen: () => i(x.path),
+      onUndo: () => M([x], `Undo ${x.path}`)
     },
-    _.path
+    x.path
   );
   return /* @__PURE__ */ l(
     "dialog",
@@ -1305,8 +1307,8 @@ function $l({
       ref: s,
       className: "qz-changes-dialog",
       "aria-labelledby": "qz-changes-title",
-      onCancel: (_) => {
-        _.preventDefault(), z || c.current();
+      onCancel: (x) => {
+        x.preventDefault(), z || c.current();
       },
       children: /* @__PURE__ */ p("div", { className: "qz-stack", children: [
         /* @__PURE__ */ p("div", { className: "qz-changes-heading", children: [
@@ -1317,7 +1319,7 @@ function $l({
           /* @__PURE__ */ l("button", { type: "button", className: "qz-button qz-icon-button", "data-variant": "quiet", "aria-label": "Close", onClick: () => c.current(), children: /* @__PURE__ */ l(te, { name: "close" }) })
         ] }),
         a.turn.omitted && /* @__PURE__ */ l("p", { className: "qz-notice", role: "note", children: "KiroCrew listed only some of the files, so some changes below “Changed while the Notes agent was working” may be the Notes agent’s." }),
-        x.length > 0 && /* @__PURE__ */ p("section", { className: "qz-stack", "aria-labelledby": "qz-changes-agent", children: [
+        _.length > 0 && /* @__PURE__ */ p("section", { className: "qz-stack", "aria-labelledby": "qz-changes-agent", children: [
           /* @__PURE__ */ p("div", { className: "qz-changes-group", children: [
             /* @__PURE__ */ l("h3", { id: "qz-changes-agent", children: "Notes agent" }),
             /* @__PURE__ */ l(
@@ -1331,22 +1333,22 @@ function $l({
               }
             )
           ] }),
-          /* @__PURE__ */ l("ul", { className: "qz-change-list", children: x.map(C) })
+          /* @__PURE__ */ l("ul", { className: "qz-change-list", children: _.map(E) })
         ] }),
         q.length > 0 && /* @__PURE__ */ p("section", { className: "qz-stack", "aria-labelledby": "qz-changes-during", children: [
           /* @__PURE__ */ l("h3", { id: "qz-changes-during", children: "Changed while the Notes agent was working" }),
           /* @__PURE__ */ l("p", { className: "qz-muted", children: "These may be the Notes agent’s shell commands, or edits made elsewhere (Kiro Notes, an editor, sync). Undo all leaves them alone." }),
-          /* @__PURE__ */ l("ul", { className: "qz-change-list", children: q.map(C) })
+          /* @__PURE__ */ l("ul", { className: "qz-change-list", children: q.map(E) })
         ] }),
         a.changes.length === 0 && /* @__PURE__ */ l("p", { className: "qz-muted", children: "No notes changed." }),
         /* @__PURE__ */ l("p", { className: "qz-muted", role: "status", "aria-live": "polite", children: u ? "Undoing…" : m }),
         z && /* @__PURE__ */ p(ot, { label: z.label, onCancel: () => b(null), children: [
           /* @__PURE__ */ l("p", { children: z.files.length === 1 ? "This note was created during the turn. Undoing deletes it:" : "These notes were created during the turn. Undoing deletes them:" }),
-          /* @__PURE__ */ l("ul", { children: z.files.map((_) => /* @__PURE__ */ l("li", { className: "qz-mono", children: _ }, _)) }),
+          /* @__PURE__ */ l("ul", { children: z.files.map((x) => /* @__PURE__ */ l("li", { className: "qz-mono", children: x }, x)) }),
           /* @__PURE__ */ p("div", { className: "qz-actions", children: [
             /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "primary", onClick: () => {
-              const _ = z;
-              b(null), _.run();
+              const x = z;
+              b(null), x.run();
             }, children: z.files.length === 1 ? "Delete and undo" : "Delete them and undo" }),
             /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => b(null), children: "Cancel" })
           ] })
@@ -1383,57 +1385,57 @@ function jl({
   focusRequest: h = 0
 }) {
   var V, le;
-  const { uid: u } = n, f = ha(), m = r[u], g = o[u], [z, b] = R(""), [k, w] = R(!1), [x, q] = R(null), [N, v] = R(null), [F, M] = R(""), [C, _] = R(0), [L, D] = R(!1), [I, A] = R(!1), [S, y] = R(null), [B, E] = R(!1), [O, H] = R(!1), W = Z(null), ee = Z(0), ue = Z(null), fe = Z(null), we = Z(null), Re = Z(!1), Ae = Z(0), Pe = Z(Promise.resolve()), Te = Z(null), j = Z({ workspace: n, stored: m, note: g });
+  const { uid: u } = n, f = ha(), m = r[u], g = o[u], [z, b] = S(""), [k, w] = S(!1), [_, q] = S(null), [N, v] = S(null), [F, M] = S(""), [E, x] = S(0), [O, j] = S(!1), [D, C] = S(!1), [R, y] = S(null), [L, A] = S(!1), [I, H] = S(!1), W = Z(null), ee = Z(0), ue = Z(null), fe = Z(null), we = Z(null), Re = Z(!1), Ae = Z(0), Pe = Z(Promise.resolve()), Te = Z(null), U = Z({ workspace: n, stored: m, note: g });
   At(() => {
-    j.current = { workspace: n, stored: m, note: g };
+    U.current = { workspace: n, stored: m, note: g };
   });
-  const P = Z([]);
-  P.current = a.filter((U) => U.companion).map((U) => ({ workspaceId: U.id, root: U.path }));
-  const ge = Le((U) => {
-    U && (W.current === U && (W.current = null), pi(e, U, P.current));
+  const $ = Z([]);
+  $.current = a.filter((P) => P.companion).map((P) => ({ workspaceId: P.id, root: P.path }));
+  const ge = Le((P) => {
+    P && (W.current === P && (W.current = null), pi(e, P, $.current));
   }, [e]);
   ae(() => () => {
-    var U;
-    return (U = ue.current) == null ? void 0 : U.abort();
+    var P;
+    return (P = ue.current) == null ? void 0 : P.abort();
   }, []);
   const ve = Z(() => {
   });
-  ve.current = (U) => {
+  ve.current = (P) => {
     var qe;
     const re = W.current;
-    if (!re || U.key !== re.key) return;
-    if (U.running === !0) {
+    if (!re || P.key !== re.key) return;
+    if (P.running === !0) {
       re.sawRunning = !0;
       return;
     }
     const me = Date.now();
-    if (!nl(re, U, me)) return;
+    if (!nl(re, P, me)) return;
     W.current = null, H(!1);
     const Y = ee.current;
     (qe = ue.current) == null || qe.abort();
     const Ne = new AbortController();
-    ue.current = Ne, ll(e, re, P.current, { stoppedAt: me, signal: Ne.signal }).then((et) => {
+    ue.current = Ne, ll(e, re, $.current, { stoppedAt: me, signal: Ne.signal }).then((et) => {
       ue.current === Ne && (ue.current = null), !(Ne.signal.aborted || ee.current !== Y || !et.changes.length) && y({ workspaceId: re.workspaceId, data: et });
     }, () => {
     });
   };
-  const se = el(m, n, N), he = m && !fn(m, n) ? m.key : null, ke = (N == null ? void 0 : N.key) === he ? N : null, Be = Le((U) => {
-    j.current = { ...j.current, stored: U }, i({ conversations: { [u]: U } });
-  }, [i, u]), ie = Le((U) => {
+  const se = el(m, n, N), he = m && !fn(m, n) ? m.key : null, ke = (N == null ? void 0 : N.key) === he ? N : null, Be = Le((P) => {
+    U.current = { ...U.current, stored: P }, i({ conversations: { [u]: P } });
+  }, [i, u]), ie = Le((P) => {
     var re, me;
-    ((re = j.current.stored) == null ? void 0 : re.key) === U && (((me = W.current) == null ? void 0 : me.key) === U && (ge(W.current), H(!1)), v(null), D(!1), Be({ key: "", path: j.current.workspace.path, context: "" }));
+    ((re = U.current.stored) == null ? void 0 : re.key) === P && (((me = W.current) == null ? void 0 : me.key) === P && (ge(W.current), H(!1)), v(null), j(!1), Be({ key: "", path: U.current.workspace.path, context: "" }));
   }, [ge, Be]);
   ae(() => {
-    if (!t && !O || !f || !he) return;
-    let U = !1, re;
+    if (!t && !I || !f || !he) return;
+    let P = !1, re;
     const me = async () => {
       if (!Ae.current)
         try {
           const Y = await Da(e, he);
-          if (U) return;
+          if (P) return;
           Ae.current || (v(Y), ve.current(Y));
         } catch (Y) {
-          if (U) return;
+          if (P) return;
           const Ne = Zn(Y);
           if (!Ae.current) {
             if (Ne.kind === "not_found") {
@@ -1443,19 +1445,19 @@ function jl({
             v((qe) => ({ key: he, running: null, hasMessages: (qe == null ? void 0 : qe.key) === he && qe.hasMessages, error: Ne }));
           }
         }
-      U || (re = setTimeout(() => void me(), Pl));
+      P || (re = setTimeout(() => void me(), Pl));
     };
     return me(), () => {
-      U = !0, clearTimeout(re);
+      P = !0, clearTimeout(re);
     };
-  }, [t, e, ie, he, C, O, f]), ae(() => {
-    var U;
-    Re.current && (Re.current = !1, t && ((U = se === "embed" ? we.current : fe.current) == null || U.focus()));
+  }, [t, e, ie, he, E, I, f]), ae(() => {
+    var P;
+    Re.current && (Re.current = !1, t && ((P = se === "embed" ? we.current : fe.current) == null || P.focus()));
   }, [t, se, he]);
   const He = Z(h);
   ae(() => {
     if (!t || h === He.current || se !== "start" && se !== "embed") return;
-    let U = 0, re = 0;
+    let P = 0, re = 0;
     const me = () => {
       var Ne, qe;
       const Y = se === "start" ? fe.current : (Ne = we.current) == null ? void 0 : Ne.querySelector("textarea");
@@ -1463,16 +1465,16 @@ function jl({
         He.current = h, Y.focus();
         return;
       }
-      ++re < 30 ? U = requestAnimationFrame(me) : (He.current = h, (qe = we.current) == null || qe.focus());
+      ++re < 30 ? P = requestAnimationFrame(me) : (He.current = h, (qe = we.current) == null || qe.focus());
     };
-    return me(), () => cancelAnimationFrame(U);
+    return me(), () => cancelAnimationFrame(P);
   }, [t, h, se]);
-  const Ce = async (U, re, me) => {
+  const Ce = async (P, re, me) => {
     var Dt;
-    const { workspace: Y, stored: Ne, note: qe } = j.current;
-    q((Ie) => Ie && U.includes(Ie.message) ? null : Ie), M(""), ee.current += 1, (Dt = ue.current) == null || Dt.abort(), ue.current = null, y(null), E(!1), ge(W.current);
-    const et = !!Y.companion && Y.keepHistory !== !1, qt = (Ie, $) => {
-      W.current = { turnId: Ie, workspaceId: Y.id, key: $, marker: { sendId: re == null ? void 0 : re.sendId, message: U }, sentAt: Date.now(), sawRunning: !1 }, H(!0);
+    const { workspace: Y, stored: Ne, note: qe } = U.current;
+    q((Ie) => Ie && P.includes(Ie.message) ? null : Ie), M(""), ee.current += 1, (Dt = ue.current) == null || Dt.abort(), ue.current = null, y(null), A(!1), ge(W.current);
+    const et = !!Y.companion && Y.keepHistory !== !1, qt = (Ie, B) => {
+      W.current = { turnId: Ie, workspaceId: Y.id, key: B, marker: { sendId: re == null ? void 0 : re.sendId, message: P }, sentAt: Date.now(), sawRunning: !1 }, H(!0);
     };
     let tt = (Ne == null ? void 0 : Ne.key) ?? "";
     try {
@@ -1480,50 +1482,50 @@ function jl({
       const Ie = await Qo(e, {
         workspace: Y,
         stored: Ne,
-        message: U,
+        message: P,
         meta: re,
         note: qe === void 0 ? void 0 : cl(Y.path, qe),
-        openTurn: et ? ($) => So(e, Y.id, $, { signal: AbortSignal.timeout(ii) }).then((ne) => ne.turnId) : void 0,
-        onConversation: ($) => {
+        openTurn: et ? (B) => So(e, Y.id, B, { signal: AbortSignal.timeout(ii) }).then((ne) => ne.turnId) : void 0,
+        onConversation: (B) => {
           var ne;
-          $.context && ((ne = j.current.stored) == null ? void 0 : ne.key) !== $.key || (tt = $.key, Be($));
+          B.context && ((ne = U.current.stored) == null ? void 0 : ne.key) !== B.key || (tt = B.key, Be(B));
         }
       });
-      Ie.turnId && qt(Ie.turnId, Ie.key), v({ key: Ie.key, running: !0, hasMessages: !0, error: null }), q(($) => $ && U.includes($.message) ? null : $), b(($) => $.trim() === U ? "" : $), qe !== void 0 && s(u, qe);
+      Ie.turnId && qt(Ie.turnId, Ie.key), v({ key: Ie.key, running: !0, hasMessages: !0, error: null }), q((B) => B && P.includes(B.message) ? null : B), b((B) => B.trim() === P ? "" : B), qe !== void 0 && s(u, qe);
     } catch (Ie) {
-      const $ = Yo(Ie), ne = Ie instanceof Kt ? Ie.turnId : null;
-      throw ne && ($.uncertain && tt ? qt(ne, tt) : ci(e, Y.id, ne, [], !1).catch(() => {
-      })), $.kind === "not_found" ? (ie(me ?? tt), Te.current = { message: U, meta: re }, b(U), M(Ha)) : q({ message: U, meta: re, failure: $ }), Ie;
+      const B = Yo(Ie), ne = Ie instanceof Kt ? Ie.turnId : null;
+      throw ne && (B.uncertain && tt ? qt(ne, tt) : ci(e, Y.id, ne, [], !1).catch(() => {
+      })), B.kind === "not_found" ? (ie(me ?? tt), Te.current = { message: P, meta: re }, b(P), M(Ha)) : q({ message: P, meta: re, failure: B }), Ie;
     }
-  }, be = (U, re, me = null) => {
+  }, be = (P, re, me = null) => {
     Ae.current += 1, w(!0);
-    const Y = Pe.current.then(() => Ce(U, re, me)).finally(() => {
-      Ae.current -= 1, Ae.current || w(!1), _((Ne) => Ne + 1);
+    const Y = Pe.current.then(() => Ce(P, re, me)).finally(() => {
+      Ae.current -= 1, Ae.current || w(!1), x((Ne) => Ne + 1);
     });
     return Pe.current = Y.catch(() => {
     }), Y;
   }, $e = () => {
     var me;
-    const U = z.trim();
-    if (!U || Ae.current) return;
-    const re = ((me = Te.current) == null ? void 0 : me.message) === U ? Te.current.meta : void 0;
-    be(U, re).then(() => {
+    const P = z.trim();
+    if (!P || Ae.current) return;
+    const re = ((me = Te.current) == null ? void 0 : me.message) === P ? Te.current.meta : void 0;
+    be(P, re).then(() => {
       Te.current = null, b(""), Re.current = !0;
     }, () => {
     });
   }, Oe = () => {
-    !x || Ae.current || (se === "embed" ? be(x.message, x.meta, he).catch(() => {
+    !_ || Ae.current || (se === "embed" ? be(_.message, _.meta, he).catch(() => {
     }) : $e());
-  }, Ze = (U) => {
-    U.key !== "Enter" || U.shiftKey || U.nativeEvent.isComposing || U.keyCode === 229 || (U.preventDefault(), $e());
+  }, Ze = (P) => {
+    P.key !== "Enter" || P.shiftKey || P.nativeEvent.isComposing || P.keyCode === 229 || (P.preventDefault(), $e());
   }, We = async () => {
-    var U;
-    if (!(!he || I || Ae.current)) {
-      A(!0);
+    var P;
+    if (!(!he || D || Ae.current)) {
+      C(!0);
       try {
         const re = await Da(e, he);
         if (re.running) {
-          v(re), D(!1), M("The agent is still working. Wait for it to finish, then start a new chat.");
+          v(re), j(!1), M("The agent is still working. Wait for it to finish, then start a new chat.");
           return;
         }
       } catch (re) {
@@ -1533,27 +1535,27 @@ function jl({
           return;
         }
       } finally {
-        A(!1);
+        C(!1);
       }
-      Ae.current || ((U = j.current.stored) == null ? void 0 : U.key) !== he || (Re.current = !0, q(null), M(""), b(""), Te.current = null, ie(he));
+      Ae.current || ((P = U.current.stored) == null ? void 0 : P.key) !== he || (Re.current = !0, q(null), M(""), b(""), Te.current = null, ie(he));
     }
-  }, J = (U) => {
-    const re = ri(U, a.map((me) => ({ id: me.id, path: me.path, companion: !!me.companion })));
+  }, J = (P) => {
+    const re = ri(P, a.map((me) => ({ id: me.id, path: me.path, companion: !!me.companion })));
     if (!re) {
       M("Quartizo can only open Markdown notes inside a connected Workspace.");
       return;
     }
     M(""), d(re);
   }, X = ((V = ke == null ? void 0 : ke.error) == null ? void 0 : V.kind) === "permission", de = !!ke && ke.running === null, T = k || (ke == null ? void 0 : ke.running) === !0, Q = g !== void 0 && c.has(`${n.id}:${g}`), oe = `The Notes agent is given this folder’s path, ${n.path}, and its board columns.`, pe = /* @__PURE__ */ p("div", { className: "qz-chat-above", children: [
-    S && /* @__PURE__ */ p("div", { className: "qz-notice qz-chat-message qz-chat-changes", role: "status", children: [
+    R && /* @__PURE__ */ p("div", { className: "qz-notice qz-chat-message qz-chat-changes", role: "status", children: [
       /* @__PURE__ */ p("span", { children: [
         "Changed ",
-        S.data.changes.length,
+        R.data.changes.length,
         " ",
-        S.data.changes.length === 1 ? "note" : "notes",
-        S.data.turn.omitted && /* @__PURE__ */ l("span", { className: "qz-muted", children: " (KiroCrew listed only some of the files)" }),
+        R.data.changes.length === 1 ? "note" : "notes",
+        R.data.turn.omitted && /* @__PURE__ */ l("span", { className: "qz-muted", children: " (KiroCrew listed only some of the files)" }),
         " · ",
-        /* @__PURE__ */ l("button", { type: "button", className: "qz-link-button", onClick: () => E(!0), children: "Review" })
+        /* @__PURE__ */ l("button", { type: "button", className: "qz-link-button", onClick: () => A(!0), children: "Review" })
       ] }),
       /* @__PURE__ */ l(
         "button",
@@ -1563,7 +1565,7 @@ function jl({
           "data-variant": "quiet",
           "aria-label": "Dismiss changed notes",
           onClick: () => {
-            E(!1), y(null);
+            A(!1), y(null);
           },
           children: /* @__PURE__ */ l(te, { name: "close" })
         }
@@ -1583,9 +1585,9 @@ function jl({
         }
       )
     ] }),
-    x && /* @__PURE__ */ p("div", { className: "qz-notice qz-error qz-stack", role: "alert", "data-code": x.failure.kind, children: [
-      /* @__PURE__ */ l("p", { children: x.failure.message }),
-      se === "embed" && /* @__PURE__ */ l("blockquote", { className: "qz-chat-failed", "aria-label": "Unconfirmed message", children: x.message }),
+    _ && /* @__PURE__ */ p("div", { className: "qz-notice qz-error qz-stack", role: "alert", "data-code": _.failure.kind, children: [
+      /* @__PURE__ */ l("p", { children: _.failure.message }),
+      se === "embed" && /* @__PURE__ */ l("blockquote", { className: "qz-chat-failed", "aria-label": "Unconfirmed message", children: _.message }),
       /* @__PURE__ */ p("div", { className: "qz-actions", children: [
         /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: k || se !== "embed" && !z.trim(), onClick: Oe, children: "Retry" }),
         /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: k, onClick: () => q(null), children: "Dismiss" })
@@ -1631,16 +1633,16 @@ function jl({
           type: "button",
           className: "qz-button",
           "data-variant": "quiet",
-          disabled: T || I || L,
+          disabled: T || D || O,
           title: T ? "Wait for the agent to finish before starting a new chat" : "Start a new Conversation in this Workspace",
-          onClick: () => D(!0),
+          onClick: () => j(!0),
           children: [
             /* @__PURE__ */ l(te, { name: "plus" }),
             "New chat"
           ]
         }
       ),
-      L && he && /* @__PURE__ */ p(ot, { label: "Start a new Conversation", className: "qz-notice qz-stack qz-chat-confirm", onCancel: () => D(!1), children: [
+      O && he && /* @__PURE__ */ p(ot, { label: "Start a new Conversation", className: "qz-notice qz-stack qz-chat-confirm", onCancel: () => j(!1), children: [
         /* @__PURE__ */ p("p", { children: [
           "Start a new Conversation in ",
           n.name,
@@ -1654,31 +1656,31 @@ function jl({
               type: "button",
               className: "qz-button",
               "data-variant": "primary",
-              disabled: T || I,
+              disabled: T || D,
               onClick: () => void We(),
               children: "Start new chat"
             }
           ),
-          /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: I, onClick: () => D(!1), children: "Cancel" })
+          /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: D, onClick: () => j(!1), children: "Cancel" })
         ] })
       ] })
     ] }),
-    B && S && /* @__PURE__ */ l(
+    L && R && /* @__PURE__ */ l(
       $l,
       {
         api: e,
-        workspaceId: S.workspaceId,
-        workspaceName: ((le = a.find((U) => U.id === S.workspaceId)) == null ? void 0 : le.name) ?? n.name,
-        data: S.data,
-        onOpenNote: (U) => {
-          E(!1), d({ workspaceId: S.workspaceId, path: U });
+        workspaceId: R.workspaceId,
+        workspaceName: ((le = a.find((P) => P.id === R.workspaceId)) == null ? void 0 : le.name) ?? n.name,
+        data: R.data,
+        onOpenNote: (P) => {
+          A(!1), d({ workspaceId: R.workspaceId, path: P });
         },
-        onClose: () => E(!1)
+        onClose: () => A(!1)
       }
     ),
     X ? /* @__PURE__ */ p("div", { className: "qz-notice qz-error qz-stack", role: "alert", "data-code": "permission", children: [
       /* @__PURE__ */ l("p", { children: hi }),
-      /* @__PURE__ */ l("div", { children: /* @__PURE__ */ l("button", { type: "button", className: "qz-button", onClick: () => _((U) => U + 1), children: "Check again" }) })
+      /* @__PURE__ */ l("div", { children: /* @__PURE__ */ l("button", { type: "button", className: "qz-button", onClick: () => x((P) => P + 1), children: "Check again" }) })
     ] }) : de && /* @__PURE__ */ l("p", { className: "qz-notice", role: "status", children: "Quartizo can’t check whether the agent is still working. You can start a new chat, but a running reply would continue in the old Conversation." }),
     se === "checking" && /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading Conversation…" }),
     se === "embed" && he && !X && /* @__PURE__ */ l(
@@ -1705,12 +1707,12 @@ function jl({
                 api: e,
                 slot: he,
                 onPicked: () => {
-                  var U, re;
-                  return (re = (U = we.current) == null ? void 0 : U.querySelector("textarea")) == null ? void 0 : re.focus();
+                  var P, re;
+                  return (re = (P = we.current) == null ? void 0 : P.querySelector("textarea")) == null ? void 0 : re.focus();
                 }
               }
             ),
-            onSend: (U, re) => be(U, re, he)
+            onSend: (P, re) => be(P, re, he)
           },
           he
         )
@@ -1721,14 +1723,14 @@ function jl({
         /* @__PURE__ */ l("span", { className: "qz-empty-icon", children: /* @__PURE__ */ l(te, { name: "chat" }) }),
         /* @__PURE__ */ l("h2", { children: "Chat with the Notes agent" }),
         /* @__PURE__ */ l("p", { children: "Ask about the notes, tickets and TODOs in this Workspace." }),
-        /* @__PURE__ */ l("div", { className: "qz-actions qz-chat-suggestions", role: "group", "aria-label": "Suggestions", children: fi.map((U) => /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: k, onClick: () => {
+        /* @__PURE__ */ l("div", { className: "qz-actions qz-chat-suggestions", role: "group", "aria-label": "Suggestions", children: fi.map((P) => /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: k, onClick: () => {
           var re;
-          b((me) => dl(me, U)), (re = fe.current) == null || re.focus();
-        }, children: U.replace(/: $/, "…") }, U)) })
+          b((me) => dl(me, P)), (re = fe.current) == null || re.focus();
+        }, children: P.replace(/: $/, "…") }, P)) })
       ] }),
       pe,
-      /* @__PURE__ */ p("form", { className: "qz-chat-composer qz-panel-surface", onSubmit: (U) => {
-        U.preventDefault(), $e();
+      /* @__PURE__ */ p("form", { className: "qz-chat-composer qz-panel-surface", onSubmit: (P) => {
+        P.preventDefault(), $e();
       }, children: [
         /* @__PURE__ */ l(
           "textarea",
@@ -1741,7 +1743,7 @@ function jl({
             "aria-label": `Message the Notes agent in ${n.name}`,
             "aria-describedby": `qz-chat-keys-${n.id}`,
             placeholder: "Ask about your notes, tickets or TODOs…",
-            onChange: (U) => b(U.target.value),
+            onChange: (P) => b(P.target.value),
             onKeyDown: Ze
           }
         ),
@@ -1805,7 +1807,7 @@ function Hl(e) {
 }
 const Jl = 1500, Kl = 3e3;
 function qi(e, t, n) {
-  const [a, r] = R(null), [i, o] = R(null);
+  const [a, r] = S(null), [i, o] = S(null);
   return ae(() => {
     if (!t) return;
     let s = !1;
@@ -1817,36 +1819,36 @@ function qi(e, t, n) {
   }, [e, t, n]), { companions: a, failure: i };
 }
 function yi(e, t, n, a, r, i, o) {
-  const s = ha(), [c, d] = R(null), h = (c == null ? void 0 : c.key) === n ? c.data : null, [u, f] = R(null), [m, g] = R(0), [z, b] = R(!1), k = Z(r), w = Z(i), x = Z(o);
-  k.current = r, w.current = i, x.current = o, ae(() => {
+  const s = ha(), [c, d] = S(null), h = (c == null ? void 0 : c.key) === n ? c.data : null, [u, f] = S(null), [m, g] = S(0), [z, b] = S(!1), k = Z(r), w = Z(i), _ = Z(o);
+  k.current = r, w.current = i, _.current = o, ae(() => {
     d(null), f(null);
   }, [n]), ae(() => {
     if (!t || !s) return;
-    let v = !1, F, M, C;
-    const _ = async () => {
-      let L = !1;
+    let v = !1, F, M, E;
+    const x = async () => {
+      let O = !1;
       try {
-        const D = await Me(qn(e));
+        const j = await Me(qn(e));
         if (v) return;
-        if (!D.available) throw new Error(D.error ?? "The Markdown index is unavailable.");
-        const I = D.workspaces.filter(({ workspace: E }) => E.companion), A = I.filter(({ workspace: E }) => a === void 0 || E.id === a), S = Object.fromEntries(A.map(({ workspace: E, index: O }) => [E.id, O]));
-        L = A.some(({ index: E }) => E.state === "scanning");
-        const y = JSON.stringify(I.map(({ workspace: E, index: O }) => [E.id, E.columnsVersion, O.indexedAt])), B = JSON.stringify(S);
+        if (!j.available) throw new Error(j.error ?? "The Markdown index is unavailable.");
+        const D = j.workspaces.filter(({ workspace: A }) => A.companion), C = D.filter(({ workspace: A }) => a === void 0 || A.id === a), R = Object.fromEntries(C.map(({ workspace: A, index: I }) => [A.id, I]));
+        O = C.some(({ index: A }) => A.state === "scanning");
+        const y = JSON.stringify(D.map(({ workspace: A, index: I }) => [A.id, A.columnsVersion, I.indexedAt])), L = JSON.stringify(R);
         if (M !== y) {
-          const E = await Me(k.current());
+          const A = await Me(k.current());
           if (v) return;
-          d({ key: n, data: E }), M = y, C = void 0;
-        } else if (C !== B) {
-          const E = x.current;
-          d((O) => (O == null ? void 0 : O.key) === n ? { key: n, data: E(O.data, S) } : O), C = B;
+          d({ key: n, data: A }), M = y, E = void 0;
+        } else if (E !== L) {
+          const A = _.current;
+          d((I) => (I == null ? void 0 : I.key) === n ? { key: n, data: A(I.data, R) } : I), E = L;
         }
         f(null), b(!1);
-      } catch (D) {
-        v || (f(Se(D)), b(!1));
+      } catch (j) {
+        v || (f(Se(j)), b(!1));
       }
-      v || (F = setTimeout(_, L ? Jl : Kl));
+      v || (F = setTimeout(x, O ? Jl : Kl));
     };
-    return _(), () => {
+    return x(), () => {
       v = !0, clearTimeout(F);
     };
   }, [t, e, s, n, m, a]);
@@ -1882,7 +1884,7 @@ function xi({ statuses: e, names: t, onSettings: n }) {
   ] }, i)) });
 }
 function Zl() {
-  const [e, t] = R("");
+  const [e, t] = S("");
   return ae(() => {
     if (!e) return;
     const n = setTimeout(() => t(""), 4e3);
@@ -1890,7 +1892,7 @@ function Zl() {
   }, [e]), [e, t];
 }
 function _i({ path: e, compact: t = !1 }) {
-  const n = Wl(e), [a, r] = R("idle");
+  const n = Wl(e), [a, r] = S("idle");
   ae(() => {
     if (a === "idle") return;
     const o = setTimeout(() => r("idle"), 1500);
@@ -1999,7 +2001,7 @@ function Ci({ preferences: e, onPreferencesChange: t, workspace: n }) {
   ] });
 }
 function pa(e) {
-  const [t, n] = R(!1), [a, r] = R(null), i = Z(!0), o = Z(!1);
+  const [t, n] = S(!1), [a, r] = S(null), i = Z(!0), o = Z(!1);
   ae(() => (i.current = !0, () => {
     i.current = !1;
   }), []);
@@ -2047,39 +2049,39 @@ function ec(e) {
     for (const Q of z)
       b[`${i}:${Q.id}`] === "title" && T[Q.id].sort((oe, pe) => Vl.compare(oe.title, pe.title));
     return T;
-  }, [z, s, b, i]), [x, q] = R(!1), N = Z(null), [v, F] = R(!1);
+  }, [z, s, b, i]), [_, q] = S(!1), N = Z(null), [v, F] = S(!1);
   ae(() => {
     F(!1);
   }, [k]);
-  const M = z.filter((T) => w[T.id].length === 0).length, C = [
+  const M = z.filter((T) => w[T.id].length === 0).length, E = [
     ...z.filter((T) => !k || v || w[T.id].length > 0),
     ...w.repair.length > 0 ? [si] : []
-  ], _ = Z(null), L = Z(null), [D, I] = R({ start: !1, end: !1 }), A = !!s && C.length > 0;
+  ], x = Z(null), O = Z(null), [j, D] = S({ start: !1, end: !1 }), C = !!s && E.length > 0;
   ae(() => {
-    const T = _.current;
+    const T = x.current;
     if (!T) return;
     const Q = () => {
       const pe = Math.abs(T.scrollLeft) > 1, V = T.scrollWidth - T.clientWidth - Math.abs(T.scrollLeft) > 1;
-      I((le) => le.start === pe && le.end === V ? le : { start: pe, end: V });
+      D((le) => le.start === pe && le.end === V ? le : { start: pe, end: V });
     };
     Q(), T.addEventListener("scroll", Q, { passive: !0 });
     const oe = typeof ResizeObserver > "u" ? null : new ResizeObserver(Q);
     return oe == null || oe.observe(T), () => {
       T.removeEventListener("scroll", Q), oe == null || oe.disconnect();
     };
-  }, [A, C.length]);
-  const [S, y] = R(null), [B, E] = R(null), [O, H] = R(null), W = Z(null);
+  }, [C, E.length]);
+  const [R, y] = S(null), [L, A] = S(null), [I, H] = S(null), W = Z(null);
   ae(() => {
     var T;
-    O && ((T = W.current) == null || T.focus());
-  }, [O]);
-  const [ee, ue] = R(!1), fe = !a || !!c || d || f.pending || ee || !!lt(s == null ? void 0 : s.index), [we, Re] = R(""), Ae = ((Oe = z.find((T) => T.id === we)) == null ? void 0 : Oe.id) ?? ((Ze = s == null ? void 0 : s.index.maintenance) == null ? void 0 : Ze[0]) ?? z[0].id, [Pe, Te] = R(!1), [j, P] = R(!1), [ge, ve] = R(!1), se = s ? [s.index] : [], he = Le((T) => {
+    I && ((T = W.current) == null || T.focus());
+  }, [I]);
+  const [ee, ue] = S(!1), fe = !a || !!c || d || f.pending || ee || !!lt(s == null ? void 0 : s.index), [we, Re] = S(""), Ae = ((Oe = z.find((T) => T.id === we)) == null ? void 0 : Oe.id) ?? ((Ze = s == null ? void 0 : s.index.maintenance) == null ? void 0 : Ze[0]) ?? z[0].id, [Pe, Te] = S(!1), [U, $] = S(!1), [ge, ve] = S(!1), se = s ? [s.index] : [], he = Le((T) => {
     Re(T), ve(!0);
-  }, []), [ke, Be] = R(null);
+  }, []), [ke, Be] = S(null);
   ae(() => {
     var Q;
     if (!ke || fe || !s) return;
-    const T = Array.from(((Q = _.current) == null ? void 0 : Q.querySelectorAll("[data-note-path]")) ?? []).find((oe) => oe.dataset.notePath === ke);
+    const T = Array.from(((Q = x.current) == null ? void 0 : Q.querySelectorAll("[data-note-path]")) ?? []).find((oe) => oe.dataset.notePath === ke);
     T == null || T.focus(), Be(null);
   }, [ke, fe, s]);
   const ie = (T, Q, oe) => {
@@ -2090,22 +2092,22 @@ function ec(e) {
       var re;
       if (!le) return;
       Be(T.path);
-      const U = ((re = z.find((me) => me.id === Q)) == null ? void 0 : re.label) ?? Q;
-      g(T.lane === Q ? `Reordered “${T.title}”.` : `Moved “${T.title}” to ${U}.`);
+      const P = ((re = z.find((me) => me.id === Q)) == null ? void 0 : re.label) ?? Q;
+      g(T.lane === Q ? `Reordered “${T.title}”.` : `Moved “${T.title}” to ${P}.`);
     });
   }, He = (T) => () => {
     f.clear(), g(T), H(null), u();
   }, Ce = (T, Q) => {
     var V;
-    const oe = L.current;
+    const oe = O.current;
     if (fe || !oe || Q === "repair" || oe.lane === Q && b[`${i}:${Q}`] === "title") return;
     T.preventDefault(), T.stopPropagation();
     const pe = ((V = T.target.closest("li[data-ticket-path]")) == null ? void 0 : V.getAttribute("data-ticket-path")) ?? void 0;
     y((le) => (le == null ? void 0 : le.lane) === Q && le.before === pe ? le : { lane: Q, before: pe });
   }, be = (T, Q, oe) => {
     T.preventDefault(), T.stopPropagation();
-    const pe = L.current;
-    if (L.current = null, y(null), !pe || (oe == null ? void 0 : oe.path) === pe.path) return;
+    const pe = O.current;
+    if (O.current = null, y(null), !pe || (oe == null ? void 0 : oe.path) === pe.path) return;
     const V = oe && b[`${i}:${Q}`] !== "title" ? w[Q].filter((le) => le.path !== pe.path).findIndex((le) => le.path === oe.path) : void 0;
     V !== void 0 && V < 0 || ie(pe, Q, V);
   }, $e = (T) => {
@@ -2114,15 +2116,15 @@ function ec(e) {
     if (!oe.hasAttribute("data-lane")) return;
     const pe = Number(oe.dataset.lane), V = Number(oe.dataset.index);
     if (!Q.includes(T.key) || Number.isNaN(pe) || Number.isNaN(V)) return;
-    let le = pe, U = V;
-    if (T.key === "ArrowUp" && (U = Math.max(0, V - 1)), T.key === "ArrowDown" && (U = V + 1), T.key === "Home" && (U = 0), T.key === "End" && (U = Number.MAX_SAFE_INTEGER), T.key === "ArrowLeft" || T.key === "ArrowRight") {
+    let le = pe, P = V;
+    if (T.key === "ArrowUp" && (P = Math.max(0, V - 1)), T.key === "ArrowDown" && (P = V + 1), T.key === "Home" && (P = 0), T.key === "End" && (P = Number.MAX_SAFE_INTEGER), T.key === "ArrowLeft" || T.key === "ArrowRight") {
       const Y = T.key === "ArrowLeft" ? -1 : 1;
       do
         le += Y;
-      while (le >= 0 && le < C.length && w[C[le].id].length === 0);
-      if (le < 0 || le >= C.length) return;
+      while (le >= 0 && le < E.length && w[E[le].id].length === 0);
+      if (le < 0 || le >= E.length) return;
     }
-    U = Math.min(U, w[C[le].id].length - 1), T.preventDefault(), (me = (re = _.current) == null ? void 0 : re.querySelector(`[data-lane="${le}"][data-index="${U}"]`)) == null || me.focus();
+    P = Math.min(P, w[E[le].id].length - 1), T.preventDefault(), (me = (re = x.current) == null ? void 0 : re.querySelector(`[data-lane="${le}"][data-index="${P}"]`)) == null || me.focus();
   };
   return /* @__PURE__ */ p("div", { className: "qz-stack", children: [
     /* @__PURE__ */ p("div", { className: "qz-toolbar", children: [
@@ -2133,9 +2135,9 @@ function ec(e) {
             type: "button",
             className: "qz-button",
             "data-variant": "primary",
-            "aria-expanded": O === "create",
+            "aria-expanded": I === "create",
             onClick: () => {
-              q(!1), H(O === "create" ? null : "create");
+              q(!1), H(I === "create" ? null : "create");
             },
             disabled: f.pending || ee,
             children: [
@@ -2149,9 +2151,9 @@ function ec(e) {
           {
             type: "button",
             className: "qz-button",
-            "aria-expanded": O === "promote",
+            "aria-expanded": I === "promote",
             onClick: () => {
-              q(!1), H(O === "promote" ? null : "promote");
+              q(!1), H(I === "promote" ? null : "promote");
             },
             disabled: f.pending || ee,
             children: [
@@ -2169,13 +2171,13 @@ function ec(e) {
             type: "button",
             className: "qz-button",
             "data-variant": "quiet",
-            "aria-expanded": x,
+            "aria-expanded": _,
             "aria-controls": `qz-board-view-${i}`,
             onClick: () => {
               H(null), q((T) => !T);
             },
             onKeyDown: (T) => {
-              T.key === "Escape" && x && (T.stopPropagation(), q(!1));
+              T.key === "Escape" && _ && (T.stopPropagation(), q(!1));
             },
             children: [
               /* @__PURE__ */ l(te, { name: "settings" }),
@@ -2218,7 +2220,7 @@ function ec(e) {
         id: `qz-board-view-${i}`,
         className: "qz-panel-surface qz-board-view-panel",
         "aria-label": "Board view settings",
-        hidden: !x,
+        hidden: !_,
         onKeyDown: (T) => {
           var Q;
           T.key === "Escape" && (T.stopPropagation(), q(!1), (Q = N.current) == null || Q.focus());
@@ -2226,7 +2228,7 @@ function ec(e) {
         children: /* @__PURE__ */ l(Ci, { preferences: r, onPreferencesChange: e.onPreferencesChange, workspace: (s == null ? void 0 : s.workspace) ?? n })
       }
     ),
-    ["create", "promote"].map((T) => /* @__PURE__ */ l("div", { hidden: O !== T, children: /* @__PURE__ */ l(nc, { mode: T, api: t, workspace: n, columns: z, firstField: O === T ? W : void 0, disabled: !a || !!c || d || f.pending || !!lt(s == null ? void 0 : s.index), maintenance: (s == null ? void 0 : s.index.maintenance) ?? [], onBusy: ue, onChanged: He(T === "create" ? "Ticket created. It is in the first column." : "Note added to the board."), onClose: () => H(null), onMaintenanceNeeded: he }) }, T)),
+    ["create", "promote"].map((T) => /* @__PURE__ */ l("div", { hidden: I !== T, children: /* @__PURE__ */ l(nc, { mode: T, api: t, workspace: n, columns: z, firstField: I === T ? W : void 0, disabled: !a || !!c || d || f.pending || !!lt(s == null ? void 0 : s.index), maintenance: (s == null ? void 0 : s.index.maintenance) ?? [], onBusy: ue, onChanged: He(T === "create" ? "Ticket created. It is in the first column." : "Note added to the board."), onClose: () => H(null), onMaintenanceNeeded: he }) }, T)),
     /* @__PURE__ */ p("div", { className: "qz-toolbar qz-board-meta", children: [
       s && /* @__PURE__ */ p("span", { className: "qz-result-count", children: [
         s.tickets.length,
@@ -2269,21 +2271,21 @@ function ec(e) {
       Pe && /* @__PURE__ */ p(ot, { label: "Rebalance column", className: "qz-stack", onCancel: () => Te(!1), children: [
         /* @__PURE__ */ l("p", { children: "Update ordering in each note of this column? Other editors may see progress before all files finish." }),
         !!((de = s == null ? void 0 : s.index.maintenance) != null && de.includes(Ae)) && /* @__PURE__ */ p("label", { className: "qz-check-label", children: [
-          /* @__PURE__ */ l("input", { type: "checkbox", checked: j, onChange: (T) => P(T.target.checked), disabled: f.pending }),
+          /* @__PURE__ */ l("input", { type: "checkbox", checked: U, onChange: (T) => $(T.target.checked), disabled: f.pending }),
           "Keep the latest note contents and resume ordering after an external edit"
         ] }),
         /* @__PURE__ */ p("div", { className: "qz-actions", children: [
-          /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: !a || f.pending || !!(s != null && s.index.writeBlocked), onClick: () => void f.run(() => _o(t, i, Ae, j)).then((T) => {
-            T && (Te(!1), P(!1));
+          /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: !a || f.pending || !!(s != null && s.index.writeBlocked), onClick: () => void f.run(() => _o(t, i, Ae, U)).then((T) => {
+            T && (Te(!1), $(!1));
           }), children: "Rebalance column" }),
           /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: f.pending, onClick: () => Te(!1), children: "Cancel" })
         ] })
       ] })
     ] }) : null,
-    B && /* @__PURE__ */ p(ot, { label: "Remove ticket", className: "qz-notice qz-stack", onCancel: () => E(null), children: [
+    L && /* @__PURE__ */ p(ot, { label: "Remove ticket", className: "qz-notice qz-stack", onCancel: () => A(null), children: [
       /* @__PURE__ */ p("p", { children: [
         "Remove “",
-        B.title,
+        L.title,
         "” from the board? Its note and TODOs will remain."
       ] }),
       /* @__PURE__ */ p("div", { className: "qz-actions", children: [
@@ -2294,15 +2296,15 @@ function ec(e) {
             className: "qz-button qz-destructive",
             disabled: f.pending,
             onClick: () => {
-              const T = B;
-              E(null), f.run(() => Ao(t, i, T)).then((Q) => {
+              const T = L;
+              A(null), f.run(() => Ao(t, i, T)).then((Q) => {
                 Q && g(`Removed “${T.title}” from the board. The note is untouched.`);
               });
             },
             children: "Remove ticket"
           }
         ),
-        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => E(null), children: "Cancel" })
+        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => A(null), children: "Cancel" })
       ] })
     ] }),
     !s && !c && /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading the board…" }),
@@ -2325,18 +2327,18 @@ function ec(e) {
         ] })
       ] })
     ] }),
-    s && C.length > 0 && /* @__PURE__ */ p("p", { className: "qz-muted qz-board-hint", children: [
+    s && E.length > 0 && /* @__PURE__ */ p("p", { className: "qz-muted qz-board-hint", children: [
       "Tip: focus a card title, then use the arrow keys to move between cards.",
-      (D.start || D.end) && " Scroll sideways for more columns."
+      (j.start || j.end) && " Scroll sideways for more columns."
     ] }),
-    s && C.length > 0 && /* @__PURE__ */ l("div", { className: "qz-board-wrap", "data-more-start": D.start || void 0, "data-more-end": D.end || void 0, children: /* @__PURE__ */ l("div", { ref: _, className: "qz-board", "data-density": r.boardDensity, tabIndex: 0, onKeyDown: $e, "aria-label": `Board of ${n.name}`, role: "group", children: C.map(({ id: T, label: Q, color: oe }, pe) => /* @__PURE__ */ p(
+    s && E.length > 0 && /* @__PURE__ */ l("div", { className: "qz-board-wrap", "data-more-start": j.start || void 0, "data-more-end": j.end || void 0, children: /* @__PURE__ */ l("div", { ref: x, className: "qz-board", "data-density": r.boardDensity, tabIndex: 0, onKeyDown: $e, "aria-label": `Board of ${n.name}`, role: "group", children: E.map(({ id: T, label: Q, color: oe }, pe) => /* @__PURE__ */ p(
       "section",
       {
         "aria-label": Q,
         className: "qz-lane",
         "data-lane-status": T,
         style: Ql(oe),
-        "data-drop-target": (S == null ? void 0 : S.lane) === T || void 0,
+        "data-drop-target": (R == null ? void 0 : R.lane) === T || void 0,
         onDragOver: (V) => Ce(V, T),
         onDragLeave: (V) => {
           V.relatedTarget instanceof Node && V.currentTarget.contains(V.relatedTarget) || y((le) => (le == null ? void 0 : le.lane) === T ? null : le);
@@ -2356,16 +2358,16 @@ function ec(e) {
             "li",
             {
               "data-ticket-path": V.path,
-              "data-drop-before": (S == null ? void 0 : S.lane) === T && S.before === V.path || void 0,
+              "data-drop-before": (R == null ? void 0 : R.lane) === T && R.before === V.path || void 0,
               draggable: !fe && !lt(s.index, V),
-              onDragStart: (U) => {
-                L.current = V, U.dataTransfer.setData("text/plain", V.path), U.dataTransfer.effectAllowed = "move";
+              onDragStart: (P) => {
+                O.current = V, P.dataTransfer.setData("text/plain", V.path), P.dataTransfer.effectAllowed = "move";
               },
               onDragEnd: () => {
-                L.current = null, y(null);
+                O.current = null, y(null);
               },
-              onDrop: (U) => {
-                T !== "repair" && be(U, T, V);
+              onDrop: (P) => {
+                T !== "repair" && be(P, T, V);
               },
               children: /* @__PURE__ */ l(
                 ac,
@@ -2381,8 +2383,8 @@ function ec(e) {
                   fields: r.boardFields,
                   folder: n.name,
                   folderAppearance: r.folderAppearance[String(i)],
-                  onMove: (U, re) => ie(V, U, re),
-                  onDemote: () => E(V),
+                  onMove: (P, re) => ie(V, P, re),
+                  onDemote: () => A(V),
                   count: w[T].length
                 }
               )
@@ -2400,39 +2402,39 @@ function tc(e) {
   return t ? `tickets/${t}.md` : "";
 }
 function nc(e) {
-  const [t, n] = R(""), [a, r] = R(!1), [i, o] = R(""), [s, c] = R(""), [d, h] = R(""), u = (e.columns.find((S) => S.id === d) ?? e.columns[0]).id, [f, m] = R(null), [g, z] = R(null), [b, k] = R(!1), w = Z(0), x = Z(!0);
-  ae(() => (x.current = !0, () => {
-    x.current = !1, w.current++;
+  const [t, n] = S(""), [a, r] = S(!1), [i, o] = S(""), [s, c] = S(""), [d, h] = S(""), u = (e.columns.find((R) => R.id === d) ?? e.columns[0]).id, [f, m] = S(null), [g, z] = S(null), [b, k] = S(!1), w = Z(0), _ = Z(!0);
+  ae(() => (_.current = !0, () => {
+    _.current = !1, w.current++;
   }), []);
   const q = pa(e.onChanged);
   ae(() => (e.onBusy(q.pending), () => e.onBusy(!1)), [q.pending, e.onBusy]);
   const N = e.disabled || q.pending || b, v = e.maintenance.includes(u);
   ae(() => {
-    var S, y;
-    (((S = q.failure) == null ? void 0 : S.code) === "rank_exhausted" || ((y = q.failure) == null ? void 0 : y.code) === "maintenance_pending") && e.onMaintenanceNeeded(u);
+    var R, y;
+    (((R = q.failure) == null ? void 0 : R.code) === "rank_exhausted" || ((y = q.failure) == null ? void 0 : y.code) === "maintenance_pending") && e.onMaintenanceNeeded(u);
   }, [q.failure, e.onMaintenanceNeeded, u]);
   const F = () => {
     w.current++, k(!1), n(""), r(!1), o(""), c(""), m(null), z(null), e.onClose();
-  }, M = t.trim().endsWith(".md") ? t.trim() : `${t.trim()}.md`, C = async () => {
-    const S = ++w.current;
+  }, M = t.trim().endsWith(".md") ? t.trim() : `${t.trim()}.md`, E = async () => {
+    const R = ++w.current;
     k(!0), z(null), m(null);
     try {
       const y = await Me(Gn(e.api, e.workspace.id, M));
-      x.current && S === w.current && m(y);
+      _.current && R === w.current && m(y);
     } catch (y) {
-      x.current && S === w.current && z(Se(y));
+      _.current && R === w.current && z(Se(y));
     } finally {
-      x.current && S === w.current && k(!1);
+      _.current && R === w.current && k(!1);
     }
-  }, _ = async () => {
-    await q.run(() => e.mode === "create" ? yo(e.api, e.workspace.id, { path: M, title: i.trim(), body: s, status: u }) : wo(e.api, e.workspace.id, f, u)) && x.current && (n(""), r(!1), o(""), c(""), m(null), e.onClose());
-  }, L = e.mode === "create", D = L ? "New ticket" : "Use existing note", I = !N && !v && !!t.trim() && (L ? !!i.trim() : !!f), A = L ? i.trim() ? t.trim() ? "" : "Enter a note path" : "Enter a title" : t.trim() ? f ? "" : "Preview the note first" : "Enter the note’s path";
-  return /* @__PURE__ */ p("section", { className: "qz-panel-surface qz-ticket-form", "aria-label": D, children: [
-    /* @__PURE__ */ l("h3", { children: D }),
-    /* @__PURE__ */ p("form", { className: "qz-stack", onSubmit: (S) => {
-      S.preventDefault(), I && _();
+  }, x = async () => {
+    await q.run(() => e.mode === "create" ? yo(e.api, e.workspace.id, { path: M, title: i.trim(), body: s, status: u }) : wo(e.api, e.workspace.id, f, u)) && _.current && (n(""), r(!1), o(""), c(""), m(null), e.onClose());
+  }, O = e.mode === "create", j = O ? "New ticket" : "Use existing note", D = !N && !v && !!t.trim() && (O ? !!i.trim() : !!f), C = O ? i.trim() ? t.trim() ? "" : "Enter a note path" : "Enter a title" : t.trim() ? f ? "" : "Preview the note first" : "Enter the note’s path";
+  return /* @__PURE__ */ p("section", { className: "qz-panel-surface qz-ticket-form", "aria-label": j, children: [
+    /* @__PURE__ */ l("h3", { children: j }),
+    /* @__PURE__ */ p("form", { className: "qz-stack", onSubmit: (R) => {
+      R.preventDefault(), D && x();
     }, children: [
-      L && /* @__PURE__ */ p("label", { className: "qz-field", children: [
+      O && /* @__PURE__ */ p("label", { className: "qz-field", children: [
         "Title",
         /* @__PURE__ */ l(
           "input",
@@ -2442,8 +2444,8 @@ function nc(e) {
             placeholder: "Fix login",
             value: i,
             disabled: q.pending,
-            onChange: (S) => {
-              o(S.target.value), a || n(tc(S.target.value));
+            onChange: (R) => {
+              o(R.target.value), a || n(tc(R.target.value));
             }
           }
         )
@@ -2455,42 +2457,42 @@ function nc(e) {
           "input",
           {
             className: "qz-input",
-            ref: L ? void 0 : e.firstField,
+            ref: O ? void 0 : e.firstField,
             placeholder: "tickets/fix-login.md",
             value: t,
             disabled: q.pending,
-            onChange: (S) => {
-              w.current++, k(!1), n(S.target.value), r(!!S.target.value), m(null);
+            onChange: (R) => {
+              w.current++, k(!1), n(R.target.value), r(!!R.target.value), m(null);
             }
           }
         ),
-        L && !a && !!t && /* @__PURE__ */ l("span", { className: "qz-muted qz-field-hint", children: "Suggested from the title. Edit it to choose another location." })
+        O && !a && !!t && /* @__PURE__ */ l("span", { className: "qz-muted qz-field-hint", children: "Suggested from the title. Edit it to choose another location." })
       ] }),
-      L ? /* @__PURE__ */ p("label", { className: "qz-field", children: [
+      O ? /* @__PURE__ */ p("label", { className: "qz-field", children: [
         /* @__PURE__ */ p("span", { children: [
           "Description ",
           /* @__PURE__ */ l("span", { className: "qz-muted", children: "· Optional Markdown" })
         ] }),
-        /* @__PURE__ */ l("textarea", { className: "qz-input", placeholder: "What needs to happen?", value: s, disabled: q.pending, onChange: (S) => c(S.target.value), rows: 4 })
+        /* @__PURE__ */ l("textarea", { className: "qz-input", placeholder: "What needs to happen?", value: s, disabled: q.pending, onChange: (R) => c(R.target.value), rows: 4 })
       ] }) : /* @__PURE__ */ p(Fe, { children: [
-        /* @__PURE__ */ l("div", { className: "qz-actions", children: /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: N || !t.trim(), onClick: () => void C(), children: "Preview note" }) }),
+        /* @__PURE__ */ l("div", { className: "qz-actions", children: /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: N || !t.trim(), onClick: () => void E(), children: "Preview note" }) }),
         f && /* @__PURE__ */ p(Fe, { children: [
           /* @__PURE__ */ l("pre", { className: "qz-mono qz-note-preview", children: f.content }),
           /* @__PURE__ */ l("p", { className: "qz-muted", children: "The note’s content and existing properties are preserved." })
         ] })
       ] }),
-      (L || f) && /* @__PURE__ */ p("label", { className: "qz-field", children: [
+      (O || f) && /* @__PURE__ */ p("label", { className: "qz-field", children: [
         "Initial status",
-        /* @__PURE__ */ l("select", { className: "qz-input", value: u, disabled: q.pending, onChange: (S) => h(S.target.value), children: e.columns.map((S) => /* @__PURE__ */ l("option", { value: S.id, children: S.label }, S.id)) })
+        /* @__PURE__ */ l("select", { className: "qz-input", value: u, disabled: q.pending, onChange: (R) => h(R.target.value), children: e.columns.map((R) => /* @__PURE__ */ l("option", { value: R.id, children: R.label }, R.id)) })
       ] }),
       v && /* @__PURE__ */ l("span", { className: "qz-notice", children: "Resume ordering maintenance for this column before adding a ticket." }),
       /* @__PURE__ */ l(Ee, { failure: g }),
       /* @__PURE__ */ l(Ee, { failure: q.failure }),
       /* @__PURE__ */ p("div", { className: "qz-actions", children: [
-        /* @__PURE__ */ l("button", { type: "submit", className: "qz-button", "data-variant": "primary", disabled: !I, children: L ? "Create ticket" : "Add to board" }),
+        /* @__PURE__ */ l("button", { type: "submit", className: "qz-button", "data-variant": "primary", disabled: !D, children: O ? "Create ticket" : "Add to board" }),
         /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: q.pending, onClick: F, children: "Cancel" }),
-        !I && A && /* @__PURE__ */ p("span", { className: "qz-muted qz-form-hint", children: [
-          A,
+        !D && C && /* @__PURE__ */ p("span", { className: "qz-muted qz-form-hint", children: [
+          C,
           " to continue."
         ] })
       ] })
@@ -2570,28 +2572,28 @@ function ac(e) {
 const Ja = 20, rc = 40, ic = 200;
 function sc(e) {
   var Te;
-  const { api: t, preferences: n, onPreferencesChange: a, workspaceId: r, active: i = !0 } = e, o = ia(), { companions: s, failure: c } = qi(t, i, r), { todoScope: d, todoState: h, todoFilters: u } = n, [f, m] = R(""), g = Z(null), [z, b] = R(""), [k, w] = R(""), x = u.find((j) => j.name.toLocaleLowerCase() === k.trim().toLocaleLowerCase()), q = !!k.trim() && (u.length < Ja || !!x), N = u.find((j) => j.name === z), v = (N == null ? void 0 : N.scope) === d && (N == null ? void 0 : N.state) === h && (N == null ? void 0 : N.search) === f ? N.name : "", F = (j) => {
-    const P = u.find((ge) => ge.name === j);
-    b(j), P && (a({ todoScope: P.scope, todoState: P.state }), m(P.search));
-  }, M = (j) => {
-    if (j.preventDefault(), !q) return;
-    const P = { name: (x == null ? void 0 : x.name) ?? k.trim(), scope: d, state: h, search: f };
-    a({ todoFilters: x ? u.map((ge) => ge === x ? P : ge) : [...u, P] }), b(P.name), w("");
-  }, C = () => {
-    a({ todoFilters: u.filter((j) => j.name !== v) }), b("");
-  }, _ = (Te = s == null ? void 0 : s.find((j) => j.workspace.id === r)) == null ? void 0 : Te.workspace.name, L = d === "workspace" ? r ?? void 0 : void 0, D = i && !!(s != null && s.length) && (d === "all" || L !== void 0), { data: I, failure: A, busy: S, refresh: y, reload: B } = yi(
+  const { api: t, preferences: n, onPreferencesChange: a, workspaceId: r, active: i = !0 } = e, o = ia(), { companions: s, failure: c } = qi(t, i, r), { todoScope: d, todoState: h, todoFilters: u } = n, [f, m] = S(""), g = Z(null), [z, b] = S(""), [k, w] = S(""), _ = u.find((U) => U.name.toLocaleLowerCase() === k.trim().toLocaleLowerCase()), q = !!k.trim() && (u.length < Ja || !!_), N = u.find((U) => U.name === z), v = (N == null ? void 0 : N.scope) === d && (N == null ? void 0 : N.state) === h && (N == null ? void 0 : N.search) === f ? N.name : "", F = (U) => {
+    const $ = u.find((ge) => ge.name === U);
+    b(U), $ && (a({ todoScope: $.scope, todoState: $.state }), m($.search));
+  }, M = (U) => {
+    if (U.preventDefault(), !q) return;
+    const $ = { name: (_ == null ? void 0 : _.name) ?? k.trim(), scope: d, state: h, search: f };
+    a({ todoFilters: _ ? u.map((ge) => ge === _ ? $ : ge) : [...u, $] }), b($.name), w("");
+  }, E = () => {
+    a({ todoFilters: u.filter((U) => U.name !== v) }), b("");
+  }, x = (Te = s == null ? void 0 : s.find((U) => U.workspace.id === r)) == null ? void 0 : Te.workspace.name, O = d === "workspace" ? r ?? void 0 : void 0, j = i && !!(s != null && s.length) && (d === "all" || O !== void 0), { data: D, failure: C, busy: R, refresh: y, reload: L } = yi(
     t,
-    D,
-    `${d}:${L ?? ""}:${h}`,
-    L,
-    () => po(t, h, L),
-    () => la(t, { workspaceId: L, manual: !0 }),
-    (j, P) => ({ ...j, index: P })
-  ), E = je(() => bo((I == null ? void 0 : I.groups) ?? [], f), [I, f]), O = E.reduce((j, P) => j + P.items.length, 0), H = I ? Object.entries(I.index) : [], W = H.map(([, j]) => j), ee = H.map(([j]) => {
-    var P;
-    return (P = s == null ? void 0 : s.find((ge) => String(ge.workspace.id) === j)) == null ? void 0 : P.workspace.name;
-  }), ue = pa(B), [fe, we] = R(null), Re = (j, P) => `${j.workspaceId}:${j.path}:${P.ordinal}`, Ae = (j, P, ge) => {
-    !i || ue.pending || A || S || lt(I == null ? void 0 : I.index[String(j.workspaceId)], j) || P.markerStart === void 0 || (we(Re(j, P)), ue.run(() => xo(t, j, P, ge)).finally(() => we(null)));
+    j,
+    `${d}:${O ?? ""}:${h}`,
+    O,
+    () => po(t, h, O),
+    () => la(t, { workspaceId: O, manual: !0 }),
+    (U, $) => ({ ...U, index: $ })
+  ), A = je(() => bo((D == null ? void 0 : D.groups) ?? [], f), [D, f]), I = A.reduce((U, $) => U + $.items.length, 0), H = D ? Object.entries(D.index) : [], W = H.map(([, U]) => U), ee = H.map(([U]) => {
+    var $;
+    return ($ = s == null ? void 0 : s.find((ge) => String(ge.workspace.id) === U)) == null ? void 0 : $.workspace.name;
+  }), ue = pa(L), [fe, we] = S(null), Re = (U, $) => `${U.workspaceId}:${U.path}:${$.ordinal}`, Ae = (U, $, ge) => {
+    !i || ue.pending || C || R || lt(D == null ? void 0 : D.index[String(U.workspaceId)], U) || $.markerStart === void 0 || (we(Re(U, $)), ue.run(() => xo(t, U, $, ge)).finally(() => we(null)));
   };
   if (c) return /* @__PURE__ */ l(Ee, { failure: c });
   if (!s) return /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading folders…" });
@@ -2624,21 +2626,21 @@ function sc(e) {
               placeholder: "Search TODOs or notes…",
               value: f,
               maxLength: ic,
-              onChange: (j) => m(j.target.value)
+              onChange: (U) => m(U.target.value)
             }
           )
         ] })
       ] }),
       /* @__PURE__ */ p("label", { className: "qz-field", children: [
         "Folder scope",
-        /* @__PURE__ */ p("select", { className: "qz-input", value: d, onChange: (j) => a({ todoScope: j.target.value === "workspace" ? "workspace" : "all" }), children: [
+        /* @__PURE__ */ p("select", { className: "qz-input", value: d, onChange: (U) => a({ todoScope: U.target.value === "workspace" ? "workspace" : "all" }), children: [
           /* @__PURE__ */ l("option", { value: "all", children: "All folders" }),
-          /* @__PURE__ */ l("option", { value: "workspace", children: _ ? `Current folder (${_})` : "Current folder" })
+          /* @__PURE__ */ l("option", { value: "workspace", children: x ? `Current folder (${x})` : "Current folder" })
         ] })
       ] }),
       /* @__PURE__ */ p("label", { className: "qz-field", children: [
         "Show",
-        /* @__PURE__ */ p("select", { className: "qz-input", value: h, onChange: (j) => a({ todoState: j.target.value }), children: [
+        /* @__PURE__ */ p("select", { className: "qz-input", value: h, onChange: (U) => a({ todoState: U.target.value }), children: [
           /* @__PURE__ */ l("option", { value: "open", children: "Open" }),
           /* @__PURE__ */ l("option", { value: "done", children: "Completed" }),
           /* @__PURE__ */ l("option", { value: "all", children: "All" })
@@ -2650,93 +2652,93 @@ function sc(e) {
           u.length > 0 && /* @__PURE__ */ p("div", { className: "qz-todo-saved-row", children: [
             /* @__PURE__ */ p("label", { className: "qz-field", children: [
               "Saved filter",
-              /* @__PURE__ */ p("select", { className: "qz-input", value: v, onChange: (j) => F(j.target.value), children: [
+              /* @__PURE__ */ p("select", { className: "qz-input", value: v, onChange: (U) => F(U.target.value), children: [
                 /* @__PURE__ */ l("option", { value: "", disabled: !0, children: "Choose a filter" }),
-                u.map((j) => /* @__PURE__ */ l("option", { value: j.name, children: j.name }, j.name))
+                u.map((U) => /* @__PURE__ */ l("option", { value: U.name, children: U.name }, U.name))
               ] })
             ] }),
-            /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: !v, onClick: C, children: "Remove saved filter" })
+            /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: !v, onClick: E, children: "Remove saved filter" })
           ] }),
           /* @__PURE__ */ p("form", { className: "qz-todo-saved-row", onSubmit: M, children: [
             /* @__PURE__ */ p("label", { className: "qz-field", children: [
               "Filter name",
-              /* @__PURE__ */ l("input", { className: "qz-input", value: k, maxLength: rc, onChange: (j) => w(j.target.value) })
+              /* @__PURE__ */ l("input", { className: "qz-input", value: k, maxLength: rc, onChange: (U) => w(U.target.value) })
             ] }),
-            /* @__PURE__ */ l("button", { className: "qz-button", type: "submit", disabled: !q, children: x ? "Update saved filter" : "Save current filter" }),
-            u.length >= Ja && !x && /* @__PURE__ */ l("p", { className: "qz-muted", children: "Remove a saved filter to add another." })
+            /* @__PURE__ */ l("button", { className: "qz-button", type: "submit", disabled: !q, children: _ ? "Update saved filter" : "Save current filter" }),
+            u.length >= Ja && !_ && /* @__PURE__ */ l("p", { className: "qz-muted", children: "Remove a saved filter to add another." })
           ] })
         ] })
       ] })
     ] }),
     /* @__PURE__ */ p("div", { className: "qz-toolbar qz-board-meta", children: [
-      I && /* @__PURE__ */ p("span", { className: "qz-result-count", role: "status", children: [
-        O,
+      D && /* @__PURE__ */ p("span", { className: "qz-result-count", role: "status", children: [
+        I,
         " ",
-        O === 1 ? "item" : "items",
+        I === 1 ? "item" : "items",
         " in ",
-        E.length,
+        A.length,
         " ",
-        E.length === 1 ? "note" : "notes"
+        A.length === 1 ? "note" : "notes"
       ] }),
       /* @__PURE__ */ p("div", { className: "qz-actions", children: [
         /* @__PURE__ */ l(wi, { statuses: W }),
-        /* @__PURE__ */ p("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => void y(), disabled: S || ue.pending, children: [
+        /* @__PURE__ */ p("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => void y(), disabled: R || ue.pending, children: [
           /* @__PURE__ */ l(te, { name: "refresh" }),
           "Refresh"
         ] })
       ] })
     ] }),
     /* @__PURE__ */ l(xi, { statuses: W, names: ee, onSettings: e.onSettings }),
-    /* @__PURE__ */ l(Ee, { failure: A }),
+    /* @__PURE__ */ l(Ee, { failure: C }),
     /* @__PURE__ */ l(Ee, { failure: ue.failure }),
-    (I == null ? void 0 : I.truncated) && /* @__PURE__ */ l("div", { role: "note", className: "qz-notice", children: "Only the first items are listed. Narrow the list by folder or completion status." }),
-    !I && !A && /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading TODOs…" }),
-    I && E.length === 0 && /* @__PURE__ */ p("div", { className: "qz-empty", children: [
+    (D == null ? void 0 : D.truncated) && /* @__PURE__ */ l("div", { role: "note", className: "qz-notice", children: "Only the first items are listed. Narrow the list by folder or completion status." }),
+    !D && !C && /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading TODOs…" }),
+    D && A.length === 0 && /* @__PURE__ */ p("div", { className: "qz-empty", children: [
       /* @__PURE__ */ l("span", { className: "qz-empty-icon", children: /* @__PURE__ */ l(te, { name: f.trim() ? "search" : "checklist" }) }),
       /* @__PURE__ */ l("h3", { children: f.trim() ? "No matching TODOs" : "No TODOs to show" }),
       /* @__PURE__ */ l("p", { children: f.trim() ? "Try a different search or clear the filter." : "Choose a different folder or completion status to see more." }),
       f.trim() && /* @__PURE__ */ l("button", { type: "button", className: "qz-button", onClick: () => {
-        var j;
-        m(""), (j = g.current) == null || j.focus();
+        var U;
+        m(""), (U = g.current) == null || U.focus();
       }, children: "Clear search" })
     ] }),
-    /* @__PURE__ */ l("div", { className: "qz-stack", children: E.map((j) => /* @__PURE__ */ p("section", { "aria-label": j.title, className: "qz-todo-note qz-panel-surface", children: [
+    /* @__PURE__ */ l("div", { className: "qz-stack", children: A.map((U) => /* @__PURE__ */ p("section", { "aria-label": U.title, className: "qz-todo-note qz-panel-surface", children: [
       /* @__PURE__ */ p("header", { className: "qz-todo-header", children: [
         /* @__PURE__ */ l("span", { className: "qz-note-icon", children: /* @__PURE__ */ l(te, { name: "note" }) }),
         /* @__PURE__ */ p("div", { className: "qz-todo-identity", children: [
           /* @__PURE__ */ p("h3", { children: [
-            j.title,
-            j.ticket && j.status && /* @__PURE__ */ p("span", { className: "qz-status-pill", "data-lane-status": j.status, children: [
+            U.title,
+            U.ticket && U.status && /* @__PURE__ */ p("span", { className: "qz-status-pill", "data-lane-status": U.status, children: [
               /* @__PURE__ */ l("span", { className: "qz-dot", "aria-hidden": "true" }),
-              j.statusLabel ?? j.status
+              U.statusLabel ?? U.status
             ] })
           ] }),
           /* @__PURE__ */ p("p", { className: "qz-todo-meta", children: [
-            /* @__PURE__ */ l(Ni, { name: j.workspace, appearance: n.folderAppearance[String(j.workspaceId)] }),
+            /* @__PURE__ */ l(Ni, { name: U.workspace, appearance: n.folderAppearance[String(U.workspaceId)] }),
             /* @__PURE__ */ l("span", { "aria-hidden": "true", children: "/" }),
-            /* @__PURE__ */ l("span", { className: "qz-mono qz-path", title: j.path, children: j.path })
+            /* @__PURE__ */ l("span", { className: "qz-mono qz-path", title: U.path, children: U.path })
           ] })
         ] }),
-        /* @__PURE__ */ l(_i, { path: j.path, compact: !0 })
+        /* @__PURE__ */ l(_i, { path: U.path, compact: !0 })
       ] }),
-      /* @__PURE__ */ l("ul", { className: "qz-todo-list", children: j.items.map((P) => /* @__PURE__ */ p("li", { className: "qz-todo-row", "data-checked": P.checked, style: { paddingInlineStart: `${Math.min(P.depth, 4) * 0.8}rem` }, children: [
+      /* @__PURE__ */ l("ul", { className: "qz-todo-list", children: U.items.map(($) => /* @__PURE__ */ p("li", { className: "qz-todo-row", "data-checked": $.checked, style: { paddingInlineStart: `${Math.min($.depth, 4) * 0.8}rem` }, children: [
         /* @__PURE__ */ p("label", { className: "qz-todo-check", children: [
           /* @__PURE__ */ l(
             "input",
             {
               type: "checkbox",
-              "aria-label": `Complete ${En(P.text)}`,
-              checked: P.checked,
-              disabled: fe === Re(j, P) || !!A || !!lt(I == null ? void 0 : I.index[String(j.workspaceId)], j) || P.markerStart === void 0,
-              "aria-busy": fe === Re(j, P) || void 0,
-              onChange: (ge) => Ae(j, P, ge.target.checked)
+              "aria-label": `Complete ${En($.text)}`,
+              checked: $.checked,
+              disabled: fe === Re(U, $) || !!C || !!lt(D == null ? void 0 : D.index[String(U.workspaceId)], U) || $.markerStart === void 0,
+              "aria-busy": fe === Re(U, $) || void 0,
+              onChange: (ge) => Ae(U, $, ge.target.checked)
             }
           ),
           /* @__PURE__ */ p("span", { children: [
-            En(P.text),
-            P.heading && /* @__PURE__ */ p("span", { className: "qz-todo-heading", children: [
+            En($.text),
+            $.heading && /* @__PURE__ */ p("span", { className: "qz-todo-heading", children: [
               " · ",
-              P.heading
+              $.heading
             ] })
           ] })
         ] }),
@@ -2744,16 +2746,16 @@ function sc(e) {
           "button",
           {
             type: "button",
-            title: `Open note · ${j.path}:${P.line}:${P.column}${P.heading ? ` · ${P.heading}` : ""}`,
-            "aria-label": `Open note: ${En(P.text)}`,
-            onClick: () => e.onOpenNote({ workspaceId: j.workspaceId, path: j.path }),
+            title: `Open note · ${U.path}:${$.line}:${$.column}${$.heading ? ` · ${$.heading}` : ""}`,
+            "aria-label": `Open note: ${En($.text)}`,
+            onClick: () => e.onOpenNote({ workspaceId: U.workspaceId, path: U.path }),
             className: "qz-button qz-icon-button",
             "data-variant": "quiet",
             children: /* @__PURE__ */ l(te, { name: "external" })
           }
         )
-      ] }, P.ordinal)) })
-    ] }, `${j.workspaceId}:${j.path}`)) })
+      ] }, $.ordinal)) })
+    ] }, `${U.workspaceId}:${U.path}`)) })
   ] });
 }
 function Ka(e) {
@@ -3031,74 +3033,74 @@ function Sc(e) {
   return { top: n, bottom: a };
 }
 function Dc({ text: e, textarea: t, canReplace: n, initialQuery: a = "", focusToken: r, onReplace: i, onClose: o }) {
-  const [s, c] = R(a), [d, h] = R(""), [u, f] = R(!1), [m, g] = R(!1), [z, b] = R(-1), [k, w] = R(""), [x, q] = R(null), N = Z(null), v = Z(null), F = Z(!1), M = je(() => ({ matchCase: u, wholeWord: m }), [u, m]), C = je(() => Vn(e, s, M), [M, s, e]), _ = C.length ? Math.min(Math.max(z, 0), C.length - 1) : -1;
+  const [s, c] = S(a), [d, h] = S(""), [u, f] = S(!1), [m, g] = S(!1), [z, b] = S(-1), [k, w] = S(""), [_, q] = S(null), N = Z(null), v = Z(null), F = Z(!1), M = je(() => ({ matchCase: u, wholeWord: m }), [u, m]), E = je(() => Vn(e, s, M), [M, s, e]), x = E.length ? Math.min(Math.max(z, 0), E.length - 1) : -1;
   ae(() => {
-    var E, O;
-    (E = v.current) == null || E.focus(), (O = v.current) == null || O.select();
+    var A, I;
+    (A = v.current) == null || A.focus(), (I = v.current) == null || I.select();
   }, [r]), ae(() => {
-    var E, O;
-    F.current = !0, b(Ac(Vn(((E = t.current) == null ? void 0 : E.value) ?? "", s, M), ((O = t.current) == null ? void 0 : O.selectionStart) ?? 0)), w("");
+    var A, I;
+    F.current = !0, b(Ac(Vn(((A = t.current) == null ? void 0 : A.value) ?? "", s, M), ((I = t.current) == null ? void 0 : I.selectionStart) ?? 0)), w("");
   }, [M, s, t]);
-  const L = Le(() => {
-    const E = t.current, O = N.current;
-    if (!E || !O || O.end > E.value.length) {
+  const O = Le(() => {
+    const A = t.current, I = N.current;
+    if (!A || !I || I.end > A.value.length) {
       q(null);
       return;
     }
-    const H = E.getBoundingClientRect(), W = Zt(E, O.start), ee = Zt(E, O.end), ue = H.top + W.top - E.scrollTop, fe = ee.top === W.top ? ee.left : E.clientWidth, we = H.left + W.left - E.scrollLeft, Re = Sc(E);
+    const H = A.getBoundingClientRect(), W = Zt(A, I.start), ee = Zt(A, I.end), ue = H.top + W.top - A.scrollTop, fe = ee.top === W.top ? ee.left : A.clientWidth, we = H.left + W.left - A.scrollLeft, Re = Sc(A);
     if (ue < Re.top || ue + W.height > Re.bottom) {
       q(null);
       return;
     }
     q({ top: ue, left: we, width: Math.max(2, fe - W.left), height: W.height });
-  }, [t]), D = (E) => {
-    const O = C[E], H = t.current;
-    !O || !H || (H.setSelectionRange(O.start, O.end), Di(H, O.start), N.current = { start: O.start, end: O.end }, L());
+  }, [t]), j = (A) => {
+    const I = E[A], H = t.current;
+    !I || !H || (H.setSelectionRange(I.start, I.end), Di(H, I.start), N.current = { start: I.start, end: I.end }, O());
   };
   ae(() => {
-    const E = t.current;
-    if (!E) return;
-    const O = () => L();
-    E.addEventListener("scroll", O), window.addEventListener("resize", O), window.addEventListener("scroll", O, !0);
-    const H = typeof ResizeObserver > "u" ? null : new ResizeObserver(O);
-    H == null || H.observe(E);
-    const W = E.closest(".qz-note-editor");
+    const A = t.current;
+    if (!A) return;
+    const I = () => O();
+    A.addEventListener("scroll", I), window.addEventListener("resize", I), window.addEventListener("scroll", I, !0);
+    const H = typeof ResizeObserver > "u" ? null : new ResizeObserver(I);
+    H == null || H.observe(A);
+    const W = A.closest(".qz-note-editor");
     return W && (H == null || H.observe(W)), () => {
-      H == null || H.disconnect(), E.removeEventListener("scroll", O), window.removeEventListener("resize", O), window.removeEventListener("scroll", O, !0);
+      H == null || H.disconnect(), A.removeEventListener("scroll", I), window.removeEventListener("resize", I), window.removeEventListener("scroll", I, !0);
     };
-  }, [L, t]), At(() => {
-    const E = N.current;
-    E && !C.some((O) => O.start === E.start && O.end === E.end) ? (N.current = null, q(null)) : E && L();
-  }, [C, L]), ae(() => {
-    !F.current || _ < 0 || (F.current = !1, D(_));
-  }, [_, C]);
-  const I = (E) => {
-    if (!C.length) return;
-    const O = (_ + E + C.length) % C.length;
-    if (O === _) {
-      D(_);
+  }, [O, t]), At(() => {
+    const A = N.current;
+    A && !E.some((I) => I.start === A.start && I.end === A.end) ? (N.current = null, q(null)) : A && O();
+  }, [E, O]), ae(() => {
+    !F.current || x < 0 || (F.current = !1, j(x));
+  }, [x, E]);
+  const D = (A) => {
+    if (!E.length) return;
+    const I = (x + A + E.length) % E.length;
+    if (I === x) {
+      j(x);
       return;
     }
-    F.current = !0, b(O);
-  }, A = () => {
-    const E = C[_];
-    if (!n || !E) return;
-    const O = dc(e, E, d);
-    if (O === e) {
-      I(1);
+    F.current = !0, b(I);
+  }, C = () => {
+    const A = E[x];
+    if (!n || !A) return;
+    const I = dc(e, A, d);
+    if (I === e) {
+      D(1);
       return;
     }
-    F.current = !0, i(O), w("Replaced 1.");
-  }, S = () => {
-    if (!n || !C.length) return;
-    const E = uc(e, s, d, M);
-    i(E.text), w(`Replaced ${E.count}.`);
+    F.current = !0, i(I), w("Replaced 1.");
+  }, R = () => {
+    if (!n || !E.length) return;
+    const A = uc(e, s, d, M);
+    i(A.text), w(`Replaced ${A.count}.`);
   }, y = () => {
-    var E;
-    o(), (E = t.current) == null || E.focus();
-  }, B = s ? C.length ? `${_ + 1} of ${C.length}` : "No matches" : "";
-  return /* @__PURE__ */ p("div", { className: "qz-find-bar", role: "search", "aria-label": "Find in note", onKeyDown: (E) => {
-    E.key === "Escape" && (E.preventDefault(), E.stopPropagation(), y());
+    var A;
+    o(), (A = t.current) == null || A.focus();
+  }, L = s ? E.length ? `${x + 1} of ${E.length}` : "No matches" : "";
+  return /* @__PURE__ */ p("div", { className: "qz-find-bar", role: "search", "aria-label": "Find in note", onKeyDown: (A) => {
+    A.key === "Escape" && (A.preventDefault(), A.stopPropagation(), y());
   }, children: [
     /* @__PURE__ */ p("label", { className: "qz-field qz-find-field", children: [
       "Find",
@@ -3110,14 +3112,14 @@ function Dc({ text: e, textarea: t, canReplace: n, initialQuery: a = "", focusTo
           className: "qz-input",
           value: s,
           spellCheck: !1,
-          onChange: (E) => c(E.target.value),
-          onKeyDown: (E) => {
-            E.key === "Enter" && (E.preventDefault(), I(E.shiftKey ? -1 : 1));
+          onChange: (A) => c(A.target.value),
+          onKeyDown: (A) => {
+            A.key === "Enter" && (A.preventDefault(), D(A.shiftKey ? -1 : 1));
           }
         }
       )
     ] }),
-    /* @__PURE__ */ l("span", { className: "qz-muted qz-find-count", role: "status", "aria-live": "polite", children: k || B }),
+    /* @__PURE__ */ l("span", { className: "qz-muted qz-find-count", role: "status", "aria-live": "polite", children: k || L }),
     /* @__PURE__ */ p("div", { className: "qz-actions", children: [
       /* @__PURE__ */ l(
         "button",
@@ -3127,8 +3129,8 @@ function Dc({ text: e, textarea: t, canReplace: n, initialQuery: a = "", focusTo
           "data-variant": "quiet",
           "aria-label": "Previous match",
           title: "Previous match (Shift+Enter)",
-          disabled: !C.length,
-          onClick: () => I(-1),
+          disabled: !E.length,
+          onClick: () => D(-1),
           children: /* @__PURE__ */ l(te, { name: "up" })
         }
       ),
@@ -3140,8 +3142,8 @@ function Dc({ text: e, textarea: t, canReplace: n, initialQuery: a = "", focusTo
           "data-variant": "quiet",
           "aria-label": "Next match",
           title: "Next match (Enter)",
-          disabled: !C.length,
-          onClick: () => I(1),
+          disabled: !E.length,
+          onClick: () => D(1),
           children: /* @__PURE__ */ l(te, { name: "down" })
         }
       )
@@ -3155,24 +3157,24 @@ function Dc({ text: e, textarea: t, canReplace: n, initialQuery: a = "", focusTo
           className: "qz-input",
           value: d,
           spellCheck: !1,
-          onChange: (E) => h(E.target.value),
-          onKeyDown: (E) => {
-            E.key === "Enter" && (E.preventDefault(), A());
+          onChange: (A) => h(A.target.value),
+          onKeyDown: (A) => {
+            A.key === "Enter" && (A.preventDefault(), C());
           }
         }
       )
     ] }),
     n && /* @__PURE__ */ p("div", { className: "qz-actions", children: [
-      /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: _ < 0, onClick: A, children: "Replace" }),
-      /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: !C.length, onClick: S, children: "Replace all" })
+      /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: x < 0, onClick: C, children: "Replace" }),
+      /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: !E.length, onClick: R, children: "Replace all" })
     ] }),
     /* @__PURE__ */ p("div", { className: "qz-actions qz-find-options", children: [
       /* @__PURE__ */ p("label", { className: "qz-check-label", children: [
-        /* @__PURE__ */ l("input", { type: "checkbox", checked: u, onChange: (E) => f(E.target.checked) }),
+        /* @__PURE__ */ l("input", { type: "checkbox", checked: u, onChange: (A) => f(A.target.checked) }),
         "Match case"
       ] }),
       /* @__PURE__ */ p("label", { className: "qz-check-label", children: [
-        /* @__PURE__ */ l("input", { type: "checkbox", checked: m, onChange: (E) => g(E.target.checked) }),
+        /* @__PURE__ */ l("input", { type: "checkbox", checked: m, onChange: (A) => g(A.target.checked) }),
         "Whole word"
       ] }),
       /* @__PURE__ */ l(
@@ -3189,7 +3191,7 @@ function Dc({ text: e, textarea: t, canReplace: n, initialQuery: a = "", focusTo
       )
     ] }),
     !n && /* @__PURE__ */ l("p", { className: "qz-muted qz-find-note", children: "This note is read-only, so Replace is off." }),
-    x && /* @__PURE__ */ l("span", { className: "qz-find-mark", "aria-hidden": "true", style: x })
+    _ && /* @__PURE__ */ l("span", { className: "qz-find-mark", "aria-hidden": "true", style: _ })
   ] });
 }
 const Ga = 50, Tc = 2 * 1024 * 1024;
@@ -3225,10 +3227,10 @@ function Fc(e) {
   return t.code === "content_unavailable" || t.code === "version_not_found" ? "Quartizo did not keep this version’s content." : t.code === "not_utf8" ? "This version is not UTF-8 text, so it can’t be shown." : `Could not load this version: ${t.message}`;
 }
 function Ic({ api: e, workspaceId: t, path: n, currentContent: a, currentHash: r, hasDraft: i, writeProblem: o, onRestored: s, onConflict: c, onClose: d }) {
-  const [h, u] = R(null), [f, m] = R(!1), [g, z] = R(!0), [b, k] = R(null), [w, x] = R(!1), [q, N] = R(null), [v, F] = R(null), [M, C] = R(!1), [_, L] = R(null), [D, I] = R(!1), A = Z(null);
+  const [h, u] = S(null), [f, m] = S(!1), [g, z] = S(!0), [b, k] = S(null), [w, _] = S(!1), [q, N] = S(null), [v, F] = S(null), [M, E] = S(!1), [x, O] = S(null), [j, D] = S(!1), C = Z(null);
   ae(() => {
     var W;
-    (W = A.current) == null || W.focus();
+    (W = C.current) == null || W.focus();
   }, []), ae(() => {
     let W = !1;
     return k(null), Me(Ea(e, t, n, { limit: Ga })).then((ee) => {
@@ -3239,7 +3241,7 @@ function Ic({ api: e, workspaceId: t, path: n, currentContent: a, currentHash: r
       W = !0;
     };
   }, [e, r, n, t]);
-  const S = Mc(h ?? [], !f), y = S.find((W) => W.key === q) ?? null;
+  const R = Mc(h ?? [], !f), y = R.find((W) => W.key === q) ?? null;
   ae(() => {
     if (!y) {
       F(null);
@@ -3263,35 +3265,35 @@ function Ic({ api: e, workspaceId: t, path: n, currentContent: a, currentHash: r
       ee = !0;
     };
   }, [e, y == null ? void 0 : y.key, y == null ? void 0 : y.hash, n, t]);
-  const B = async () => {
+  const L = async () => {
     const W = h == null ? void 0 : h[h.length - 1];
     if (!(!W || w)) {
-      x(!0);
+      _(!0);
       try {
         const ee = await Me(Ea(e, t, n, { limit: Ga, before: W.id }));
         u((ue) => [...ue ?? [], ...ee.versions]), m(ee.hasMore);
       } catch (ee) {
         k(Se(ee));
       } finally {
-        x(!1);
+        _(!1);
       }
     }
-  }, E = async () => {
+  }, A = async () => {
     if (!(!y || M)) {
-      I(!1), C(!0), L(null);
+      D(!1), E(!0), O(null);
       try {
         await Me(da(e, t, n, y.hash, r)), s(y.hash === null);
       } catch (W) {
         const ee = Se(W);
-        ee.code === "conflict" ? c() : L(ee);
+        ee.code === "conflict" ? c() : O(ee);
       } finally {
-        C(!1);
+        E(!1);
       }
     }
-  }, O = !!y && y.hash === r, H = i ? "Save or discard your changes first." : o || (O ? "This is the current version." : (v == null ? void 0 : v.state) === "unavailable" ? "This version’s content was not kept, so it can’t be restored." : (v == null ? void 0 : v.state) === "loading" ? "Loading this version…" : null);
+  }, I = !!y && y.hash === r, H = i ? "Save or discard your changes first." : o || (I ? "This is the current version." : (v == null ? void 0 : v.state) === "unavailable" ? "This version’s content was not kept, so it can’t be restored." : (v == null ? void 0 : v.state) === "loading" ? "Loading this version…" : null);
   return /* @__PURE__ */ p("aside", { className: "qz-note-history qz-panel-surface", "aria-labelledby": "qz-note-history-title", children: [
     /* @__PURE__ */ p("div", { className: "qz-note-history-heading", children: [
-      /* @__PURE__ */ l("h3", { id: "qz-note-history-title", ref: A, tabIndex: -1, children: "History" }),
+      /* @__PURE__ */ l("h3", { id: "qz-note-history-title", ref: C, tabIndex: -1, children: "History" }),
       /* @__PURE__ */ l(
         "button",
         {
@@ -3308,8 +3310,8 @@ function Ic({ api: e, workspaceId: t, path: n, currentContent: a, currentHash: r
     /* @__PURE__ */ l(Ee, { failure: b }),
     !g && /* @__PURE__ */ l("p", { className: "qz-notice", role: "note", children: "Note history is off for this folder. Turn on Keep note history in Settings to keep versions." }),
     h === null && !b && /* @__PURE__ */ l("p", { className: "qz-muted", role: "status", children: "Loading versions…" }),
-    h !== null && S.length === 0 && g && /* @__PURE__ */ l("p", { className: "qz-muted", children: "No versions kept yet. Quartizo keeps one each time this note changes." }),
-    S.length > 0 && /* @__PURE__ */ l("ul", { className: "qz-version-list", "aria-label": "Versions", children: S.map((W) => {
+    h !== null && R.length === 0 && g && /* @__PURE__ */ l("p", { className: "qz-muted", children: "No versions kept yet. Quartizo keeps one each time this note changes." }),
+    R.length > 0 && /* @__PURE__ */ l("ul", { className: "qz-version-list", "aria-label": "Versions", children: R.map((W) => {
       const ee = W.seenAt === null ? "Before the changes below" : new Date(W.seenAt).toLocaleString(), ue = Xa(W), fe = wc(W.source);
       return /* @__PURE__ */ l("li", { children: /* @__PURE__ */ p(
         "button",
@@ -3319,7 +3321,7 @@ function Ic({ api: e, workspaceId: t, path: n, currentContent: a, currentHash: r
           "aria-pressed": W.key === q,
           "aria-label": `${fe}, ${ee}${W.hash === r ? ", current version" : ""}`,
           onClick: () => {
-            N(W.key === q ? null : W.key), L(null), I(!1);
+            N(W.key === q ? null : W.key), O(null), D(!1);
           },
           children: [
             /* @__PURE__ */ p("span", { className: "qz-version-head", children: [
@@ -3335,7 +3337,7 @@ function Ic({ api: e, workspaceId: t, path: n, currentContent: a, currentHash: r
         }
       ) }, W.key);
     }) }),
-    f && /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: w, onClick: () => void B(), children: w ? "Loading…" : "Show older versions" }),
+    f && /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: w, onClick: () => void L(), children: w ? "Loading…" : "Show older versions" }),
     y && /* @__PURE__ */ p("section", { className: "qz-stack qz-version-detail", "aria-label": "Selected version", children: [
       (v == null ? void 0 : v.state) === "loading" && /* @__PURE__ */ l("p", { className: "qz-muted", role: "status", children: "Loading version…" }),
       (v == null ? void 0 : v.state) === "unavailable" && /* @__PURE__ */ l("p", { className: "qz-muted", children: v.message }),
@@ -3353,24 +3355,24 @@ function Ic({ api: e, workspaceId: t, path: n, currentContent: a, currentHash: r
           disabled: !!H || M,
           "aria-describedby": H ? "qz-restore-blocked" : void 0,
           onClick: () => {
-            y.hash === null ? I(!0) : E();
+            y.hash === null ? D(!0) : A();
           },
           children: M ? "Restoring…" : "Restore this version"
         }
       ) }),
       H && /* @__PURE__ */ l("p", { id: "qz-restore-blocked", className: "qz-muted qz-note-message", children: H }),
-      D && /* @__PURE__ */ p(ot, { label: "Delete note", onCancel: () => I(!1), children: [
+      j && /* @__PURE__ */ p(ot, { label: "Delete note", onCancel: () => D(!1), children: [
         /* @__PURE__ */ p("p", { children: [
           "Restoring this version deletes ",
           /* @__PURE__ */ l("code", { className: "qz-mono", children: n }),
           ". Delete it?"
         ] }),
         /* @__PURE__ */ p("div", { className: "qz-actions", children: [
-          /* @__PURE__ */ l("button", { type: "button", className: "qz-button qz-destructive", onClick: () => void E(), children: "Delete note" }),
-          /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => I(!1), children: "Keep note" })
+          /* @__PURE__ */ l("button", { type: "button", className: "qz-button qz-destructive", onClick: () => void A(), children: "Delete note" }),
+          /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => D(!1), children: "Keep note" })
         ] })
       ] }),
-      /* @__PURE__ */ l(Ee, { failure: _ })
+      /* @__PURE__ */ l(Ee, { failure: x })
     ] })
   ] });
 }
@@ -3546,10 +3548,10 @@ gn.prototype.parse = function(e, t) {
         let k = g[z];
         if (k && !k.match(nr)) {
           let w = "";
-          for (let x = 0, q = k.length; x < q; x++) k.charCodeAt(x) > 127 ? w += "x" : w += k[x];
+          for (let _ = 0, q = k.length; _ < q; _++) k.charCodeAt(_) > 127 ? w += "x" : w += k[_];
           if (!w.match(nr)) {
-            let x = g.slice(0, z), q = g.slice(z + 1), N = k.match(jc);
-            N && (x.push(N[1]), q.unshift(N[2])), q.length && (i = q.join(".") + i), this.hostname = x.join(".");
+            let _ = g.slice(0, z), q = g.slice(z + 1), N = k.match(jc);
+            N && (_.push(N[1]), q.unshift(N[2])), q.length && (i = q.join(".") + i), this.hostname = _.join(".");
             break;
           }
         }
@@ -3632,48 +3634,48 @@ function Yc(e, t, n, a, r, i) {
   }, h = n - a, u = n + r, f = new Int32Array(u);
   f.fill(-1, a, i), f.fill(-1, i + h, u);
   let m = new Int32Array(u), g = new Int32Array(u);
-  function z(M, C) {
-    let _ = 0, L = C, D = C + M;
-    for (; L < D; ) {
-      let I = Ve[e.charCodeAt(c++)];
-      if (I < 89) _ += I, f[L++] = _;
-      else if (I === 89) {
-        let A = Ve[e.charCodeAt(c++)] + 2;
-        for (; A--; ) f[L++] = ++_;
+  function z(M, E) {
+    let x = 0, O = E, j = E + M;
+    for (; O < j; ) {
+      let D = Ve[e.charCodeAt(c++)];
+      if (D < 89) x += D, f[O++] = x;
+      else if (D === 89) {
+        let C = Ve[e.charCodeAt(c++)] + 2;
+        for (; C--; ) f[O++] = ++x;
       } else {
-        let A = Ve[e.charCodeAt(c++)];
-        _ += 89 + (A < 90 ? A * 91 + Ve[e.charCodeAt(c++)] : Ve[e.charCodeAt(c++)] * 8281 + Ve[e.charCodeAt(c++)] * 91 + Ve[e.charCodeAt(c++)]), f[L++] = _;
+        let C = Ve[e.charCodeAt(c++)];
+        x += 89 + (C < 90 ? C * 91 + Ve[e.charCodeAt(c++)] : Ve[e.charCodeAt(c++)] * 8281 + Ve[e.charCodeAt(c++)] * 91 + Ve[e.charCodeAt(c++)]), f[O++] = x;
       }
     }
   }
   z(a, 0), z(h, i);
   let b = new Int32Array(r * 2), k = 0, w = 0;
-  function x(M, C) {
-    for (let _ = 0; _ < M; _++) {
-      let L = C + _, D = d(), I = d();
-      b[w * 2] = D, b[w * 2 + 1] = I, w += 1, m[L] = k;
-      let A = (f[D] < 0 ? g[D] : 1) + (f[I] < 0 ? g[I] : 1);
-      g[L] = A, k += A;
+  function _(M, E) {
+    for (let x = 0; x < M; x++) {
+      let O = E + x, j = d(), D = d();
+      b[w * 2] = j, b[w * 2 + 1] = D, w += 1, m[O] = k;
+      let C = (f[j] < 0 ? g[j] : 1) + (f[D] < 0 ? g[D] : 1);
+      g[O] = C, k += C;
     }
   }
-  x(r - i + a, i + h), x(i - a, a);
+  _(r - i + a, i + h), _(i - a, a);
   let q = new Uint16Array(k), N = 0;
-  for (let M = 0; M < w; M++) for (let C = 0; C < 2; C++) {
-    let _ = b[M * 2 + C], L = f[_];
-    if (L < 0) {
-      let D = m[_], I = D + g[_];
-      for (; D < I; ) q[N++] = q[D++];
-    } else q[N++] = L;
+  for (let M = 0; M < w; M++) for (let E = 0; E < 2; E++) {
+    let x = b[M * 2 + E], O = f[x];
+    if (O < 0) {
+      let j = m[x], D = j + g[x];
+      for (; j < D; ) q[N++] = q[j++];
+    } else q[N++] = O;
   }
   let v = new Uint16Array(t), F = 0;
   for (; c < o; ) {
     let M = Ve[e.charCodeAt(c++)];
     M >= i && (M = M * 91 - s + Ve[e.charCodeAt(c++)]);
-    let C = f[M];
-    if (C < 0) {
-      let _ = m[M], L = _ + g[M];
-      for (; _ < L; ) v[F++] = q[_++];
-    } else v[F++] = C;
+    let E = f[M];
+    if (E < 0) {
+      let x = m[M], O = x + g[M];
+      for (; x < O; ) v[F++] = q[x++];
+    } else v[F++] = E;
   }
   return v;
 }
@@ -3793,50 +3795,50 @@ function ld(e, t, n) {
         let N = a[1 + z];
         b = N === 0 ? -1 : h + N & 65535;
       } else b = -1;
-      let k = 0, w = 0, x = b < 0 ? 0 : a[b], q = u + 1;
+      let k = 0, w = 0, _ = b < 0 ? 0 : a[b], q = u + 1;
       e: for (; q < i; ) {
-        for (; !(x & (Ue.VALUE_LENGTH | Ue.FLAG13)) && x & Ue.JUMP_TABLE; ) {
-          let M = x & Ue.JUMP_TABLE, C = (x & Ue.BRANCH_LENGTH) >> 7;
-          if (C === 0) {
+        for (; !(_ & (Ue.VALUE_LENGTH | Ue.FLAG13)) && _ & Ue.JUMP_TABLE; ) {
+          let M = _ & Ue.JUMP_TABLE, E = (_ & Ue.BRANCH_LENGTH) >> 7;
+          if (E === 0) {
             if (e.charCodeAt(q) !== M) break e;
             b += 1;
           } else {
-            let _ = e.charCodeAt(q) - M;
-            if (_ >>> 0 >= C) break e;
-            let L = a[b + 1 + _];
-            if (L === 0) break e;
-            b = b + C + L & 65535;
+            let x = e.charCodeAt(q) - M;
+            if (x >>> 0 >= E) break e;
+            let O = a[b + 1 + x];
+            if (O === 0) break e;
+            b = b + E + O & 65535;
           }
-          if (x = a[b], q += 1, q >= i) break e;
+          if (_ = a[b], q += 1, q >= i) break e;
         }
-        if ((x & (Ue.VALUE_LENGTH | Ue.FLAG13)) === Ue.FLAG13) {
-          let M = (x & Ue.BRANCH_LENGTH) >> 7;
-          if (e.charCodeAt(q) !== (x & Ue.JUMP_TABLE)) break;
+        if ((_ & (Ue.VALUE_LENGTH | Ue.FLAG13)) === Ue.FLAG13) {
+          let M = (_ & Ue.BRANCH_LENGTH) >> 7;
+          if (e.charCodeAt(q) !== (_ & Ue.JUMP_TABLE)) break;
           q += 1;
-          let C = M - 1, _ = b + 1, L = 0;
-          for (; L + 1 < C; L += 2) {
-            let D = a[_];
-            if (e.charCodeAt(q) !== (D & 255) || (q += 1, e.charCodeAt(q) !== (D >> 8 & 255))) break e;
-            q += 1, _ += 1;
+          let E = M - 1, x = b + 1, O = 0;
+          for (; O + 1 < E; O += 2) {
+            let j = a[x];
+            if (e.charCodeAt(q) !== (j & 255) || (q += 1, e.charCodeAt(q) !== (j >> 8 & 255))) break e;
+            q += 1, x += 1;
           }
-          if (L < C) {
-            if (e.charCodeAt(q) !== (a[_] & 255)) break;
+          if (O < E) {
+            if (e.charCodeAt(q) !== (a[x] & 255)) break;
             q += 1;
           }
-          b += 1 + (M >> 1), x = a[b];
+          b += 1 + (M >> 1), _ = a[b];
           continue;
         }
-        let N = x >>> 14, v = e.charCodeAt(q);
+        let N = _ >>> 14, v = e.charCodeAt(q);
         if (N !== 0) {
           if (v === Ke.SEMI) {
-            m = q - u + 1, g = N === 1 ? String.fromCharCode(x & Ue.VALUE_MASK) : or(a, b, N);
+            m = q - u + 1, g = N === 1 ? String.fromCharCode(_ & Ue.VALUE_MASK) : or(a, b, N);
             break;
           }
           if (N === 1) break;
         }
-        let F = sd(a, x, b + (N || 1), v);
+        let F = sd(a, _, b + (N || 1), v);
         if (F < 0) break;
-        b = F, x = a[b], q += 1;
+        b = F, _ = a[b], q += 1;
       }
       g === "" && m > 0 && (g = or(a, k, w));
     } else m = 0, g = "";
@@ -4354,8 +4356,8 @@ function Md(e) {
             let v = new e.Token("text", "", 0);
             v.content = d.slice(m, w), v.level = f, u.push(v);
           }
-          let x = new e.Token("link_open", "a", 1);
-          x.attrs = [["href", b]], x.level = f++, x.markup = "linkify", x.info = "auto", u.push(x);
+          let _ = new e.Token("link_open", "a", 1);
+          _.attrs = [["href", b]], _.level = f++, _.markup = "linkify", _.info = "auto", u.push(_);
           let q = new e.Token("text", "", 0);
           q.content = k, q.level = f, u.push(q);
           let N = new e.Token("link_close", "a", -1);
@@ -4463,8 +4465,8 @@ function Hd(e, t) {
         k = e[n].content.charCodeAt(0);
         break;
       }
-      let w = Qt(b) || Vt(b), x = Qt(k) || Vt(k), q = Yt(b), N = Yt(k);
-      if (N ? m = !1 : x && (q || w || (m = !1)), q ? g = !1 : w && (N || x || (g = !1)), k === 34 && f[0] === '"' && b >= 48 && b <= 57 && (g = m = !1), m && g && (m = w, g = x), !m && !g) z && on(i, o, f.index, dr);
+      let w = Qt(b) || Vt(b), _ = Qt(k) || Vt(k), q = Yt(b), N = Yt(k);
+      if (N ? m = !1 : _ && (q || w || (m = !1)), q ? g = !1 : w && (N || _ || (g = !1)), k === 34 && f[0] === '"' && b >= 48 && b <= 57 && (g = m = !1), m && g && (m = w, g = _), !m && !g) z && on(i, o, f.index, dr);
       else {
         if (g && (n = z ? r.single : r.double, n >= 0 && a[n].level === c)) {
           let v = a[n], F, M;
@@ -4643,14 +4645,14 @@ function Xd(e, t, n, a) {
     v.content = d[q].trim(), v.children = [], e.push("th_close", "th", -1);
   }
   e.push("tr_close", "tr", -1), e.push("thead_close", "thead", -1);
-  let w, x = 0;
+  let w, _ = 0;
   for (r = t + 2; r < n && !(e.sCount[r] < e.blkIndent); r++) {
     let q = !1;
     for (let v = 0, F = m.length; v < F; v++) if (m[v](e, r, n, !0)) {
       q = !0;
       break;
     }
-    if (q || (c = Fn(e, r).trim(), !c) || e.sCount[r] - e.blkIndent >= 4 || (d = hr(c), d.length && d[0] === "" && d.shift(), d.length && d[d.length - 1] === "" && d.pop(), x += u - d.length, x > Gd)) break;
+    if (q || (c = Fn(e, r).trim(), !c) || e.sCount[r] - e.blkIndent >= 4 || (d = hr(c), d.length && d[0] === "" && d.shift(), d.length && d[d.length - 1] === "" && d.pop(), _ += u - d.length, _ > Gd)) break;
     if (r === t + 2) {
       let v = e.push("tbody_open", "tbody", 1);
       v.map = w = [t + 2, 0];
@@ -4707,15 +4709,15 @@ function Qd(e, t, n, a) {
   e.parentType = "blockquote";
   let m = !1, g;
   for (g = t; g < n; g++) {
-    let x = e.sCount[g] < e.blkIndent;
+    let _ = e.sCount[g] < e.blkIndent;
     if (r = e.bMarks[g] + e.tShift[g], i = e.eMarks[g], r >= i) break;
-    if (e.src.charCodeAt(r++) === 62 && !x) {
+    if (e.src.charCodeAt(r++) === 62 && !_) {
       let N = e.sCount[g] + 1, v, F;
       e.src.charCodeAt(r) === 32 ? (r++, N++, F = !1, v = !0) : e.src.charCodeAt(r) === 9 ? (v = !0, (e.bsCount[g] + N) % 4 == 3 ? (r++, N++, F = !1) : F = !0) : v = !1;
       let M = N;
       for (s.push(e.bMarks[g]), e.bMarks[g] = r; r < i; ) {
-        let C = e.src.charCodeAt(r);
-        if (De(C)) C === 9 ? M += 4 - (M + e.bsCount[g] + +!!F) % 4 : M++;
+        let E = e.src.charCodeAt(r);
+        if (De(E)) E === 9 ? M += 4 - (M + e.bsCount[g] + +!!F) % 4 : M++;
         else break;
         r++;
       }
@@ -4742,7 +4744,7 @@ function Qd(e, t, n, a) {
   b.map = k, e.md.block.tokenize(e, t, g);
   let w = e.push("blockquote_close", "blockquote", -1);
   w.markup = ">", e.lineMax = o, e.parentType = f, k[1] = e.line;
-  for (let x = 0; x < h.length; x++) e.bMarks[x + t] = s[x], e.tShift[x + t] = h[x], e.sCount[x + t] = d[x], e.bsCount[x + t] = c[x];
+  for (let _ = 0; _ < h.length; _++) e.bMarks[_ + t] = s[_], e.tShift[_ + t] = h[_], e.sCount[_ + t] = d[_], e.bsCount[_ + t] = c[_];
   return e.blkIndent = z, !0;
 }
 function eu(e, t, n, a) {
@@ -4802,14 +4804,14 @@ function nu(e, t, n, a) {
   u ? (s = e.push("ordered_list_open", "ol", 1), f !== 1 && (s.attrs = [["start", f]])) : s = e.push("bullet_list_open", "ul", 1);
   let b = [c, 0];
   s.map = b, s.markup = String.fromCharCode(g);
-  let k = !1, w = e.md.block.ruler.getRules("list"), x = e.parentType;
+  let k = !1, w = e.md.block.ruler.getRules("list"), _ = e.parentType;
   for (e.parentType = "list"; c < n; ) {
     i = m, r = e.eMarks[c];
     let q = e.sCount[c] + m - (e.bMarks[c] + e.tShift[c]), N = q;
     for (; i < r; ) {
-      let S = e.src.charCodeAt(i);
-      if (S === 9) N += 4 - (N + e.bsCount[c]) % 4;
-      else if (S === 32) N++;
+      let R = e.src.charCodeAt(i);
+      if (R === 9) N += 4 - (N + e.bsCount[c]) % 4;
+      else if (R === 32) N++;
       else break;
       i++;
     }
@@ -4817,23 +4819,23 @@ function nu(e, t, n, a) {
     F = v >= r ? 1 : N - q, F > 4 && (F = 1);
     let M = q + F;
     s = e.push("list_item_open", "li", 1), s.markup = String.fromCharCode(g);
-    let C = [c, 0];
-    s.map = C, u && (s.info = e.src.slice(o, m - 1));
-    let _ = e.tight, L = e.tShift[c], D = e.sCount[c], I = e.listIndent;
-    if (e.listIndent = e.blkIndent, e.blkIndent = M, e.tight = !0, e.tShift[c] = v - e.bMarks[c], e.sCount[c] = N, v >= r && e.isEmpty(c + 1) ? e.line = Math.min(e.line + 2, n) : e.md.block.tokenize(e, c, n), (!e.tight || k) && (d = !1), k = e.line - c > 1 && e.isEmpty(e.line - 1), e.blkIndent = e.listIndent, e.listIndent = I, e.tShift[c] = L, e.sCount[c] = D, e.tight = _, s = e.push("list_item_close", "li", -1), s.markup = String.fromCharCode(g), c = e.line, C[1] = c, c >= n || e.sCount[c] < e.blkIndent || e.sCount[c] - e.blkIndent >= 4) break;
-    let A = !1;
-    for (let S = 0, y = w.length; S < y; S++) if (w[S](e, c, n, !0)) {
-      A = !0;
+    let E = [c, 0];
+    s.map = E, u && (s.info = e.src.slice(o, m - 1));
+    let x = e.tight, O = e.tShift[c], j = e.sCount[c], D = e.listIndent;
+    if (e.listIndent = e.blkIndent, e.blkIndent = M, e.tight = !0, e.tShift[c] = v - e.bMarks[c], e.sCount[c] = N, v >= r && e.isEmpty(c + 1) ? e.line = Math.min(e.line + 2, n) : e.md.block.tokenize(e, c, n), (!e.tight || k) && (d = !1), k = e.line - c > 1 && e.isEmpty(e.line - 1), e.blkIndent = e.listIndent, e.listIndent = D, e.tShift[c] = O, e.sCount[c] = j, e.tight = x, s = e.push("list_item_close", "li", -1), s.markup = String.fromCharCode(g), c = e.line, E[1] = c, c >= n || e.sCount[c] < e.blkIndent || e.sCount[c] - e.blkIndent >= 4) break;
+    let C = !1;
+    for (let R = 0, y = w.length; R < y; R++) if (w[R](e, c, n, !0)) {
+      C = !0;
       break;
     }
-    if (A) break;
+    if (C) break;
     if (u) {
       if (m = fr(e, c), m < 0) break;
       o = e.bMarks[c] + e.tShift[c];
     } else if (m = pr(e, c), m < 0) break;
     if (g !== e.src.charCodeAt(m - 1)) break;
   }
-  return s = u ? e.push("ordered_list_close", "ol", -1) : e.push("bullet_list_close", "ul", -1), s.markup = String.fromCharCode(g), b[1] = c, e.line = c, e.parentType = x, d && tu(e, z), !0;
+  return s = u ? e.push("ordered_list_close", "ol", -1) : e.push("bullet_list_close", "ul", -1), s.markup = String.fromCharCode(g), b[1] = c, e.line = c, e.parentType = _, d && tu(e, z), !0;
 }
 var In = 999;
 function au(e) {
@@ -4918,17 +4920,17 @@ function ru(e, t, n, a) {
   for (b !== m && k.ok ? (w = k.str, i = k.pos) : (w = "", i = m, s = g, o = z); i < s && De(r.charCodeAt(i)); ) i++;
   if (i < s && r.charCodeAt(i) !== 10 && w) for (w = "", i = m, s = g, o = z; i < s && De(r.charCodeAt(i)); ) i++;
   if (i < s && r.charCodeAt(i) !== 10) return !1;
-  let x = xn(c);
-  if (!x) return !1;
+  let _ = xn(c);
+  if (!_) return !1;
   if (a) return !0;
-  e.env.references === void 0 && (e.env.references = {}), e.env.references[x] === void 0 && (e.env.references[x] = {
+  e.env.references === void 0 && (e.env.references = {}), e.env.references[_] === void 0 && (e.env.references[_] = {
     title: w,
     href: f
   });
   let q = e.push("reference_definition", "", 0);
   q.map = [t, o], q.hidden = !0;
   let N = /* @__PURE__ */ Object.create(null);
-  return N.label = x, q.meta = N, e.line = o, !0;
+  return N.label = _, q.meta = N, e.line = o, !0;
 }
 var iu = /* @__PURE__ */ "address.article.aside.base.basefont.blockquote.body.caption.center.col.colgroup.dd.details.dialog.dir.div.dl.dt.fieldset.figcaption.figure.footer.form.frame.frameset.h1.h2.h3.h4.h5.h6.head.header.hr.html.iframe.legend.li.link.main.menu.menuitem.nav.noframes.ol.optgroup.option.p.param.search.section.summary.table.tbody.td.tfoot.th.thead.title.tr.track.ul".split("."), su = `<[A-Za-z][A-Za-z0-9\\-]*(?:\\s+[a-zA-Z_:][a-zA-Z0-9:._-]*(?:\\s*=\\s*(?:[^"'=<>\`\\x00-\\x20]+|'[^']*'|"[^"]*"))?)*\\s*\\/?>`, ou = "<\\/[A-Za-z][A-Za-z0-9\\-]*\\s*>", Zi = RegExp(`^(?:${su}|${ou})`), wt = [
   [
@@ -5959,11 +5961,11 @@ var Wu = {
           u = !0, s = void 0;
           break;
         }
-        let x = i.exec(e.slice(Math.max(0, w.index - 65), w.index));
-        if (x) {
+        let _ = i.exec(e.slice(Math.max(0, w.index - 65), w.index));
+        if (_) {
           if (s = {
             schema: "mailto:",
-            index: w.index - x[1].length,
+            index: w.index - _[1].length,
             lastIndex: w.index + w[0].length
           }, s.index >= f) break;
           r.lastIndex < m && (r.lastIndex = m);
@@ -6006,12 +6008,12 @@ var Wu = {
         if (g && c.index > g.index) break;
         let w = c;
         c = void 0;
-        let x = this.testSchemaAt(e, w.schema, w.lastIndex);
-        if (x) {
+        let _ = this.testSchemaAt(e, w.schema, w.lastIndex);
+        if (_) {
           z = {
             schema: w.schema,
             index: w.index,
-            lastIndex: w.lastIndex + x
+            lastIndex: w.lastIndex + _
           };
           break;
         }
@@ -7012,28 +7014,28 @@ const Pn = ls, Ar = vt, Sr = Symbol("nomatch"), Vh = 7, vs = function(e) {
     return s.noHighlightRe.test(y);
   }
   function d(y) {
-    let B = y.className + " ";
-    B += y.parentNode ? y.parentNode.className : "";
-    const E = s.languageDetectRe.exec(B);
-    if (E) {
-      const O = M(E[1]);
-      return O || (Rr(i.replace("{}", E[1])), Rr("Falling back to no-highlight mode for this block.", y)), O ? E[1] : "no-highlight";
+    let L = y.className + " ";
+    L += y.parentNode ? y.parentNode.className : "";
+    const A = s.languageDetectRe.exec(L);
+    if (A) {
+      const I = M(A[1]);
+      return I || (Rr(i.replace("{}", A[1])), Rr("Falling back to no-highlight mode for this block.", y)), I ? A[1] : "no-highlight";
     }
-    return B.split(/\s+/).find((O) => c(O) || M(O));
+    return L.split(/\s+/).find((I) => c(I) || M(I));
   }
-  function h(y, B, E) {
-    let O = "", H = "";
-    typeof B == "object" ? (O = y, E = B.ignoreIllegals, H = B.language) : (Ft("10.7.0", "highlight(lang, code, ...args) has been deprecated."), Ft("10.7.0", `Please use highlight(code, options) instead.
-https://github.com/highlightjs/highlight.js/issues/2277`), H = y, O = B), E === void 0 && (E = !0);
+  function h(y, L, A) {
+    let I = "", H = "";
+    typeof L == "object" ? (I = y, A = L.ignoreIllegals, H = L.language) : (Ft("10.7.0", "highlight(lang, code, ...args) has been deprecated."), Ft("10.7.0", `Please use highlight(code, options) instead.
+https://github.com/highlightjs/highlight.js/issues/2277`), H = y, I = L), A === void 0 && (A = !0);
     const W = {
-      code: O,
+      code: I,
       language: H
     };
-    A("before:highlight", W);
-    const ee = W.result ? W.result : u(W.language, W.code, E);
-    return ee.code = W.code, A("after:highlight", ee), ee;
+    C("before:highlight", W);
+    const ee = W.result ? W.result : u(W.language, W.code, A);
+    return ee.code = W.code, C("after:highlight", ee), ee;
   }
-  function u(y, B, E, O) {
+  function u(y, L, A, I) {
     const H = /* @__PURE__ */ Object.create(null);
     function W(J, X) {
       return J.keywords[X];
@@ -7117,15 +7119,15 @@ https://github.com/highlightjs/highlight.js/issues/2277`), H = y, O = B), E === 
     function Te(J) {
       return ie.matcher.regexIndex === 0 ? (be += J[0], 1) : (We = !0, 0);
     }
-    function j(J) {
+    function U(J) {
       const X = J[0], de = J.rule, T = new _r(de), Q = [de.__beforeBegin, de["on:begin"]];
       for (const oe of Q)
         if (oe && (oe(J, T), T.isMatchIgnored))
           return Te(X);
       return de.skip ? be += X : (de.excludeBegin && (be += X), fe(), !de.returnBegin && !de.excludeBegin && (be = X)), Ae(de, J), de.returnBegin ? 0 : X.length;
     }
-    function P(J) {
-      const X = J[0], de = B.substring(J.index), T = Pe(ie, J, de);
+    function $(J) {
+      const X = J[0], de = L.substring(J.index), T = Pe(ie, J, de);
       if (!T)
         return Sr;
       const Q = ie;
@@ -7147,19 +7149,19 @@ https://github.com/highlightjs/highlight.js/issues/2277`), H = y, O = B), E === 
       if (be += J, de == null)
         return fe(), 0;
       if (ve.type === "begin" && X.type === "end" && ve.index === X.index && de === "") {
-        if (be += B.slice(X.index, X.index + 1), !r) {
+        if (be += L.slice(X.index, X.index + 1), !r) {
           const T = new Error(`0 width match regex (${y})`);
           throw T.languageName = y, T.badRule = ve.rule, T;
         }
         return 1;
       }
       if (ve = X, X.type === "begin")
-        return j(X);
-      if (X.type === "illegal" && !E) {
+        return U(X);
+      if (X.type === "illegal" && !A) {
         const T = new Error('Illegal lexeme "' + de + '" for mode "' + (ie.scope || "<unnamed>") + '"');
         throw T.mode = ie, T;
       } else if (X.type === "end") {
-        const T = P(X);
+        const T = $(X);
         if (T !== Sr)
           return T;
       }
@@ -7174,22 +7176,22 @@ https://github.com/highlightjs/highlight.js/issues/2277`), H = y, O = B), E === 
     if (!he)
       throw Rt(i.replace("{}", y)), new Error('Unknown language: "' + y + '"');
     const ke = Zh(he);
-    let Be = "", ie = O || ke;
+    let Be = "", ie = I || ke;
     const He = {}, Ce = new s.__emitter(s);
     ge();
     let be = "", $e = 0, Oe = 0, Ze = 0, We = !1;
     try {
       if (he.__emitTokens)
-        he.__emitTokens(B, Ce);
+        he.__emitTokens(L, Ce);
       else {
         for (ie.matcher.considerAll(); ; ) {
           Ze++, We ? We = !1 : ie.matcher.considerAll(), ie.matcher.lastIndex = Oe;
-          const J = ie.matcher.exec(B);
+          const J = ie.matcher.exec(L);
           if (!J) break;
-          const X = B.substring(Oe, J.index), de = se(X, J);
+          const X = L.substring(Oe, J.index), de = se(X, J);
           Oe = J.index + de;
         }
-        se(B.substring(Oe));
+        se(L.substring(Oe));
       }
       return Ce.finalize(), Be = Ce.toHTML(), {
         language: y,
@@ -7203,13 +7205,13 @@ https://github.com/highlightjs/highlight.js/issues/2277`), H = y, O = B), E === 
       if (J.message && J.message.includes("Illegal"))
         return {
           language: y,
-          value: Pn(B),
+          value: Pn(L),
           illegal: !0,
           relevance: 0,
           _illegalBy: {
             message: J.message,
             index: Oe,
-            context: B.slice(Oe - 100, Oe + 100),
+            context: L.slice(Oe - 100, Oe + 100),
             mode: J.mode,
             resultSoFar: Be
           },
@@ -7218,7 +7220,7 @@ https://github.com/highlightjs/highlight.js/issues/2277`), H = y, O = B), E === 
       if (r)
         return {
           language: y,
-          value: Pn(B),
+          value: Pn(L),
           illegal: !1,
           relevance: 0,
           errorRaised: J,
@@ -7229,22 +7231,22 @@ https://github.com/highlightjs/highlight.js/issues/2277`), H = y, O = B), E === 
     }
   }
   function f(y) {
-    const B = {
+    const L = {
       value: Pn(y),
       illegal: !1,
       relevance: 0,
       _top: o,
       _emitter: new s.__emitter(s)
     };
-    return B._emitter.addText(y), B;
+    return L._emitter.addText(y), L;
   }
-  function m(y, B) {
-    B = B || s.languages || Object.keys(t);
-    const E = f(y), O = B.filter(M).filter(_).map(
+  function m(y, L) {
+    L = L || s.languages || Object.keys(t);
+    const A = f(y), I = L.filter(M).filter(x).map(
       (fe) => u(fe, y, !1)
     );
-    O.unshift(E);
-    const H = O.sort((fe, we) => {
+    I.unshift(A);
+    const H = I.sort((fe, we) => {
       if (fe.relevance !== we.relevance) return we.relevance - fe.relevance;
       if (fe.language && we.language) {
         if (M(fe.language).supersetOf === we.language)
@@ -7256,17 +7258,17 @@ https://github.com/highlightjs/highlight.js/issues/2277`), H = y, O = B), E === 
     }), [W, ee] = H, ue = W;
     return ue.secondBest = ee, ue;
   }
-  function g(y, B, E) {
-    const O = B && n[B] || E;
-    y.classList.add("hljs"), y.classList.add(`language-${O}`);
+  function g(y, L, A) {
+    const I = L && n[L] || A;
+    y.classList.add("hljs"), y.classList.add(`language-${I}`);
   }
   function z(y) {
-    let B = null;
-    const E = d(y);
-    if (c(E)) return;
-    if (A(
+    let L = null;
+    const A = d(y);
+    if (c(A)) return;
+    if (C(
       "before:highlightElement",
-      { el: y, language: E }
+      { el: y, language: A }
     ), y.dataset.highlighted) {
       console.log("Element previously highlighted. To highlight again, first unset `dataset.highlighted`.", y);
       return;
@@ -7276,9 +7278,9 @@ https://github.com/highlightjs/highlight.js/issues/2277`), H = y, O = B), E === 
         "One of your code blocks includes unescaped HTML.",
         y.innerHTML
       );
-    B = y;
-    const O = B.textContent, H = E ? h(O, { language: E, ignoreIllegals: !0 }) : m(O);
-    y.innerHTML = H.value, y.dataset.highlighted = "yes", g(y, E, H.language), y.result = {
+    L = y;
+    const I = L.textContent, H = A ? h(I, { language: A, ignoreIllegals: !0 }) : m(I);
+    y.innerHTML = H.value, y.dataset.highlighted = "yes", g(y, A, H.language), y.result = {
       language: H.language,
       // TODO: remove with version 11.0
       re: H.relevance,
@@ -7286,7 +7288,7 @@ https://github.com/highlightjs/highlight.js/issues/2277`), H = y, O = B), E === 
     }, H.secondBest && (y.secondBest = {
       language: H.secondBest.language,
       relevance: H.secondBest.relevance
-    }), A("after:highlightElement", { el: y, result: H, text: O });
+    }), C("after:highlightElement", { el: y, result: H, text: I });
   }
   function b(y) {
     s = Ar(s, y);
@@ -7297,34 +7299,34 @@ https://github.com/highlightjs/highlight.js/issues/2277`), H = y, O = B), E === 
   function w() {
     q(), Ft("10.6.0", "initHighlightingOnLoad() deprecated.  Use highlightAll() now.");
   }
-  let x = !1;
+  let _ = !1;
   function q() {
     function y() {
       q();
     }
     if (document.readyState === "loading") {
-      x || window.addEventListener("DOMContentLoaded", y, !1), x = !0;
+      _ || window.addEventListener("DOMContentLoaded", y, !1), _ = !0;
       return;
     }
     document.querySelectorAll(s.cssSelector).forEach(z);
   }
-  function N(y, B) {
-    let E = null;
+  function N(y, L) {
+    let A = null;
     try {
-      E = B(e);
-    } catch (O) {
+      A = L(e);
+    } catch (I) {
       if (Rt("Language definition for '{}' could not be registered.".replace("{}", y)), r)
-        Rt(O);
+        Rt(I);
       else
-        throw O;
-      E = o;
+        throw I;
+      A = o;
     }
-    E.name || (E.name = y), t[y] = E, E.rawDefinition = B.bind(null, e), E.aliases && C(E.aliases, { languageName: y });
+    A.name || (A.name = y), t[y] = A, A.rawDefinition = L.bind(null, e), A.aliases && E(A.aliases, { languageName: y });
   }
   function v(y) {
     delete t[y];
-    for (const B of Object.keys(n))
-      n[B] === y && delete n[B];
+    for (const L of Object.keys(n))
+      n[L] === y && delete n[L];
   }
   function F() {
     return Object.keys(t);
@@ -7332,40 +7334,40 @@ https://github.com/highlightjs/highlight.js/issues/2277`), H = y, O = B), E === 
   function M(y) {
     return y = (y || "").toLowerCase(), t[y] || t[n[y]];
   }
-  function C(y, { languageName: B }) {
-    typeof y == "string" && (y = [y]), y.forEach((E) => {
-      n[E.toLowerCase()] = B;
+  function E(y, { languageName: L }) {
+    typeof y == "string" && (y = [y]), y.forEach((A) => {
+      n[A.toLowerCase()] = L;
     });
   }
-  function _(y) {
-    const B = M(y);
-    return B && !B.disableAutodetect;
+  function x(y) {
+    const L = M(y);
+    return L && !L.disableAutodetect;
   }
-  function L(y) {
-    y["before:highlightBlock"] && !y["before:highlightElement"] && (y["before:highlightElement"] = (B) => {
+  function O(y) {
+    y["before:highlightBlock"] && !y["before:highlightElement"] && (y["before:highlightElement"] = (L) => {
       y["before:highlightBlock"](
-        Object.assign({ block: B.el }, B)
+        Object.assign({ block: L.el }, L)
       );
-    }), y["after:highlightBlock"] && !y["after:highlightElement"] && (y["after:highlightElement"] = (B) => {
+    }), y["after:highlightBlock"] && !y["after:highlightElement"] && (y["after:highlightElement"] = (L) => {
       y["after:highlightBlock"](
-        Object.assign({ block: B.el }, B)
+        Object.assign({ block: L.el }, L)
       );
     });
+  }
+  function j(y) {
+    O(y), a.push(y);
   }
   function D(y) {
-    L(y), a.push(y);
+    const L = a.indexOf(y);
+    L !== -1 && a.splice(L, 1);
   }
-  function I(y) {
-    const B = a.indexOf(y);
-    B !== -1 && a.splice(B, 1);
-  }
-  function A(y, B) {
-    const E = y;
-    a.forEach(function(O) {
-      O[E] && O[E](B);
+  function C(y, L) {
+    const A = y;
+    a.forEach(function(I) {
+      I[A] && I[A](L);
     });
   }
-  function S(y) {
+  function R(y) {
     return Ft("10.7.0", "highlightBlock will be removed entirely in v12.0"), Ft("10.7.0", "Please use highlightElement now."), z(y);
   }
   Object.assign(e, {
@@ -7374,7 +7376,7 @@ https://github.com/highlightjs/highlight.js/issues/2277`), H = y, O = B), E === 
     highlightAll: q,
     highlightElement: z,
     // TODO: Remove with v12 API
-    highlightBlock: S,
+    highlightBlock: R,
     configure: b,
     initHighlighting: k,
     initHighlightingOnLoad: w,
@@ -7382,11 +7384,11 @@ https://github.com/highlightjs/highlight.js/issues/2277`), H = y, O = B), E === 
     unregisterLanguage: v,
     listLanguages: F,
     getLanguage: M,
-    registerAliases: C,
-    autoDetection: _,
+    registerAliases: E,
+    autoDetection: x,
     inherit: Ar,
-    addPlugin: D,
-    removePlugin: I
+    addPlugin: j,
+    removePlugin: D
   }), e.debugMode = function() {
     r = !1;
   }, e.safeMode = function() {
@@ -7553,9 +7555,9 @@ const ep = /* @__PURE__ */ sh(Qh), Dr = "[A-Za-z$_][0-9A-Za-z$_]*", tp = [
   ks
 );
 function ip(e) {
-  const t = e.regex, n = (E, { after: O }) => {
-    const H = "</" + E[0].slice(1);
-    return E.input.indexOf(H, O) !== -1;
+  const t = e.regex, n = (A, { after: I }) => {
+    const H = "</" + A[0].slice(1);
+    return A.input.indexOf(H, I) !== -1;
   }, a = Dr, r = {
     begin: "<>",
     end: "</>"
@@ -7566,8 +7568,8 @@ function ip(e) {
      * @param {RegExpMatchArray} match
      * @param {CallbackResponse} response
      */
-    isTrulyOpeningTag: (E, O) => {
-      const H = E[0].length + E.index, W = E.input[H];
+    isTrulyOpeningTag: (A, I) => {
+      const H = A[0].length + A.index, W = A.input[H];
       if (
         // HTML should not include another raw `<` inside a tag
         // nested type?
@@ -7576,18 +7578,18 @@ function ip(e) {
         // `<T, A extends keyof T, V>`
         W === ","
       ) {
-        O.ignoreMatch();
+        I.ignoreMatch();
         return;
       }
-      W === ">" && (n(E, { after: H }) || O.ignoreMatch());
+      W === ">" && (n(A, { after: H }) || I.ignoreMatch());
       let ee;
-      const ue = E.input.substring(H);
+      const ue = A.input.substring(H);
       if (ee = ue.match(/^\s*=/)) {
-        O.ignoreMatch();
+        I.ignoreMatch();
         return;
       }
       if ((ee = ue.match(/^\s+extends\s+/)) && ee.index === 0) {
-        O.ignoreMatch();
+        I.ignoreMatch();
         return;
       }
     }
@@ -7710,7 +7712,7 @@ function ip(e) {
       e.C_BLOCK_COMMENT_MODE,
       e.C_LINE_COMMENT_MODE
     ]
-  }, x = [
+  }, _ = [
     e.APOS_STRING_MODE,
     e.QUOTE_STRING_MODE,
     m,
@@ -7724,7 +7726,7 @@ function ip(e) {
     // See https://github.com/highlightjs/highlight.js/issues/3288
     // hljs.REGEXP_MODE
   ];
-  f.contains = x.concat({
+  f.contains = _.concat({
     // we need to pair up {} inside our subst to prevent
     // it from ending too early by matching another }
     begin: /\{/,
@@ -7732,7 +7734,7 @@ function ip(e) {
     keywords: s,
     contains: [
       "self"
-    ].concat(x)
+    ].concat(_)
   });
   const q = [].concat(w, f.contains), N = q.concat([
     // eat recursive parens in sub expressions
@@ -7809,12 +7811,12 @@ function ip(e) {
         ...ks
       ]
     }
-  }, C = {
+  }, E = {
     label: "use_strict",
     className: "meta",
     relevance: 10,
     begin: /^\s*['"]use (strict|asm)['"]/
-  }, _ = {
+  }, x = {
     variants: [
       {
         match: [
@@ -7839,28 +7841,28 @@ function ip(e) {
     label: "func.def",
     contains: [v],
     illegal: /%/
-  }, L = {
+  }, O = {
     relevance: 0,
     match: /\b[A-Z][A-Z_0-9]+\b/,
     className: "variable.constant"
   };
-  function D(E) {
-    return t.concat("(?!", E.join("|"), ")");
+  function j(A) {
+    return t.concat("(?!", A.join("|"), ")");
   }
-  const I = {
+  const D = {
     match: t.concat(
       /\b/,
-      D([
+      j([
         ...qs,
         "super",
         "import"
-      ].map((E) => `${E}\\s*\\(`)),
+      ].map((A) => `${A}\\s*\\(`)),
       a,
       t.lookahead(/\s*\(/)
     ),
     className: "title.function",
     relevance: 0
-  }, A = {
+  }, C = {
     begin: t.concat(/\./, t.lookahead(
       t.concat(a, /(?![0-9A-Za-z$_(])/)
     )),
@@ -7869,7 +7871,7 @@ function ip(e) {
     keywords: "prototype",
     className: "property",
     relevance: 0
-  }, S = {
+  }, R = {
     match: [
       /get|set/,
       /\s+/,
@@ -7887,7 +7889,7 @@ function ip(e) {
       },
       v
     ]
-  }, y = "(\\([^()]*(\\([^()]*(\\([^()]*\\)[^()]*)*\\)[^()]*)*\\)|" + e.UNDERSCORE_IDENT_RE + ")\\s*=>", B = {
+  }, y = "(\\([^()]*(\\([^()]*(\\([^()]*\\)[^()]*)*\\)[^()]*)*\\)|" + e.UNDERSCORE_IDENT_RE + ")\\s*=>", L = {
     match: [
       /const|var|let/,
       /\s+/,
@@ -7920,7 +7922,7 @@ function ip(e) {
         binary: "node",
         relevance: 5
       }),
-      C,
+      E,
       e.APOS_STRING_MODE,
       e.QUOTE_STRING_MODE,
       m,
@@ -7937,7 +7939,7 @@ function ip(e) {
         match: a + t.lookahead(":"),
         relevance: 0
       },
-      B,
+      L,
       {
         // "value" container
         begin: "(" + e.RE_STARTERS_RE + "|\\b(case|return|throw)\\b)\\s*",
@@ -8013,7 +8015,7 @@ function ip(e) {
           }
         ]
       },
-      _,
+      x,
       {
         // prevent this from getting swallowed up by function
         // since they appear "function like"
@@ -8037,7 +8039,7 @@ function ip(e) {
         match: /\.\.\./,
         relevance: 0
       },
-      A,
+      C,
       // hack: prevents detection of keywords in some circumstances
       // .keyword()
       // $keyword = x
@@ -8050,10 +8052,10 @@ function ip(e) {
         className: { 1: "title.function" },
         contains: [v]
       },
-      I,
-      L,
+      D,
+      O,
       F,
-      S,
+      R,
       {
         match: /\$[(.]/
         // relevance booster for a pattern common to JS libs: `$(something)` and `$.something`
@@ -8208,9 +8210,9 @@ const zn = "[A-Za-z$_][0-9A-Za-z$_]*", ys = [
   _s
 );
 function sp(e) {
-  const t = e.regex, n = (E, { after: O }) => {
-    const H = "</" + E[0].slice(1);
-    return E.input.indexOf(H, O) !== -1;
+  const t = e.regex, n = (A, { after: I }) => {
+    const H = "</" + A[0].slice(1);
+    return A.input.indexOf(H, I) !== -1;
   }, a = zn, r = {
     begin: "<>",
     end: "</>"
@@ -8221,8 +8223,8 @@ function sp(e) {
      * @param {RegExpMatchArray} match
      * @param {CallbackResponse} response
      */
-    isTrulyOpeningTag: (E, O) => {
-      const H = E[0].length + E.index, W = E.input[H];
+    isTrulyOpeningTag: (A, I) => {
+      const H = A[0].length + A.index, W = A.input[H];
       if (
         // HTML should not include another raw `<` inside a tag
         // nested type?
@@ -8231,18 +8233,18 @@ function sp(e) {
         // `<T, A extends keyof T, V>`
         W === ","
       ) {
-        O.ignoreMatch();
+        I.ignoreMatch();
         return;
       }
-      W === ">" && (n(E, { after: H }) || O.ignoreMatch());
+      W === ">" && (n(A, { after: H }) || I.ignoreMatch());
       let ee;
-      const ue = E.input.substring(H);
+      const ue = A.input.substring(H);
       if (ee = ue.match(/^\s*=/)) {
-        O.ignoreMatch();
+        I.ignoreMatch();
         return;
       }
       if ((ee = ue.match(/^\s+extends\s+/)) && ee.index === 0) {
-        O.ignoreMatch();
+        I.ignoreMatch();
         return;
       }
     }
@@ -8365,7 +8367,7 @@ function sp(e) {
       e.C_BLOCK_COMMENT_MODE,
       e.C_LINE_COMMENT_MODE
     ]
-  }, x = [
+  }, _ = [
     e.APOS_STRING_MODE,
     e.QUOTE_STRING_MODE,
     m,
@@ -8379,7 +8381,7 @@ function sp(e) {
     // See https://github.com/highlightjs/highlight.js/issues/3288
     // hljs.REGEXP_MODE
   ];
-  f.contains = x.concat({
+  f.contains = _.concat({
     // we need to pair up {} inside our subst to prevent
     // it from ending too early by matching another }
     begin: /\{/,
@@ -8387,7 +8389,7 @@ function sp(e) {
     keywords: s,
     contains: [
       "self"
-    ].concat(x)
+    ].concat(_)
   });
   const q = [].concat(w, f.contains), N = q.concat([
     // eat recursive parens in sub expressions
@@ -8464,12 +8466,12 @@ function sp(e) {
         ..._s
       ]
     }
-  }, C = {
+  }, E = {
     label: "use_strict",
     className: "meta",
     relevance: 10,
     begin: /^\s*['"]use (strict|asm)['"]/
-  }, _ = {
+  }, x = {
     variants: [
       {
         match: [
@@ -8494,28 +8496,28 @@ function sp(e) {
     label: "func.def",
     contains: [v],
     illegal: /%/
-  }, L = {
+  }, O = {
     relevance: 0,
     match: /\b[A-Z][A-Z_0-9]+\b/,
     className: "variable.constant"
   };
-  function D(E) {
-    return t.concat("(?!", E.join("|"), ")");
+  function j(A) {
+    return t.concat("(?!", A.join("|"), ")");
   }
-  const I = {
+  const D = {
     match: t.concat(
       /\b/,
-      D([
+      j([
         ...Cs,
         "super",
         "import"
-      ].map((E) => `${E}\\s*\\(`)),
+      ].map((A) => `${A}\\s*\\(`)),
       a,
       t.lookahead(/\s*\(/)
     ),
     className: "title.function",
     relevance: 0
-  }, A = {
+  }, C = {
     begin: t.concat(/\./, t.lookahead(
       t.concat(a, /(?![0-9A-Za-z$_(])/)
     )),
@@ -8524,7 +8526,7 @@ function sp(e) {
     keywords: "prototype",
     className: "property",
     relevance: 0
-  }, S = {
+  }, R = {
     match: [
       /get|set/,
       /\s+/,
@@ -8542,7 +8544,7 @@ function sp(e) {
       },
       v
     ]
-  }, y = "(\\([^()]*(\\([^()]*(\\([^()]*\\)[^()]*)*\\)[^()]*)*\\)|" + e.UNDERSCORE_IDENT_RE + ")\\s*=>", B = {
+  }, y = "(\\([^()]*(\\([^()]*(\\([^()]*\\)[^()]*)*\\)[^()]*)*\\)|" + e.UNDERSCORE_IDENT_RE + ")\\s*=>", L = {
     match: [
       /const|var|let/,
       /\s+/,
@@ -8575,7 +8577,7 @@ function sp(e) {
         binary: "node",
         relevance: 5
       }),
-      C,
+      E,
       e.APOS_STRING_MODE,
       e.QUOTE_STRING_MODE,
       m,
@@ -8592,7 +8594,7 @@ function sp(e) {
         match: a + t.lookahead(":"),
         relevance: 0
       },
-      B,
+      L,
       {
         // "value" container
         begin: "(" + e.RE_STARTERS_RE + "|\\b(case|return|throw)\\b)\\s*",
@@ -8668,7 +8670,7 @@ function sp(e) {
           }
         ]
       },
-      _,
+      x,
       {
         // prevent this from getting swallowed up by function
         // since they appear "function like"
@@ -8692,7 +8694,7 @@ function sp(e) {
         match: /\.\.\./,
         relevance: 0
       },
-      A,
+      C,
       // hack: prevents detection of keywords in some circumstances
       // .keyword()
       // $keyword = x
@@ -8705,10 +8707,10 @@ function sp(e) {
         className: { 1: "title.function" },
         contains: [v]
       },
-      I,
-      L,
+      D,
+      O,
       F,
-      S,
+      R,
       {
         match: /\$[(.]/
         // relevance booster for a pattern common to JS libs: `$(something)` and `$.something`
@@ -8775,7 +8777,7 @@ function op(e) {
     className: "meta",
     begin: "@" + a
   }, u = (z, b, k) => {
-    const w = z.contains.findIndex((x) => x.label === b);
+    const w = z.contains.findIndex((_) => _.label === b);
     if (w === -1)
       throw new Error("can not find mode to replace");
     z.contains.splice(w, 1, k);
@@ -10517,7 +10519,7 @@ function kp(e) {
     "trap",
     "umask",
     "unset"
-  ], x = [
+  ], _ = [
     "alias",
     "bind",
     "builtin",
@@ -10726,7 +10728,7 @@ function kp(e) {
       literal: b,
       built_in: [
         ...w,
-        ...x,
+        ..._,
         // Shell modifiers
         "set",
         "shopt",
@@ -11503,7 +11505,7 @@ function yp(e) {
       /\b/
     );
   }
-  const x = {
+  const _ = {
     scope: "keyword",
     match: w(f),
     relevance: 0
@@ -11513,7 +11515,7 @@ function yp(e) {
     when: F
   } = {}) {
     const M = F;
-    return v = v || [], N.map((C) => C.match(/\|\d+$/) || v.includes(C) ? C : M(C) ? `${C}|0` : C);
+    return v = v || [], N.map((E) => E.match(/\|\d+$/) || v.includes(E) ? E : M(E) ? `${E}|0` : E);
   }
   return {
     name: "SQL",
@@ -11532,7 +11534,7 @@ function yp(e) {
         scope: "type",
         match: w(o)
       },
-      x,
+      _,
       k,
       z,
       a,
@@ -11676,67 +11678,67 @@ function Tr(e) {
 function Fp({ api: e, workspaceId: t, path: n, hash: a, onMoved: r, onClose: i }) {
   const o = Z(null), s = Z(null), c = Z(i);
   c.current = i;
-  const d = rn(), [h, u] = R(n), [f, m] = R({ state: "idle" }), [g, z] = R(!0), [b, k] = R(!1), [w, x] = R(null), q = h.trim();
+  const d = rn(), [h, u] = S(n), [f, m] = S({ state: "idle" }), [g, z] = S(!0), [b, k] = S(!1), [w, _] = S(null), q = h.trim();
   ae(() => {
-    var I;
-    const _ = o.current;
-    if (!_) return;
-    const L = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    _.open || (I = _.showModal) == null || I.call(_);
-    const D = s.current;
-    if (D) {
-      D.focus();
-      const A = n.lastIndexOf("/") + 1, S = n.toLowerCase().endsWith(".md") ? n.length - 3 : n.length;
-      D.setSelectionRange(A, S);
+    var D;
+    const x = o.current;
+    if (!x) return;
+    const O = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    x.open || (D = x.showModal) == null || D.call(x);
+    const j = s.current;
+    if (j) {
+      j.focus();
+      const C = n.lastIndexOf("/") + 1, R = n.toLowerCase().endsWith(".md") ? n.length - 3 : n.length;
+      j.setSelectionRange(C, R);
     }
     return () => {
-      _.open && _.close(), L != null && L.isConnected && L.focus();
+      x.open && x.close(), O != null && O.isConnected && O.focus();
     };
   }, [n]), ae(() => {
-    if (x(null), !q || q === n) {
+    if (_(null), !q || q === n) {
       m({ state: "idle" });
       return;
     }
-    const _ = new AbortController();
+    const x = new AbortController();
     m({ state: "loading" });
-    const L = setTimeout(() => {
-      Me(Mo(e, t, n, q, { signal: _.signal })).then(
-        (D) => {
-          _.signal.aborted || m({ state: "ready", data: D });
+    const O = setTimeout(() => {
+      Me(Mo(e, t, n, q, { signal: x.signal })).then(
+        (j) => {
+          x.signal.aborted || m({ state: "ready", data: j });
         },
-        (D) => {
-          _.signal.aborted || m({ state: "failed", failure: Tr(Se(D)) });
+        (j) => {
+          x.signal.aborted || m({ state: "failed", failure: Tr(Se(j)) });
         }
       );
     }, Tp);
     return () => {
-      clearTimeout(L), _.abort();
+      clearTimeout(O), x.abort();
     };
   }, [e, n, q, t]);
-  const N = f.state === "failed" && f.failure.code === "unlinkable_path", v = f.state === "ready" ? f.data.links : 0, F = g && !N && v > 0, M = async (_ = F) => {
+  const N = f.state === "failed" && f.failure.code === "unlinkable_path", v = f.state === "ready" ? f.data.links : 0, F = g && !N && v > 0, M = async (x = F) => {
     if (!(!q || q === n || b)) {
-      k(!0), x(null);
+      k(!0), _(null);
       try {
-        const L = await Me(Io(e, t, { path: n, newPath: q, expectedHash: a, updateLinks: _ }));
-        r(L, _);
-      } catch (L) {
-        x(Tr(Se(L)));
+        const O = await Me(Io(e, t, { path: n, newPath: q, expectedHash: a, updateLinks: x }));
+        r(O, x);
+      } catch (O) {
+        _(Tr(Se(O)));
       } finally {
         k(!1);
       }
     }
-  }, C = f.state === "failed" && !N ? f.failure : null;
+  }, E = f.state === "failed" && !N ? f.failure : null;
   return /* @__PURE__ */ l(
     "dialog",
     {
       ref: o,
       className: "qz-changes-dialog qz-move-dialog",
       "aria-labelledby": d,
-      onCancel: (_) => {
-        _.preventDefault(), b || c.current();
+      onCancel: (x) => {
+        x.preventDefault(), b || c.current();
       },
-      children: /* @__PURE__ */ p("form", { className: "qz-stack", onSubmit: (_) => {
-        _.preventDefault(), M();
+      children: /* @__PURE__ */ p("form", { className: "qz-stack", onSubmit: (x) => {
+        x.preventDefault(), M();
       }, children: [
         /* @__PURE__ */ p("div", { className: "qz-changes-heading", children: [
           /* @__PURE__ */ l("h2", { id: d, children: "Rename or move note" }),
@@ -11767,7 +11769,7 @@ function Fp({ api: e, workspaceId: t, path: n, hash: a, onMoved: r, onClose: i }
               value: h,
               spellCheck: !1,
               disabled: b,
-              onChange: (_) => u(_.target.value),
+              onChange: (x) => u(x.target.value),
               required: !0
             }
           )
@@ -11779,7 +11781,7 @@ function Fp({ api: e, workspaceId: t, path: n, hash: a, onMoved: r, onClose: i }
               type: "checkbox",
               checked: F,
               disabled: b || N || v === 0 || f.state !== "ready",
-              onChange: (_) => z(_.target.checked)
+              onChange: (x) => z(x.target.checked)
             }
           ),
           f.state === "ready" && v > 0 ? `Update ${v} ${v === 1 ? "link" : "links"} in other notes` : "Update links in other notes"
@@ -11789,20 +11791,20 @@ function Fp({ api: e, workspaceId: t, path: n, hash: a, onMoved: r, onClose: i }
         N && /* @__PURE__ */ l("p", { className: "qz-notice", role: "note", children: f.failure.message }),
         f.state === "ready" && f.data.notes.length > 0 && F && /* @__PURE__ */ p("section", { className: "qz-stack", "aria-label": "Notes that will change", children: [
           /* @__PURE__ */ l("strong", { children: "Notes that will change" }),
-          /* @__PURE__ */ l("ul", { className: "qz-move-preview", children: f.data.notes.map((_) => /* @__PURE__ */ l("li", { className: "qz-mono", children: _ }, _)) })
+          /* @__PURE__ */ l("ul", { className: "qz-move-preview", children: f.data.notes.map((x) => /* @__PURE__ */ l("li", { className: "qz-mono", children: x }, x)) })
         ] }),
         f.state === "ready" && f.data.skipped.length > 0 && /* @__PURE__ */ p("section", { className: "qz-stack", "aria-label": "Notes that can’t be updated", children: [
           /* @__PURE__ */ l("strong", { children: "Can’t update" }),
-          /* @__PURE__ */ l("ul", { className: "qz-move-preview", children: f.data.skipped.map((_) => /* @__PURE__ */ p("li", { children: [
-            /* @__PURE__ */ l("span", { className: "qz-mono", children: _.path }),
+          /* @__PURE__ */ l("ul", { className: "qz-move-preview", children: f.data.skipped.map((x) => /* @__PURE__ */ p("li", { children: [
+            /* @__PURE__ */ l("span", { className: "qz-mono", children: x.path }),
             /* @__PURE__ */ p("span", { className: "qz-muted", children: [
               " (",
-              Mp[_.reason] ?? _.reason,
+              Mp[x.reason] ?? x.reason,
               ")"
             ] })
-          ] }, _.path)) })
+          ] }, x.path)) })
         ] }),
-        /* @__PURE__ */ l(Ee, { failure: C ?? w }),
+        /* @__PURE__ */ l(Ee, { failure: E ?? w }),
         /* @__PURE__ */ p("div", { className: "qz-actions", children: [
           /* @__PURE__ */ l(
             "button",
@@ -11810,7 +11812,7 @@ function Fp({ api: e, workspaceId: t, path: n, hash: a, onMoved: r, onClose: i }
               type: "submit",
               className: "qz-button",
               "data-variant": "primary",
-              disabled: b || !q || q === n || !!C || f.state === "loading",
+              disabled: b || !q || q === n || !!E || f.state === "loading",
               children: b ? "Moving…" : "Move"
             }
           ),
@@ -12007,29 +12009,29 @@ function Wp(e) {
   return e.code === "edit_in_raw" ? { ...e, message: "Edit this in Raw: Quartizo can’t change it in place." } : e.code === "protected_property" ? { ...e, message: `${e.message}.` } : e;
 }
 function Hp({ api: e, workspaceId: t, path: n, hash: a, locked: r, writeProblem: i, columns: o, onWritten: s, onConflict: c }) {
-  const [d, h] = R(null), [u, f] = R(null), [m, g] = R(null), [z, b] = R(!1), [k, w] = R(null), [x, q] = R(!1), N = rn();
+  const [d, h] = S(null), [u, f] = S(null), [m, g] = S(null), [z, b] = S(!1), [k, w] = S(null), [_, q] = S(!1), N = rn();
   ae(() => {
-    let S = !1;
+    let R = !1;
     return Me(To(e, t, n)).then((y) => {
-      S || (h(y), g(null));
+      R || (h(y), g(null));
     }, (y) => {
-      S || g(Se(y));
+      R || g(Se(y));
     }), () => {
-      S = !0;
+      R = !0;
     };
   }, [e, a, n, t]);
-  const v = (d == null ? void 0 : d.properties) ?? [], F = v.filter((S) => S.reason === "ticket_identity").map((S) => S.key), M = u ?? v.length > 0, C = r || !!i || z || (d == null ? void 0 : d.hash) !== a, _ = async (S) => {
-    if (!d || C) return !1;
+  const v = (d == null ? void 0 : d.properties) ?? [], F = v.filter((R) => R.reason === "ticket_identity").map((R) => R.key), M = u ?? v.length > 0, E = r || !!i || z || (d == null ? void 0 : d.hash) !== a, x = async (R) => {
+    if (!d || E) return !1;
     b(!0), g(null);
     try {
-      return await Me(S(d.hash)), w(null), s(), !0;
+      return await Me(R(d.hash)), w(null), s(), !0;
     } catch (y) {
-      const B = Se(y);
-      return B.code === "conflict" ? c() : g(Wp(B)), !1;
+      const L = Se(y);
+      return L.code === "conflict" ? c() : g(Wp(L)), !1;
     } finally {
       b(!1);
     }
-  }, L = (S, y, B) => _((E) => Aa(e, t, { path: n, expectedHash: E, set: { [S]: y }, ...B ? { kinds: { [S]: B } } : {} })), D = (S) => _((y) => Aa(e, t, { path: n, expectedHash: y, unset: [S] })), I = (S) => _((y) => li(e, t, { path: n, expectedHash: y, status: S })), A = v.length;
+  }, O = (R, y, L) => x((A) => Aa(e, t, { path: n, expectedHash: A, set: { [R]: y }, ...L ? { kinds: { [R]: L } } : {} })), j = (R) => x((y) => Aa(e, t, { path: n, expectedHash: y, unset: [R] })), D = (R) => x((y) => li(e, t, { path: n, expectedHash: y, status: R })), C = v.length;
   return /* @__PURE__ */ p("section", { className: "qz-properties", "aria-label": "Properties", children: [
     /* @__PURE__ */ p(
       "button",
@@ -12042,9 +12044,9 @@ function Hp({ api: e, workspaceId: t, path: n, hash: a, locked: r, writeProblem:
         children: [
           /* @__PURE__ */ l("span", { className: "qz-note-tree-arrow", "data-open": M ? "" : void 0, children: /* @__PURE__ */ l(te, { name: "down" }) }),
           "Properties",
-          A ? /* @__PURE__ */ p("span", { className: "qz-muted", children: [
+          C ? /* @__PURE__ */ p("span", { className: "qz-muted", children: [
             " (",
-            A,
+            C,
             ")"
           ] }) : null
         ]
@@ -12057,52 +12059,52 @@ function Hp({ api: e, workspaceId: t, path: n, hash: a, locked: r, writeProblem:
         d.error.message,
         "). Edit it in Raw."
       ] }),
-      A > 0 && /* @__PURE__ */ l("table", { className: "qz-properties-table", children: /* @__PURE__ */ l("tbody", { children: v.map((S) => /* @__PURE__ */ p("tr", { children: [
-        /* @__PURE__ */ l("th", { scope: "row", className: "qz-mono", children: S.key }),
-        /* @__PURE__ */ l("td", { children: S.reason === "ticket_status" ? /* @__PURE__ */ l(Xp, { property: S, columns: o, disabled: C, onChange: I }) : k === S.key && S.editable && !C ? /* @__PURE__ */ l(
+      C > 0 && /* @__PURE__ */ l("table", { className: "qz-properties-table", children: /* @__PURE__ */ l("tbody", { children: v.map((R) => /* @__PURE__ */ p("tr", { children: [
+        /* @__PURE__ */ l("th", { scope: "row", className: "qz-mono", children: R.key }),
+        /* @__PURE__ */ l("td", { children: R.reason === "ticket_status" ? /* @__PURE__ */ l(Xp, { property: R, columns: o, disabled: E, onChange: D }) : k === R.key && R.editable && !E ? /* @__PURE__ */ l(
           Kp,
           {
-            property: S,
+            property: R,
             onCancel: () => w(null),
-            onCommit: (y, B) => L(S.key, y, B)
+            onCommit: (y, L) => O(R.key, y, L)
           }
         ) : /* @__PURE__ */ l(
           Jp,
           {
-            property: S,
-            readOnly: C,
-            onEdit: () => w(S.key),
-            onToggle: (y) => void L(S.key, y)
+            property: R,
+            readOnly: E,
+            onEdit: () => w(R.key),
+            onToggle: (y) => void O(R.key, y)
           }
         ) }),
-        /* @__PURE__ */ l("td", { className: "qz-properties-actions", children: S.editable && !C && /* @__PURE__ */ l(
+        /* @__PURE__ */ l("td", { className: "qz-properties-actions", children: R.editable && !E && /* @__PURE__ */ l(
           "button",
           {
             type: "button",
             className: "qz-button qz-icon-button",
             "data-variant": "quiet",
-            "aria-label": `Remove property ${S.key}`,
+            "aria-label": `Remove property ${R.key}`,
             title: "Remove property",
-            onClick: () => void D(S.key),
+            onClick: () => void j(R.key),
             children: /* @__PURE__ */ l(te, { name: "close" })
           }
         ) })
-      ] }, S.key)) }) }),
-      !C && F.length > 0 && /* @__PURE__ */ p("p", { className: "qz-muted qz-note-message", children: [
+      ] }, R.key)) }) }),
+      !E && F.length > 0 && /* @__PURE__ */ p("p", { className: "qz-muted qz-note-message", children: [
         "Quartizo manages ",
-        Pp.formatToParts(F).map((S, y) => S.type === "element" ? /* @__PURE__ */ l("code", { className: "qz-mono", children: S.value }, y) : /* @__PURE__ */ l("span", { children: S.value }, y)),
+        Pp.formatToParts(F).map((R, y) => R.type === "element" ? /* @__PURE__ */ l("code", { className: "qz-mono", children: R.value }, y) : /* @__PURE__ */ l("span", { children: R.value }, y)),
         " for this ticket, so ",
         F.length === 1 ? "it is" : "they are",
         " read-only here."
       ] }),
-      A === 0 && !(d != null && d.error) && d && /* @__PURE__ */ l("p", { className: "qz-muted qz-note-message", children: "No properties." }),
-      x && !C ? /* @__PURE__ */ l(
+      C === 0 && !(d != null && d.error) && d && /* @__PURE__ */ l("p", { className: "qz-muted qz-note-message", children: "No properties." }),
+      _ && !E ? /* @__PURE__ */ l(
         Yp,
         {
-          existing: v.map((S) => S.key),
+          existing: v.map((R) => R.key),
           onCancel: () => q(!1),
-          onAdd: async (S, y, B) => {
-            await L(S, y, B) && q(!1);
+          onAdd: async (R, y, L) => {
+            await O(R, y, L) && q(!1);
           }
         }
       ) : /* @__PURE__ */ p(
@@ -12111,7 +12113,7 @@ function Hp({ api: e, workspaceId: t, path: n, hash: a, locked: r, writeProblem:
           type: "button",
           className: "qz-button",
           "data-variant": "quiet",
-          disabled: C || !!(d != null && d.error),
+          disabled: E || !!(d != null && d.error),
           onClick: () => q(!0),
           children: [
             /* @__PURE__ */ l(te, { name: "plus" }),
@@ -12164,7 +12166,7 @@ function Kp({ property: e, onCommit: t, onCancel: n }) {
   ) : /* @__PURE__ */ l(Zp, { property: e, onCommit: t, onCancel: n });
 }
 function Zp({ property: e, onCommit: t, onCancel: n }) {
-  const a = e.kind === "number" || e.kind === "date" ? e.kind : "string", [r, i] = R(e.value === null ? "" : String(e.value)), [o, s] = R(!1), c = Z(null), d = Z(!1);
+  const a = e.kind === "number" || e.kind === "date" ? e.kind : "string", [r, i] = S(e.value === null ? "" : String(e.value)), [o, s] = S(!1), c = Z(null), d = Z(!1);
   ae(() => {
     var u, f, m;
     (u = c.current) == null || u.focus(), (m = (f = c.current) == null ? void 0 : f.select) == null || m.call(f);
@@ -12210,7 +12212,7 @@ function Zp({ property: e, onCommit: t, onCancel: n }) {
   ] });
 }
 function Gp({ label: e, initial: t, onCommit: n, onCancel: a }) {
-  const [r, i] = R([...t]), [o, s] = R(""), c = Z(null);
+  const [r, i] = S([...t]), [o, s] = S(""), c = Z(null);
   ae(() => {
     var u;
     (u = c.current) == null || u.focus();
@@ -12274,7 +12276,7 @@ function Xp({ property: e, columns: t, disabled: n, onChange: a }) {
   );
 }
 function Yp({ existing: e, onAdd: t, onCancel: n }) {
-  const [a, r] = R(""), [i, o] = R("string"), [s, c] = R(""), [d, h] = R(""), u = Z(null);
+  const [a, r] = S(""), [i, o] = S("string"), [s, c] = S(""), [d, h] = S(""), u = Z(null);
   ae(() => {
     var m;
     (m = u.current) == null || m.focus();
@@ -12403,7 +12405,7 @@ function _t(e) {
   return `${e.workspaceId}:${e.path}`;
 }
 function Vp(e, t) {
-  const [n, a] = R(() => /* @__PURE__ */ new Map()), r = Z(n), i = Z(/* @__PURE__ */ new Map());
+  const [n, a] = S(() => /* @__PURE__ */ new Map()), r = Z(n), i = Z(/* @__PURE__ */ new Map());
   function o(h, u) {
     const f = new Map(r.current);
     f.set(h, u(f.get(h) ?? {})), r.current = f, a(f);
@@ -12436,7 +12438,7 @@ function Vp(e, t) {
         g.next = void 0;
         const w = Ai(k);
         if (w === null) continue;
-        const x = await Me(qo(e, h.workspaceId, h.path, w, k.source.hash)), q = Qn({ ...x, content: w }), N = (b = i.current.get(u)) == null ? void 0 : b.next;
+        const _ = await Me(qo(e, h.workspaceId, h.path, w, k.source.hash)), q = Qn({ ..._, content: w }), N = (b = i.current.get(u)) == null ? void 0 : b.next;
         N && (g.next = { ...N, source: q.source }), o(u, (v) => ({
           ...v,
           saved: q,
@@ -12446,7 +12448,7 @@ function Vp(e, t) {
       }
     } catch (k) {
       const w = Se(k);
-      o(u, (x) => w.code === "conflict" && x.draft ? { ...x, draft: { ...x.draft, conflict: !0 } } : { ...x, failure: w });
+      o(u, (_) => w.code === "conflict" && _.draft ? { ..._, draft: { ..._.draft, conflict: !0 } } : { ..._, failure: w });
     } finally {
       i.current.delete(u), o(u, (k) => ({ ...k, saving: !1, draft: jn(k.draft) }));
     }
@@ -12601,82 +12603,82 @@ function gf(e, t) {
 }
 const mf = { wikilink: "Notes to link", tag: "Tags", insert: "Insert" };
 function Hr({ notes: e, tagCounts: t, resolve: n, enabled: a }) {
-  const i = `${rn()}-suggest`, o = Z(null), [s, c] = R(null), [d, h] = R(0), u = Z(null), f = Z(!1), m = Z(""), g = Le(() => {
+  const i = `${rn()}-suggest`, o = Z(null), [s, c] = S(null), [d, h] = S(0), u = Z(null), f = Z(!1), m = Z(""), g = Le(() => {
     m.current = "", c(null);
-  }, []), z = Le((C = o.current) => {
-    if (!C || !a || f.current || C.readOnly) {
+  }, []), z = Le((E = o.current) => {
+    if (!E || !a || f.current || E.readOnly) {
       c(null);
       return;
     }
-    const _ = C.selectionStart;
-    if (_ !== C.selectionEnd || C.ownerDocument.activeElement !== C) {
+    const x = E.selectionStart;
+    if (x !== E.selectionEnd || E.ownerDocument.activeElement !== E) {
       c(null);
       return;
     }
-    const L = hf(C.value, _);
-    if (!L) {
+    const O = hf(E.value, x);
+    if (!O) {
       u.current = null, c(null);
       return;
     }
-    const D = u.current;
-    if (D && D.kind === L.kind && D.start === L.range.start) {
+    const j = u.current;
+    if (j && j.kind === O.kind && j.start === O.range.start) {
       c(null);
       return;
     }
     u.current = null;
-    const I = Nc(C, L.range.start), A = `${L.kind}:${L.range.start}:${L.query}`;
-    A !== m.current && h(0), m.current = A, c({ ...L, anchor: I });
+    const D = Nc(E, O.range.start), C = `${O.kind}:${O.range.start}:${O.query}`;
+    C !== m.current && h(0), m.current = C, c({ ...O, anchor: D });
   }, [a]), b = je(() => {
     if (!s) return { options: [] };
     if (s.kind === "wikilink") {
-      const _ = of(e, s.query);
-      return { notes: _, options: _.map((L) => ({ key: L.path, label: L.title || L.path, detail: L.path })) };
+      const x = of(e, s.query);
+      return { notes: x, options: x.map((O) => ({ key: O.path, label: O.title || O.path, detail: O.path })) };
     }
     if (s.kind === "tag") {
-      const _ = lf(t, s.query);
-      return { tags: _, options: _.map((L) => ({ key: L, label: `#${L}`, detail: String(t.get(L) ?? "") })) };
+      const x = lf(t, s.query);
+      return { tags: x, options: x.map((O) => ({ key: O, label: `#${O}`, detail: String(t.get(O) ?? "") })) };
     }
-    const C = tf(s.query);
-    return { inserts: C, options: C.map((_) => ({ key: _.id, label: _.label })) };
-  }, [e, s, t]), k = !!s && b.options.length > 0, w = k ? Math.min(d, b.options.length - 1) : -1, x = Le((C) => {
-    var D, I, A;
-    const _ = o.current;
-    if (!_ || !s) return;
-    const L = _.value;
+    const E = tf(s.query);
+    return { inserts: E, options: E.map((x) => ({ key: x.id, label: x.label })) };
+  }, [e, s, t]), k = !!s && b.options.length > 0, w = k ? Math.min(d, b.options.length - 1) : -1, _ = Le((E) => {
+    var j, D, C;
+    const x = o.current;
+    if (!x || !s) return;
+    const O = x.value;
     if (c(null), s.kind === "wikilink") {
-      const S = (D = b.notes) == null ? void 0 : D[C];
-      if (!S) return;
-      const y = uf(S, (E) => {
-        var O;
-        return ((O = n(E)) == null ? void 0 : O.path) ?? null;
-      }), B = ff(L, s.range, y);
-      Tn(_, B.start, B.end, B.insert);
+      const R = (j = b.notes) == null ? void 0 : j[E];
+      if (!R) return;
+      const y = uf(R, (A) => {
+        var I;
+        return ((I = n(A)) == null ? void 0 : I.path) ?? null;
+      }), L = ff(O, s.range, y);
+      Tn(x, L.start, L.end, L.insert);
     } else if (s.kind === "tag") {
-      const S = (I = b.tags) == null ? void 0 : I[C];
-      if (!S) return;
-      const y = gf(s.range, S);
-      Tn(_, y.start, y.end, y.insert), u.current = { kind: "tag", start: s.range.start };
+      const R = (D = b.tags) == null ? void 0 : D[E];
+      if (!R) return;
+      const y = gf(s.range, R);
+      Tn(x, y.start, y.end, y.insert), u.current = { kind: "tag", start: s.range.start };
     } else {
-      const S = (A = b.inserts) == null ? void 0 : A[C];
-      if (!S) return;
-      const y = S.apply(L, s.range), B = pf(L, y.text);
-      Tn(_, B.start, B.end, B.insert, y.caret);
+      const R = (C = b.inserts) == null ? void 0 : C[E];
+      if (!R) return;
+      const y = R.apply(O, s.range), L = pf(O, y.text);
+      Tn(x, L.start, L.end, L.insert, y.caret);
     }
-    z(_);
-  }, [b, n, s, z]), q = Le((C) => {
-    if (C.nativeEvent.isComposing || !k) return !1;
-    const _ = b.options.length;
-    return C.key === "ArrowDown" || C.key === "ArrowUp" ? (C.preventDefault(), h((w + (C.key === "ArrowDown" ? 1 : _ - 1)) % _), !0) : (C.key === "Enter" || C.key === "Tab") && !C.shiftKey && !C.metaKey && !C.ctrlKey && !C.altKey ? (C.preventDefault(), x(w), !0) : C.key === "Escape" ? (C.preventDefault(), C.stopPropagation(), s && (u.current = { kind: s.kind, start: s.range.start }), c(null), !0) : !1;
-  }, [w, b.options.length, k, x, s]), N = Le((C) => {
-    o.current = C;
-  }, []), v = Le((C) => z(C.currentTarget), [z]), F = Le((C) => `${i}-${C}`, [i]), M = k && s ? {
+    z(x);
+  }, [b, n, s, z]), q = Le((E) => {
+    if (E.nativeEvent.isComposing || !k) return !1;
+    const x = b.options.length;
+    return E.key === "ArrowDown" || E.key === "ArrowUp" ? (E.preventDefault(), h((w + (E.key === "ArrowDown" ? 1 : x - 1)) % x), !0) : (E.key === "Enter" || E.key === "Tab") && !E.shiftKey && !E.metaKey && !E.ctrlKey && !E.altKey ? (E.preventDefault(), _(w), !0) : E.key === "Escape" ? (E.preventDefault(), E.stopPropagation(), s && (u.current = { kind: s.kind, start: s.range.start }), c(null), !0) : !1;
+  }, [w, b.options.length, k, _, s]), N = Le((E) => {
+    o.current = E;
+  }, []), v = Le((E) => z(E.currentTarget), [z]), F = Le((E) => `${i}-${E}`, [i]), M = k && s ? {
     id: i,
     label: mf[s.kind],
     options: b.options,
     active: w,
     anchor: s.anchor,
     optionId: F,
-    onPick: x,
+    onPick: _,
     onHover: h
   } : null;
   return {
@@ -12690,8 +12692,8 @@ function Hr({ notes: e, tagCounts: t, resolve: n, enabled: a }) {
       "aria-controls": k ? i : void 0,
       "aria-activedescendant": k ? F(w) : void 0,
       onSelect: v,
-      onInput: (C) => {
-        C.nativeEvent.isComposing || z(C.currentTarget);
+      onInput: (E) => {
+        E.nativeEvent.isComposing || z(E.currentTarget);
       },
       onScroll: () => {
         s && z();
@@ -12699,8 +12701,8 @@ function Hr({ notes: e, tagCounts: t, resolve: n, enabled: a }) {
       onCompositionStart: () => {
         f.current = !0, c(null);
       },
-      onCompositionEnd: (C) => {
-        f.current = !1, z(C.currentTarget);
+      onCompositionEnd: (E) => {
+        f.current = !1, z(E.currentTarget);
       }
     }
   };
@@ -12711,7 +12713,7 @@ function Kr(e, t) {
   return [...e.filter((r) => !a.includes(r)), ...a].slice(-50);
 }
 function zf(e, t, n) {
-  const a = ha(), [r, i] = R(null), [o, s] = R(null), [c, d] = R(null), [h, u] = R(0);
+  const a = ha(), [r, i] = S(null), [o, s] = S(null), [c, d] = S(null), [h, u] = S(0);
   ae(() => {
     if (!t || !a) return;
     let m = !1, g, z, b;
@@ -12719,9 +12721,9 @@ function zf(e, t, n) {
       try {
         const w = await Me(qn(e));
         if (m) return;
-        const x = w.workspaces.filter((v) => v.workspace.companion), q = JSON.stringify(x);
-        b !== q && (i(x), b = q);
-        const N = x.find((v) => v.workspace.id === n);
+        const _ = w.workspaces.filter((v) => v.workspace.companion), q = JSON.stringify(_);
+        b !== q && (i(_), b = q);
+        const N = _.find((v) => v.workspace.id === n);
         if (!w.available) throw new Error(w.error ?? "The Markdown index is unavailable.");
         if (N) {
           const v = `${N.workspace.id}:${N.index.indexedAt ?? ""}`;
@@ -12755,93 +12757,93 @@ function zf(e, t, n) {
 }
 function kf({ api: e, active: t, workspaceId: n, request: a, preferences: r, onPreferencesChange: i, onSettings: o, onAskChat: s, onUnsavedChange: c, noteViewReset: d = 0 }) {
   var Ie;
-  const [h, u] = R(null), [f, m] = R(null);
+  const [h, u] = S(null), [f, m] = S(null);
   ae(() => m(null), [r.noteView, d]);
-  const [g, z] = R(""), [b, k] = R(null), [w, x] = R(null), [q, N] = R(null), [v, F] = R(null), M = Z(null), [C, _] = R(!1), [L, D] = R(""), [I, A] = R(null), [S, y] = R(!1), B = Z(!1), { workspaces: E, current: O, notes: H, failure: W, refresh: ee, visible: ue } = zf(e, t, n), { edits: fe, edit: we, loaded: Re, save: Ae } = Vp(e, ee), Pe = [...fe].filter(([, $]) => $.draft || $.saving).map(([$]) => $).join(`
+  const [g, z] = S(""), [b, k] = S(null), [w, _] = S(null), [q, N] = S(null), [v, F] = S(null), M = Z(null), [E, x] = S(!1), [O, j] = S(""), [D, C] = S(null), [R, y] = S(!1), L = Z(!1), { workspaces: A, current: I, notes: H, failure: W, refresh: ee, visible: ue } = zf(e, t, n), { edits: fe, edit: we, loaded: Re, save: Ae } = Vp(e, ee), Pe = [...fe].filter(([, B]) => B.draft || B.saving).map(([B]) => B).join(`
 `);
   ae(() => c(new Set(Pe ? Pe.split(`
 `) : [])), [c, Pe]);
-  const Te = Z(null), j = Z(null), P = Z(null), ge = Z(null), ve = Z(r.noteFolders), se = Z(n), he = Z("standard"), ke = r.noteFolders[String(n)] ?? Ot, { limit: Be } = ke, ie = je(() => new Set(ke.pinned), [ke.pinned]), He = je(() => new Set(ke.expanded), [ke.expanded]), Ce = js(g.trim().toLowerCase()), be = je(() => v && H ? H.filter(($) => _t({ workspaceId: n ?? -1, path: $.path }) !== v) : H, [v, H, n]), $e = je(() => vc(be ?? Wn, Ce, b), [be, Ce, b]), Oe = je(() => zc(H ?? Wn), [H]), Ze = je(() => kc(Oe), [Oe]), We = !!Ce || !!b, J = je(() => $e.filter(($) => ie.has($.path)), [$e, ie]), X = je(() => $e.filter(($) => !ie.has($.path)), [$e, ie]), de = je(() => hc(X.slice(0, Be)), [X, Be]), T = (Ie = O == null ? void 0 : O.index.writeBlocked) == null ? void 0 : Ie.message;
+  const Te = Z(null), U = Z(null), $ = Z(null), ge = Z(null), ve = Z(r.noteFolders), se = Z(n), he = Z("standard"), ke = r.noteFolders[String(n)] ?? Ot, { limit: Be } = ke, ie = je(() => new Set(ke.pinned), [ke.pinned]), He = je(() => new Set(ke.expanded), [ke.expanded]), Ce = js(g.trim().toLowerCase()), be = je(() => v && H ? H.filter((B) => _t({ workspaceId: n ?? -1, path: B.path }) !== v) : H, [v, H, n]), $e = je(() => vc(be ?? Wn, Ce, b), [be, Ce, b]), Oe = je(() => zc(H ?? Wn), [H]), Ze = je(() => kc(Oe), [Oe]), We = !!Ce || !!b, J = je(() => $e.filter((B) => ie.has(B.path)), [$e, ie]), X = je(() => $e.filter((B) => !ie.has(B.path)), [$e, ie]), de = je(() => hc(X.slice(0, Be)), [X, Be]), T = (Ie = I == null ? void 0 : I.index.writeBlocked) == null ? void 0 : Ie.message;
   At(() => {
     ve.current = r.noteFolders, se.current = n, r.noteWidth !== "full" && (he.current = r.noteWidth);
   }, [r.noteFolders, r.noteWidth, n]);
-  const Q = Le(($, ne) => {
-    const ze = ve.current[$] ?? Ot, Je = ne(ze);
-    ve.current = { ...ve.current, [$]: Je }, i({ noteFolders: { [$]: Je } });
-  }, [i]), oe = Le(($, ne = !1) => {
-    u(ne ? _t($) : null), N(null), Q($.workspaceId, (ze) => ({
+  const Q = Le((B, ne) => {
+    const ze = ve.current[B] ?? Ot, Je = ne(ze);
+    ve.current = { ...ve.current, [B]: Je }, i({ noteFolders: { [B]: Je } });
+  }, [i]), oe = Le((B, ne = !1) => {
+    u(ne ? _t(B) : null), N(null), Q(B.workspaceId, (ze) => ({
       ...ze,
-      lastNote: $.path,
-      expanded: Kr(ze.expanded, $.path)
+      lastNote: B.path,
+      expanded: Kr(ze.expanded, B.path)
     }));
   }, [Q]);
   if (ae(() => {
-    v && H && !H.some(($) => _t({ workspaceId: n ?? -1, path: $.path }) === v) && F(null);
+    v && H && !H.some((B) => _t({ workspaceId: n ?? -1, path: B.path }) === v) && F(null);
   }, [v, H, n]), ae(() => {
-    var $, ne;
-    q && !q.undoing && !q.failure && ((ne = (($ = M.current) == null ? void 0 : $.querySelector("button")) ?? M.current) == null || ne.focus());
+    var B, ne;
+    q && !q.undoing && !q.failure && ((ne = ((B = M.current) == null ? void 0 : B.querySelector("button")) ?? M.current) == null || ne.focus());
   }, [q == null ? void 0 : q.path, q == null ? void 0 : q.workspaceId]), ae(() => {
-    z(""), k(null), _(!1), D(""), A(null), u(null);
+    z(""), k(null), x(!1), j(""), C(null), u(null);
   }, [n]), ae(() => {
-    !t || !a || a.workspaceId !== n || a === ge.current || (ge.current = a, oe(a), z(""), _(!1));
+    !t || !a || a.workspaceId !== n || a === ge.current || (ge.current = a, oe(a), z(""), x(!1));
   }, [t, a, oe, n]), ae(() => {
-    var $;
-    C && (($ = j.current) == null || $.focus());
-  }, [C]), ae(() => {
-    if (!t || !O) return;
-    const $ = (ne) => {
+    var B;
+    E && ((B = U.current) == null || B.focus());
+  }, [E]), ae(() => {
+    if (!t || !I) return;
+    const B = (ne) => {
       var Je, ht, nt, pt;
       if (ne.defaultPrevented || ne.isComposing || ne.altKey) return;
       const ze = ne.target instanceof Element ? ne.target : null;
       if (!(ze && ze !== document.body && !((ht = (Je = Te.current) == null ? void 0 : Je.closest(".qz-app")) != null && ht.contains(ze)))) {
         if (ne.key === "/" && !ne.metaKey && !ne.ctrlKey) {
           if (ze != null && ze.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
-          ne.preventDefault(), (nt = P.current) == null || nt.focus();
+          ne.preventDefault(), (nt = $.current) == null || nt.focus();
         }
-        !ne.shiftKey && ne.key.toLowerCase() === "n" && (ne.metaKey || ne.ctrlKey) && !S && !T && (ne.preventDefault(), _(!0), A(null), (pt = j.current) == null || pt.focus());
+        !ne.shiftKey && ne.key.toLowerCase() === "n" && (ne.metaKey || ne.ctrlKey) && !R && !T && (ne.preventDefault(), x(!0), C(null), (pt = U.current) == null || pt.focus());
       }
     };
-    return document.addEventListener("keydown", $), () => document.removeEventListener("keydown", $);
-  }, [t, S, O, T]), !E) return W ? /* @__PURE__ */ l(Ee, { failure: W }) : /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading folders…" });
-  if (!O) return /* @__PURE__ */ p("div", { className: "qz-stack", children: [
+    return document.addEventListener("keydown", B), () => document.removeEventListener("keydown", B);
+  }, [t, R, I, T]), !A) return W ? /* @__PURE__ */ l(Ee, { failure: W }) : /* @__PURE__ */ l("p", { className: "qz-muted qz-loading", role: "status", children: "Loading folders…" });
+  if (!I) return /* @__PURE__ */ p("div", { className: "qz-stack", children: [
     /* @__PURE__ */ l(Ee, { failure: W }),
     /* @__PURE__ */ l(Gr, {}),
     /* @__PURE__ */ l(yn, { onSettings: o, children: "Connect a folder of Markdown files to browse and edit your notes." })
   ] });
-  const pe = O.workspace.id, V = ke.lastNote ? { workspaceId: pe, path: ke.lastNote } : null, le = V ? _t(V) : "", U = ($) => oe({ workspaceId: pe, path: $ }), re = r.folderAppearance[pe], me = re && bt(re.color), Y = ca(O.index), Ne = ($) => Q(pe, (ne) => ({
+  const pe = I.workspace.id, V = ke.lastNote ? { workspaceId: pe, path: ke.lastNote } : null, le = V ? _t(V) : "", P = (B) => oe({ workspaceId: pe, path: B }), re = r.folderAppearance[pe], me = re && bt(re.color), Y = ca(I.index), Ne = (B) => Q(pe, (ne) => ({
     ...ne,
-    expanded: ne.expanded.includes($) ? ne.expanded.filter((ze) => ze !== $) : Kr(ne.expanded, $)
-  })), qe = ($) => Q(pe, (ne) => ({
+    expanded: ne.expanded.includes(B) ? ne.expanded.filter((ze) => ze !== B) : Kr(ne.expanded, B)
+  })), qe = (B) => Q(pe, (ne) => ({
     ...ne,
-    pinned: ne.pinned.includes($) ? ne.pinned.filter((ze) => ze !== $) : [...ne.pinned, $].slice(0, ra)
-  })), et = () => Q(pe, ($) => ({
-    ...$,
-    limit: Math.min(vf, $.limit + Ot.limit)
-  })), qt = ($, ne, ze) => {
+    pinned: ne.pinned.includes(B) ? ne.pinned.filter((ze) => ze !== B) : [...ne.pinned, B].slice(0, ra)
+  })), et = () => Q(pe, (B) => ({
+    ...B,
+    limit: Math.min(vf, B.limit + Ot.limit)
+  })), qt = (B, ne, ze) => {
     const Je = { workspaceId: pe, path: ne.path };
-    x({ key: _t(Je), message: _c(ne, ze) }), Q(pe, (ht) => ({ ...ht, pinned: ht.pinned.map((nt) => nt === $ ? ne.path : nt) })), oe(Je), ee();
+    _({ key: _t(Je), message: _c(ne, ze) }), Q(pe, (ht) => ({ ...ht, pinned: ht.pinned.map((nt) => nt === B ? ne.path : nt) })), oe(Je), ee();
   }, tt = async () => {
     if (!(q != null && q.hash) || q.undoing) return;
-    const $ = q, ne = q.hash;
-    N({ ...$, undoing: !0, failure: void 0 });
+    const B = q, ne = q.hash;
+    N({ ...B, undoing: !0, failure: void 0 });
     try {
-      await Me(da(e, $.workspaceId, $.path, ne, null)), N(null), F(null);
-      const ze = { workspaceId: $.workspaceId, path: $.path };
-      x({ key: _t(ze), message: "Note restored." }), se.current === $.workspaceId && oe(ze), ee();
+      await Me(da(e, B.workspaceId, B.path, ne, null)), N(null), F(null);
+      const ze = { workspaceId: B.workspaceId, path: B.path };
+      _({ key: _t(ze), message: "Note restored." }), se.current === B.workspaceId && oe(ze), ee();
     } catch (ze) {
-      N({ ...$, undoing: !1, failure: Se(ze) });
+      N({ ...B, undoing: !1, failure: Se(ze) });
     }
   }, Dt = async () => {
-    const $ = L.trim(), ne = $ && (/\.md$/i.test($) ? `${$.slice(0, -3)}.md` : `${$.replace(/\.+$/, "")}.md`);
-    if (!(!ne || B.current || T)) {
-      B.current = !0, y(!0), A(null);
+    const B = O.trim(), ne = B && (/\.md$/i.test(B) ? `${B.slice(0, -3)}.md` : `${B.replace(/\.+$/, "")}.md`);
+    if (!(!ne || L.current || T)) {
+      L.current = !0, y(!0), C(null);
       try {
         const ze = await Me(ko(e, pe, ne));
-        se.current === pe && (D(""), _(!1), F(null), (ve.current[pe] ?? Ot).lastNote === ke.lastNote && oe({ workspaceId: pe, path: ze.path }, !0)), ee();
+        se.current === pe && (j(""), x(!1), F(null), (ve.current[pe] ?? Ot).lastNote === ke.lastNote && oe({ workspaceId: pe, path: ze.path }, !0)), ee();
       } catch (ze) {
-        se.current === pe && A(Se(ze));
+        se.current === pe && C(Se(ze));
       } finally {
-        B.current = !1, y(!1);
+        L.current = !1, y(!1);
       }
     }
   };
@@ -12849,20 +12851,20 @@ function kf({ api: e, active: t, workspaceId: n, request: a, preferences: r, onP
     /* @__PURE__ */ p("div", { className: "qz-view-heading", children: [
       /* @__PURE__ */ l(Gr, {}),
       /* @__PURE__ */ p("div", { className: "qz-actions", children: [
-        /* @__PURE__ */ l(bi, { workspace: O.workspace, variant: "quiet", onAsk: () => s(O.workspace, (V == null ? void 0 : V.path) ?? null) }),
+        /* @__PURE__ */ l(bi, { workspace: I.workspace, variant: "quiet", onAsk: () => s(I.workspace, (V == null ? void 0 : V.path) ?? null) }),
         /* @__PURE__ */ p(
           "button",
           {
             type: "button",
             className: "qz-button",
             "data-variant": "primary",
-            "aria-expanded": C,
+            "aria-expanded": E,
             "aria-keyshortcuts": "Meta+N Control+N",
             title: "New note (Cmd/Ctrl+N)",
             onClick: () => {
-              _(($) => !$), A(null);
+              x((B) => !B), C(null);
             },
-            disabled: S || !!T,
+            disabled: R || !!T,
             children: [
               /* @__PURE__ */ l(te, { name: "plus" }),
               "New note"
@@ -12894,31 +12896,31 @@ function kf({ api: e, active: t, workspaceId: n, request: a, preferences: r, onP
       ),
       /* @__PURE__ */ l(Ee, { failure: q.failure ?? null })
     ] }),
-    C && /* @__PURE__ */ p("form", { className: "qz-note-create qz-panel-surface", onSubmit: ($) => {
-      $.preventDefault(), Dt();
+    E && /* @__PURE__ */ p("form", { className: "qz-note-create qz-panel-surface", onSubmit: (B) => {
+      B.preventDefault(), Dt();
     }, children: [
       /* @__PURE__ */ p("label", { className: "qz-field", children: [
         "Note path",
         /* @__PURE__ */ l(
           "input",
           {
-            ref: j,
+            ref: U,
             className: "qz-input",
-            value: L,
+            value: O,
             placeholder: "folder/note-name",
             "aria-describedby": "qz-note-path-hint",
-            disabled: S,
-            onChange: ($) => D($.target.value),
+            disabled: R,
+            onChange: (B) => j(B.target.value),
             required: !0
           }
         )
       ] }),
       /* @__PURE__ */ p("div", { className: "qz-actions", children: [
-        /* @__PURE__ */ l("button", { type: "submit", className: "qz-button", "data-variant": "primary", disabled: !L.trim() || S || !!T, children: "Create note" }),
-        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: S, onClick: () => _(!1), children: "Cancel" })
+        /* @__PURE__ */ l("button", { type: "submit", className: "qz-button", "data-variant": "primary", disabled: !O.trim() || R || !!T, children: "Create note" }),
+        /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: R, onClick: () => x(!1), children: "Cancel" })
       ] }),
       /* @__PURE__ */ l("p", { id: "qz-note-path-hint", className: "qz-muted qz-note-message", children: "Folders are created as needed, and .md is added if you leave it off." }),
-      /* @__PURE__ */ l(Ee, { failure: I })
+      /* @__PURE__ */ l(Ee, { failure: D })
     ] }),
     /* @__PURE__ */ p("div", { className: "qz-notes-layout", "data-note-open": V ? "" : void 0, children: [
       V && /* @__PURE__ */ p(
@@ -12927,7 +12929,7 @@ function kf({ api: e, active: t, workspaceId: n, request: a, preferences: r, onP
           type: "button",
           className: "qz-button qz-notes-back",
           "data-variant": "quiet",
-          onClick: () => Q(pe, ($) => ({ ...$, lastNote: null })),
+          onClick: () => Q(pe, (B) => ({ ...B, lastNote: null })),
           children: [
             /* @__PURE__ */ l(te, { name: "back" }),
             "All notes"
@@ -12938,40 +12940,40 @@ function kf({ api: e, active: t, workspaceId: n, request: a, preferences: r, onP
         /* @__PURE__ */ p("h3", { className: "qz-note-browser-heading", children: [
           me && /* @__PURE__ */ l("span", { className: "qz-folder-dot", "aria-hidden": "true", style: { backgroundColor: me } }),
           /* @__PURE__ */ l("span", { className: "qz-note-browser-icon", "aria-hidden": "true", style: { color: me }, children: (re == null ? void 0 : re.emoji) || /* @__PURE__ */ l(te, { name: "folder" }) }),
-          O.workspace.name
+          I.workspace.name
         ] }),
         /* @__PURE__ */ p("label", { className: "qz-field", children: [
           "Search notes",
           /* @__PURE__ */ l(
             "input",
             {
-              ref: P,
+              ref: $,
               type: "search",
               className: "qz-input",
               value: g,
               placeholder: "Title or path (press / to focus)",
               "aria-keyshortcuts": "/",
-              onChange: ($) => z($.target.value)
+              onChange: (B) => z(B.target.value)
             }
           )
         ] }),
         (Ze.length > 0 || b) && /* @__PURE__ */ p("div", { className: "qz-note-tag-filter", children: [
           /* @__PURE__ */ p("label", { className: "qz-field", children: [
             "Filter by tag",
-            /* @__PURE__ */ p("select", { className: "qz-input", value: b ?? "", onChange: ($) => k($.target.value || null), children: [
+            /* @__PURE__ */ p("select", { className: "qz-input", value: b ?? "", onChange: (B) => k(B.target.value || null), children: [
               /* @__PURE__ */ l("option", { value: "", children: "All tags" }),
               b && !Oe.has(b) && /* @__PURE__ */ p("option", { value: b, children: [
                 "#",
                 b,
                 " (0)"
               ] }),
-              Ze.map(($) => /* @__PURE__ */ p("option", { value: $, children: [
+              Ze.map((B) => /* @__PURE__ */ p("option", { value: B, children: [
                 "#",
-                $,
+                B,
                 " (",
-                Oe.get($),
+                Oe.get(B),
                 ")"
-              ] }, $))
+              ] }, B))
             ] })
           ] }),
           b && /* @__PURE__ */ l(
@@ -12988,10 +12990,10 @@ function kf({ api: e, active: t, workspaceId: n, request: a, preferences: r, onP
           )
         ] }),
         H === null && !W && /* @__PURE__ */ l("p", { role: "status", className: "qz-muted qz-loading", children: "Loading notes…" }),
-        H !== null && $e.length === 0 && /* @__PURE__ */ l("p", { className: "qz-muted", children: We ? "No notes match your search." : O.index.state === "scanning" ? "Indexing notes…" : "No notes in this folder yet." }),
+        H !== null && $e.length === 0 && /* @__PURE__ */ l("p", { className: "qz-muted", children: We ? "No notes match your search." : I.index.state === "scanning" ? "Indexing notes…" : "No notes in this folder yet." }),
         J.length > 0 && /* @__PURE__ */ p("section", { className: "qz-note-pins", "aria-labelledby": "qz-pinned-notes", children: [
           /* @__PURE__ */ l("h4", { id: "qz-pinned-notes", children: "Pinned notes" }),
-          /* @__PURE__ */ l("ul", { className: "qz-note-tree", children: J.map(($) => /* @__PURE__ */ l(Fs, { note: $, icon: "pin", selected: V == null ? void 0 : V.path, onOpen: U }, $.path)) })
+          /* @__PURE__ */ l("ul", { className: "qz-note-tree", children: J.map((B) => /* @__PURE__ */ l(Fs, { note: B, icon: "pin", selected: V == null ? void 0 : V.path, onOpen: P }, B.path)) })
         ] }),
         X.length > 0 && /* @__PURE__ */ l(
           Is,
@@ -13001,7 +13003,7 @@ function kf({ api: e, active: t, workspaceId: n, request: a, preferences: r, onP
             selected: V == null ? void 0 : V.path,
             searching: We,
             expanded: He,
-            onOpen: U,
+            onOpen: P,
             onToggle: Ne
           },
           We ? "search" : "browse"
@@ -13030,34 +13032,34 @@ function kf({ api: e, active: t, workspaceId: n, request: a, preferences: r, onP
           active: t,
           location: V,
           edits: fe.get(le),
-          onDraft: ($, ne) => we(le, $, ne),
-          onLoaded: ($) => Re(le, $),
+          onDraft: (B, ne) => we(le, B, ne),
+          onLoaded: (B) => Re(le, B),
           onSave: () => {
             T || Ae(V);
           },
           writeBlocked: !!T,
           notes: H ?? Wn,
           tagCounts: Oe,
-          columns: O.workspace.columns,
-          onOpen: U,
-          onTag: ($) => k($),
+          columns: I.workspace.columns,
+          onOpen: P,
+          onTag: (B) => k(B),
           onWritten: ee,
           initialNotice: (w == null ? void 0 : w.key) === le ? w.message : void 0,
-          onMoved: ($, ne) => qt(V.path, $, ne),
-          historyOn: O.workspace.keepHistory !== !1,
-          onDeleted: ($) => {
-            $ && (N({ workspaceId: pe, path: V.path, hash: $.hash }), F(le)), u(null), x(null), Q(pe, (ne) => ({ ...ne, lastNote: null, pinned: ne.pinned.filter((ze) => ze !== V.path) })), ee();
+          onMoved: (B, ne) => qt(V.path, B, ne),
+          historyOn: I.workspace.keepHistory !== !1,
+          onDeleted: (B) => {
+            B && (N({ workspaceId: pe, path: V.path, hash: B.hash }), F(le)), u(null), _(null), Q(pe, (ne) => ({ ...ne, lastNote: null, pinned: ne.pinned.filter((ze) => ze !== V.path) })), ee();
           },
           loadBacklinks: t && ue,
-          indexRevision: O.index.indexedAt,
+          indexRevision: I.index.indexedAt,
           view: h === le ? "raw" : f ?? r.noteView,
           focusEditor: h === le,
           width: r.noteWidth,
           pinned: ie.has(V.path),
           pinLimitReached: ke.pinned.length >= ra,
           onPin: () => qe(V.path),
-          onViewChange: ($) => {
-            u(null), m($);
+          onViewChange: (B) => {
+            u(null), m(B);
           },
           onWidthChange: () => i({ noteWidth: r.noteWidth === "full" ? he.current : "full" })
         },
@@ -13139,40 +13141,40 @@ function wf(e) {
     if (a.getBoundingClientRect().bottom > n + 1) return Number(a.dataset.blockStart) || 0;
   return 0;
 }
-function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i, onSave: o, writeBlocked: s, notes: c, tagCounts: d, columns: h, onOpen: u, onTag: f, onMoved: m, onDeleted: g, historyOn: z, onWritten: b, initialNotice: k, loadBacklinks: w, indexRevision: x, view: q, focusEditor: N, width: v, pinned: F, pinLimitReached: M, onPin: C, onViewChange: _, onWidthChange: L }) {
-  const { workspaceId: D, path: I } = n, { draft: A, saved: S, saving: y } = a ?? {}, [B, E] = R(null), O = q === "rendered", [H, W] = R(k ?? ""), [ee, ue] = R(null), [fe, we] = R(!1), [Re, Ae] = R(!1), [Pe, Te] = R(!1), [j, P] = R(null), [ge, ve] = R(null), [se, he] = R(null), [ke, Be] = R(!1), [ie, He] = R(!1), [Ce, be] = R(!1), [$e, Oe] = R(!1), [Ze, We] = R(null), [J, X] = R(null), [de, T] = R(!1), Q = Z(!1), oe = Z(null), pe = Z(null), V = Z(null), le = Z(null), U = Z(null), re = Z(null), me = !!A, Y = A ?? S ?? B, Ne = Y == null ? void 0 : Y.text, qe = fe || Re || s || (Y == null ? void 0 : Y.lineEnding) === "mixed", et = s ? "Quartizo can’t write to this folder right now." : (Y == null ? void 0 : Y.lineEnding) === "mixed" ? "This note has mixed line endings and opens read-only." : fe || Re ? "Loading the note…" : null, qt = se && Ne !== void 0 ? mc(se, Ne) : "", tt = (se == null ? void 0 : se.original) ?? Ne, Dt = !qe && !se, Ie = je(() => Ep(c), [c]), $ = je(
-    () => O && tt !== void 0 ? Dp(tt, Ie, { editable: !qe }) : [],
-    [O, tt, Ie, qe]
+function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i, onSave: o, writeBlocked: s, notes: c, tagCounts: d, columns: h, onOpen: u, onTag: f, onMoved: m, onDeleted: g, historyOn: z, onWritten: b, initialNotice: k, loadBacklinks: w, indexRevision: _, view: q, focusEditor: N, width: v, pinned: F, pinLimitReached: M, onPin: E, onViewChange: x, onWidthChange: O }) {
+  const { workspaceId: j, path: D } = n, { draft: C, saved: R, saving: y } = a ?? {}, [L, A] = S(null), I = q === "rendered", [H, W] = S(k ?? ""), [ee, ue] = S(null), [fe, we] = S(!1), [Re, Ae] = S(!1), [Pe, Te] = S(!1), [U, $] = S(null), [ge, ve] = S(null), [se, he] = S(null), [ke, Be] = S(!1), [ie, He] = S(!1), [Ce, be] = S(!1), [$e, Oe] = S(!1), [Ze, We] = S(null), [J, X] = S(null), [de, T] = S(!1), Q = Z(!1), oe = Z(null), pe = Z(null), V = Z(null), le = Z(null), P = Z(null), re = Z(null), me = !!C, Y = C ?? R ?? L, Ne = Y == null ? void 0 : Y.text, qe = fe || Re || s || (Y == null ? void 0 : Y.lineEnding) === "mixed", et = s ? "Quartizo can’t write to this folder right now." : (Y == null ? void 0 : Y.lineEnding) === "mixed" ? "This note has mixed line endings and opens read-only." : fe || Re ? "Loading the note…" : null, qt = se && Ne !== void 0 ? mc(se, Ne) : "", tt = (se == null ? void 0 : se.original) ?? Ne, Dt = !qe && !se, Ie = je(() => Ep(c), [c]), B = je(
+    () => I && tt !== void 0 ? Dp(tt, Ie, { editable: !qe }) : [],
+    [I, tt, Ie, qe]
   ), ne = Hr({ notes: c, tagCounts: d, resolve: Ie, enabled: !qe }), ze = Hr({ notes: c, tagCounts: d, resolve: Ie, enabled: !qe }), Je = `qz-note-column qz-note-column-${v}`, ht = `Up to ${ra} notes can be pinned per folder. Unpin one first.`;
   At(() => {
     var ye;
-    const K = U.current;
+    const K = P.current;
     if (!K) return;
-    U.current = null;
+    P.current = null;
     const ce = ((ye = V.current) == null ? void 0 : ye.querySelector(K)) ?? V.current;
     ce == null || ce.focus({ preventScroll: !0 });
-  }, [$]), At(() => {
+  }, [B]), At(() => {
     var ce, ye;
     const K = re.current;
     if (!(!K || !Y)) {
-      if (K.target === "raw" && !O && le.current)
+      if (K.target === "raw" && !I && le.current)
         re.current = null, Rc(le.current, K.line);
-      else if (K.target === "rendered" && O && V.current && $.length) {
+      else if (K.target === "rendered" && I && V.current && B.length) {
         re.current = null;
-        const Ye = $[qc($, K.line)];
+        const Ye = B[qc(B, K.line)];
         (Ye == null ? void 0 : Ye.start) !== void 0 && ((ye = (ce = V.current.querySelector(`[data-block-start="${Ye.start}"]`)) == null ? void 0 : ce.scrollIntoView) == null || ye.call(ce, { block: "start" }));
       }
     }
-  }, [$, Y, O]), ae(() => {
+  }, [B, Y, I]), ae(() => {
     const K = t && !Q.current;
     if (Q.current = t, !t || me || y) return;
-    if (S && !K && B) {
-      E(S), i(S);
+    if (R && !K && L) {
+      A(R), i(R);
       return;
     }
     let ce = !1;
-    return we(!0), ue(null), Me(Gn(e, D, I)).then((ye) => {
-      ce || (E(Qn(ye)), i(S), (Y == null ? void 0 : Y.source.hash) !== ye.hash && he(null));
+    return we(!0), ue(null), Me(Gn(e, j, D)).then((ye) => {
+      ce || (A(Qn(ye)), i(R), (Y == null ? void 0 : Y.source.hash) !== ye.hash && he(null));
     }).catch((ye) => {
       ce || ue(Se(ye));
     }).finally(() => {
@@ -13180,26 +13182,26 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
     }), () => {
       ce = !0, we(!1);
     };
-  }, [t, e, me, I, y, D]), ae(() => {
-    if (!w || x == null) return;
+  }, [t, e, me, D, y, j]), ae(() => {
+    if (!w || _ == null) return;
     let K = !1;
-    return Me(zo(e, D, I)).then((ce) => {
-      K || (P(ce), ve(null));
+    return Me(zo(e, j, D)).then((ce) => {
+      K || ($(ce), ve(null));
     }).catch((ce) => {
-      K || (P(null), ve(Se(ce)));
+      K || ($(null), ve(Se(ce)));
     }), () => {
       K = !0;
     };
-  }, [e, x, w, I, D]);
+  }, [e, _, w, D, j]);
   const nt = async (K = !1, ce = "Note reloaded.") => {
     if (!(fe || y || Re)) {
-      if (A && !K) {
+      if (C && !K) {
         Te(!0);
         return;
       }
       Te(!1), Ae(!0), ue(null), W("");
       try {
-        E(Qn(await Me(Gn(e, D, I)))), r(null, A ?? null), i(S), he(null), T(!1), W(ce);
+        A(Qn(await Me(Gn(e, j, D)))), r(null, C ?? null), i(R), he(null), T(!1), W(ce);
       } catch (ye) {
         ue(Se(ye));
       } finally {
@@ -13213,17 +13215,17 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
     const ye = gc(Y.text, K, ce);
     ye && he(ye);
   }, Tt = (K, ce = !0) => {
-    se && (K ? pt(se.original) : qe || o(), ce && (U.current = `[data-edit-start="${se.start}"]`), he(null));
+    se && (K ? pt(se.original) : qe || o(), ce && (P.current = `[data-edit-start="${se.start}"]`), he(null));
   }, wa = (K) => {
     if (K !== q) {
-      const ce = O ? wf(V.current) : le.current ? Ec(le.current) : 0;
+      const ce = I ? wf(V.current) : le.current ? Ec(le.current) : 0;
       re.current = ce > 0 ? { line: ce, target: K } : null;
     }
-    se ? Tt(!1, !1) : qe || o(), K === "rendered" && X(null), _(K);
+    se ? Tt(!1, !1) : qe || o(), K === "rendered" && X(null), x(K);
   }, xa = () => {
     if (!Y) return;
-    const K = le.current, ce = K && !O ? K.value.slice(K.selectionStart, K.selectionEnd) : "";
-    O && wa("raw"), X((ye) => ({ token: ((ye == null ? void 0 : ye.token) ?? 0) + 1, initial: ye ? ye.initial : ce.includes(`
+    const K = le.current, ce = K && !I ? K.value.slice(K.selectionStart, K.selectionEnd) : "";
+    I && wa("raw"), X((ye) => ({ token: ((ye == null ? void 0 : ye.token) ?? 0) + 1, initial: ye ? ye.initial : ce.includes(`
 `) ? "" : ce }));
   }, Os = (K) => {
     b(), K ? (Be(!1), X(null), g()) : nt(!0, "Version restored.");
@@ -13232,7 +13234,7 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
     const K = Y.source.hash;
     Oe(!0), We(null);
     try {
-      const ce = await Me(Fo(e, D, I, K));
+      const ce = await Me(Fo(e, j, D, K));
       be(!1), Be(!1), X(null), b(), g({ hash: ce.restorable ? K : null });
     } catch (ce) {
       const ye = Se(ce);
@@ -13240,7 +13242,7 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
     } finally {
       Oe(!1);
     }
-  }, Mt = A ? "Save or discard your changes first" : et;
+  }, Mt = C ? "Save or discard your changes first" : et;
   return /* @__PURE__ */ p("section", { className: "qz-note-editor qz-panel-surface", "aria-label": "Note editor", onKeyDown: (K) => {
     if (!(K.defaultPrevented || K.nativeEvent.isComposing || K.altKey || K.shiftKey) && (K.metaKey || K.ctrlKey) && K.key.toLowerCase() === "f") {
       if (K.target instanceof Element && K.target.closest("dialog,[role=dialog],[role=alertdialog],.qz-note-history")) return;
@@ -13249,7 +13251,7 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
   }, children: [
     /* @__PURE__ */ p("div", { className: "qz-toolbar qz-note-toolbar", children: [
       /* @__PURE__ */ p("div", { className: "qz-note-toolbar-file", children: [
-        /* @__PURE__ */ l("code", { className: "qz-mono qz-path", title: I, children: I }),
+        /* @__PURE__ */ l("code", { className: "qz-mono qz-path", title: D, children: D }),
         /* @__PURE__ */ l(
           "button",
           {
@@ -13262,13 +13264,13 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
             "aria-describedby": !F && M ? "qz-pin-limit" : void 0,
             title: F ? "Unpin note" : M ? ht : "Pin note",
             onClick: () => {
-              (F || !M) && C();
+              (F || !M) && E();
             },
             children: /* @__PURE__ */ l(te, { name: "pin" })
           }
         ),
         !F && M && /* @__PURE__ */ l("span", { id: "qz-pin-limit", className: "qz-muted qz-note-message", role: "status", children: ht }),
-        /* @__PURE__ */ l("span", { className: "qz-muted qz-note-message qz-note-save-status", role: "status", children: y ? "Saving note…" : A ? "Unsaved changes" : H || (a != null && a.didSave ? "Note saved." : "") })
+        /* @__PURE__ */ l("span", { className: "qz-muted qz-note-message qz-note-save-status", role: "status", children: y ? "Saving note…" : C ? "Unsaved changes" : H || (a != null && a.didSave ? "Note saved." : "") })
       ] }),
       /* @__PURE__ */ p("div", { className: "qz-actions", role: "group", "aria-label": "Reading options", children: [
         /* @__PURE__ */ l(
@@ -13289,7 +13291,7 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
             "data-variant": "quiet",
             "aria-pressed": v === "full",
             title: v === "full" ? "Full width is on. Click to return to reading width" : "Use the full width of the page",
-            onClick: L,
+            onClick: O,
             children: "Full width"
           }
         )
@@ -13373,7 +13375,7 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
             type: "button",
             className: "qz-button",
             "data-variant": "primary",
-            disabled: !A || A.conflict || qe,
+            disabled: !C || C.conflict || qe,
             onClick: () => {
               se ? Tt(!1) : o();
             },
@@ -13382,7 +13384,7 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
         )
       ] })
     ] }),
-    Pe && A && /* @__PURE__ */ p(ot, { label: "Replace unsaved draft", onCancel: () => Te(!1), children: [
+    Pe && C && /* @__PURE__ */ p(ot, { label: "Replace unsaved draft", onCancel: () => Te(!1), children: [
       /* @__PURE__ */ l("p", { children: "Replace your unsaved draft with the version on disk?" }),
       /* @__PURE__ */ p("div", { className: "qz-actions", children: [
         /* @__PURE__ */ l("button", { type: "button", className: "qz-button qz-destructive", onClick: () => void nt(!0), children: "Replace draft" }),
@@ -13392,7 +13394,7 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
     Ce && Y && /* @__PURE__ */ p(ot, { label: "Delete note", onCancel: () => be(!1), children: [
       /* @__PURE__ */ p("p", { children: [
         "Delete ",
-        /* @__PURE__ */ l("code", { className: "qz-mono", children: I }),
+        /* @__PURE__ */ l("code", { className: "qz-mono", children: D }),
         "? ",
         z ? qf(Y.text) ? "This note is too large for note history (over 1 MiB), so this can’t be undone." : "You can undo it right after." : "Note history is off for this folder, so this can’t be undone."
       ] }),
@@ -13406,8 +13408,8 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
       Fp,
       {
         api: e,
-        workspaceId: D,
-        path: I,
+        workspaceId: j,
+        path: D,
         hash: Y.source.hash,
         onClose: () => He(!1),
         onMoved: (K, ce) => {
@@ -13417,17 +13419,17 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
     ),
     /* @__PURE__ */ l(Ee, { failure: ee ?? (a == null ? void 0 : a.failure) ?? null }),
     fe && !Y && /* @__PURE__ */ l("p", { className: "qz-muted", role: "status", children: "Loading note…" }),
-    (A == null ? void 0 : A.conflict) && /* @__PURE__ */ l("div", { className: "qz-notice", role: "alert", children: "The note changed on disk. Your draft is still here. Copy or review your changes before reloading from disk." }),
-    de && !(A != null && A.conflict) && /* @__PURE__ */ l("div", { className: "qz-notice", role: "alert", children: "The note changed on disk. Reload from disk, then try again." }),
+    (C == null ? void 0 : C.conflict) && /* @__PURE__ */ l("div", { className: "qz-notice", role: "alert", children: "The note changed on disk. Your draft is still here. Copy or review your changes before reloading from disk." }),
+    de && !(C != null && C.conflict) && /* @__PURE__ */ l("div", { className: "qz-notice", role: "alert", children: "The note changed on disk. Reload from disk, then try again." }),
     (Y == null ? void 0 : Y.lineEnding) === "mixed" && /* @__PURE__ */ l("div", { className: "qz-notice", role: "note", children: "This note has mixed line endings and opens read-only to preserve them." }),
     /* @__PURE__ */ p("div", { className: "qz-note-split", "data-side": ke && Y ? "" : void 0, children: [
       /* @__PURE__ */ p("div", { className: "qz-note-main", children: [
-        Y && O && /* @__PURE__ */ l("div", { className: Je, children: /* @__PURE__ */ l(
+        Y && I && /* @__PURE__ */ l("div", { className: Je, children: /* @__PURE__ */ l(
           Hp,
           {
             api: e,
-            workspaceId: D,
-            path: I,
+            workspaceId: j,
+            path: D,
             hash: Y.source.hash,
             locked: me || !!se,
             writeProblem: et,
@@ -13438,7 +13440,7 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
             }
           }
         ) }),
-        Y && (O ? /* @__PURE__ */ p(
+        Y && (I ? /* @__PURE__ */ p(
           "div",
           {
             ref: V,
@@ -13460,12 +13462,12 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
                 se && xe >= se.end && (xe += qt.split(`
 `).length - (se.end - se.start));
                 const at = pc(Y.text, xe, yt.checked);
-                at !== Y.text && (U.current = `input[data-note-task-line="${xe}"]`, he(null), pt(at), o());
+                at !== Y.text && (P.current = `input[data-note-task-line="${xe}"]`, he(null), pt(at), o());
               }
             },
             children: [
-              !$.length && /* @__PURE__ */ l("p", { className: "qz-muted", children: "No content yet." }),
-              $.map(({ html: K, start: ce, end: ye }, Ye) => {
+              !B.length && /* @__PURE__ */ l("p", { className: "qz-muted", children: "No content yet." }),
+              B.map(({ html: K, start: ce, end: ye }, Ye) => {
                 if (se && ce === se.start)
                   return /* @__PURE__ */ p("div", { className: "qz-note-block-editor", "data-block-start": ce, onBlur: (xe) => {
                     const at = xe.relatedTarget;
@@ -13587,13 +13589,13 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
           ] }),
           ne.popup && /* @__PURE__ */ l(Ur, { ...ne.popup })
         ] })),
-        Y && (ge || !!(j != null && j.notes.length)) && /* @__PURE__ */ p("section", { className: "qz-note-backlinks", "aria-label": "Backlinks", children: [
+        Y && (ge || !!(U != null && U.notes.length)) && /* @__PURE__ */ p("section", { className: "qz-note-backlinks", "aria-label": "Backlinks", children: [
           /* @__PURE__ */ l("h3", { children: "Backlinks" }),
           /* @__PURE__ */ l(Ee, { failure: ge }),
-          j && /* @__PURE__ */ l("ul", { children: j.notes.map((K) => /* @__PURE__ */ l("li", { children: /* @__PURE__ */ l("button", { type: "button", className: "qz-wikilink", title: K.path, onClick: () => u(K.path), children: K.title }) }, K.path)) }),
-          (j == null ? void 0 : j.truncated) && /* @__PURE__ */ p("p", { className: "qz-muted", children: [
+          U && /* @__PURE__ */ l("ul", { children: U.notes.map((K) => /* @__PURE__ */ l("li", { children: /* @__PURE__ */ l("button", { type: "button", className: "qz-wikilink", title: K.path, onClick: () => u(K.path), children: K.title }) }, K.path)) }),
+          (U == null ? void 0 : U.truncated) && /* @__PURE__ */ p("p", { className: "qz-muted", children: [
             "Only the first ",
-            j.notes.length,
+            U.notes.length,
             " backlinks are shown."
           ] })
         ] })
@@ -13602,8 +13604,8 @@ function xf({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: i,
         Ic,
         {
           api: e,
-          workspaceId: D,
-          path: I,
+          workspaceId: j,
+          path: D,
           currentContent: Ei(Y),
           currentHash: Y.source.hash,
           hasDraft: me,
@@ -13676,18 +13678,18 @@ function Ef(e, t) {
   return (Math.max(h, u) + 0.05) / (Math.min(h, u) + 0.05);
 }
 function an({ label: e, value: t, onChange: n, disabled: a, allowAccent: r = !0, checkContrast: i = !1 }) {
-  const o = rn(), s = t !== "theme" && t !== "accent", [c, d] = R(s ? t : ""), [h, u] = R(null), f = Z(null);
+  const o = rn(), s = t !== "theme" && t !== "accent", [c, d] = S(s ? t : ""), [h, u] = S(null), f = Z(null);
   ae(() => d(s ? t : ""), [t, s]), ae(() => {
     const z = f.current;
     if (!z || t === "theme" || a) return;
     const b = () => {
-      const x = getComputedStyle(z);
-      u(Ef(x.color, x.backgroundColor));
+      const _ = getComputedStyle(z);
+      u(Ef(_.color, _.backgroundColor));
     };
     b();
     const k = new MutationObserver(b);
-    for (let x = z.parentElement; x; x = x.parentElement)
-      k.observe(x, { attributes: !0, attributeFilter: ["class", "style", "data-theme", "data-color-scheme"] });
+    for (let _ = z.parentElement; _; _ = _.parentElement)
+      k.observe(_, { attributes: !0, attributeFilter: ["class", "style", "data-theme", "data-color-scheme"] });
     const w = matchMedia("(prefers-color-scheme: dark)");
     return w.addEventListener("change", b), () => {
       k.disconnect(), w.removeEventListener("change", b);
@@ -13792,7 +13794,7 @@ function an({ label: e, value: t, onChange: n, disabled: a, allowAccent: r = !0,
   ] });
 }
 function Nn() {
-  const [e, t] = R(!1), [n, a] = R(null);
+  const [e, t] = S(!1), [n, a] = S(null);
   return { busy: e, failure: n, run: async (i) => {
     t(!0), a(null);
     try {
@@ -13829,49 +13831,49 @@ function Sf({
   onWorkspaceChange: s,
   onWorkspacesChanged: c
 }) {
-  var I;
-  const [d, h] = R(null), [u, f] = R(null), [m, g] = R(null), [z, b] = R(/* @__PURE__ */ new Set()), [k, w] = R(0), [x, q] = R(!1), [N, v] = R(null);
+  var D;
+  const [d, h] = S(null), [u, f] = S(null), [m, g] = S(null), [z, b] = S(/* @__PURE__ */ new Set()), [k, w] = S(0), [_, q] = S(!1), [N, v] = S(null);
   ae(() => {
-    var A, S;
-    N === null || !(d != null && d.some((y) => y.id === N)) || ((S = (A = document.querySelector(`.qz-settings-folder[data-workspace-id="${N}"]`)) == null ? void 0 : A.scrollIntoView) == null || S.call(A, { block: "nearest", behavior: "smooth" }), v(null));
+    var C, R;
+    N === null || !(d != null && d.some((y) => y.id === N)) || ((R = (C = document.querySelector(`.qz-settings-folder[data-workspace-id="${N}"]`)) == null ? void 0 : C.scrollIntoView) == null || R.call(C, { block: "nearest", behavior: "smooth" }), v(null));
   }, [N, d]), ae(() => {
     if (a === "saving" && q(!0), a !== "saved") return;
-    const A = setTimeout(() => q(!1), 4e3);
-    return () => clearTimeout(A);
+    const C = setTimeout(() => q(!1), 4e3);
+    return () => clearTimeout(C);
   }, [a]);
-  const F = r ?? (d === null ? u ? "folders" : null : d.length ? "defaults" : "folders"), M = (d == null ? void 0 : d.filter((A) => A.companion)) ?? [], _ = M.find((A) => A.id === o) ?? M[0], L = Z(/* @__PURE__ */ new Set());
-  _ && F === "board" && L.current.add(_.id);
-  const D = () => {
-    w((A) => A + 1), c();
+  const F = r ?? (d === null ? u ? "folders" : null : d.length ? "defaults" : "folders"), M = (d == null ? void 0 : d.filter((C) => C.companion)) ?? [], x = M.find((C) => C.id === o) ?? M[0], O = Z(/* @__PURE__ */ new Set());
+  x && F === "board" && O.current.add(x.id);
+  const j = () => {
+    w((C) => C + 1), c();
   };
   return ae(() => {
-    let A = !1;
-    return Promise.all([oi(e), qn(e)]).then(([S, y]) => {
-      A || (h(S), g(y.writeBlocked ?? null), b(/* @__PURE__ */ new Set([
-        ...S.filter((B) => B.missing).map((B) => B.id),
-        ...y.workspaces.filter(({ index: B }) => {
-          var E;
-          return typeof B.error == "object" && ((E = B.error) == null ? void 0 : E.code) === "root_missing";
-        }).map(({ workspace: B }) => B.id)
+    let C = !1;
+    return Promise.all([oi(e), qn(e)]).then(([R, y]) => {
+      C || (h(R), g(y.writeBlocked ?? null), b(/* @__PURE__ */ new Set([
+        ...R.filter((L) => L.missing).map((L) => L.id),
+        ...y.workspaces.filter(({ index: L }) => {
+          var A;
+          return typeof L.error == "object" && ((A = L.error) == null ? void 0 : A.code) === "root_missing";
+        }).map(({ workspace: L }) => L.id)
       ])), f(null));
-    }).catch((S) => !A && f(Se(S))), () => {
-      A = !0;
+    }).catch((R) => !C && f(Se(R))), () => {
+      C = !0;
     };
   }, [e, k]), /* @__PURE__ */ p("div", { className: "qz-settings", children: [
     /* @__PURE__ */ p("header", { className: "qz-settings-header", children: [
       /* @__PURE__ */ l("h2", { className: "qz-section-title", children: "Settings" }),
-      /* @__PURE__ */ l("span", { className: "qz-muted qz-settings-saved", role: "status", children: a === "saved" && !x ? "" : Rf[a] })
+      /* @__PURE__ */ l("span", { className: "qz-muted qz-settings-saved", role: "status", children: a === "saved" && !_ ? "" : Rf[a] })
     ] }),
-    /* @__PURE__ */ l("nav", { "aria-label": "Settings sections", className: "qz-settings-nav", children: Object.keys(Xr).map((A) => /* @__PURE__ */ l(
+    /* @__PURE__ */ l("nav", { "aria-label": "Settings sections", className: "qz-settings-nav", children: Object.keys(Xr).map((C) => /* @__PURE__ */ l(
       "button",
       {
         type: "button",
         className: "qz-button",
-        "aria-current": F === A ? "true" : void 0,
-        onClick: () => i(A),
-        children: Xr[A]
+        "aria-current": F === C ? "true" : void 0,
+        onClick: () => i(C),
+        children: Xr[C]
       },
-      A
+      C
     )) }),
     /* @__PURE__ */ l(Ee, { failure: u }),
     /* @__PURE__ */ l(Ee, { failure: m }),
@@ -13884,16 +13886,16 @@ function Sf({
             label: "Start on",
             value: t.startOn,
             options: { last: "Last used tab", ...Af },
-            onChange: (A) => n({ startOn: A })
+            onChange: (C) => n({ startOn: C })
           }
         ),
         /* @__PURE__ */ p("label", { className: "qz-field", children: [
           "Default workspace",
-          /* @__PURE__ */ p("select", { className: "qz-input", value: t.workspaceId && M.some((A) => A.id === t.workspaceId) ? String(t.workspaceId) : "", onChange: (A) => s(Number(A.currentTarget.value) || null), children: [
+          /* @__PURE__ */ p("select", { className: "qz-input", value: t.workspaceId && M.some((C) => C.id === t.workspaceId) ? String(t.workspaceId) : "", onChange: (C) => s(Number(C.currentTarget.value) || null), children: [
             /* @__PURE__ */ l("option", { value: "", children: "First connected folder" }),
-            M.map((A) => {
-              var S;
-              return /* @__PURE__ */ l("option", { value: A.id, children: [(S = t.folderAppearance[A.id]) == null ? void 0 : S.emoji, A.name].filter(Boolean).join(" ") }, A.id);
+            M.map((C) => {
+              var R;
+              return /* @__PURE__ */ l("option", { value: C.id, children: [(R = t.folderAppearance[C.id]) == null ? void 0 : R.emoji, C.name].filter(Boolean).join(" ") }, C.id);
             })
           ] })
         ] })
@@ -13908,7 +13910,7 @@ function Sf({
           value: t.accent,
           allowAccent: !1,
           checkContrast: !0,
-          onChange: (A) => n({ accent: A })
+          onChange: (C) => n({ accent: C })
         }
       ),
       /* @__PURE__ */ p("div", { className: "qz-stack", children: [
@@ -13920,7 +13922,7 @@ function Sf({
               type: "checkbox",
               role: "switch",
               checked: t.highContrast,
-              onChange: (A) => n({ highContrast: A.currentTarget.checked })
+              onChange: (C) => n({ highContrast: C.currentTarget.checked })
             }
           ),
           "High contrast"
@@ -13933,7 +13935,7 @@ function Sf({
               type: "checkbox",
               role: "switch",
               checked: t.largerInterfaceText,
-              onChange: (A) => n({ largerInterfaceText: A.currentTarget.checked })
+              onChange: (C) => n({ largerInterfaceText: C.currentTarget.checked })
             }
           ),
           "Larger interface text"
@@ -13944,63 +13946,63 @@ function Sf({
             label: "Motion",
             value: t.motion,
             options: { system: "Follow system", reduced: "Reduce motion" },
-            onChange: (A) => n({ motion: A })
+            onChange: (C) => n({ motion: C })
           }
         )
       ] })
     ] }) }),
     F === "notes" && /* @__PURE__ */ l(Tf, { preferences: t, onPreferencesChange: n }),
     /* @__PURE__ */ p("div", { className: "qz-stack", hidden: F !== "board", children: [
-      /* @__PURE__ */ l(Ct, { title: "Board view", children: /* @__PURE__ */ l(Ci, { preferences: t, onPreferencesChange: n, workspace: _ }) }),
+      /* @__PURE__ */ l(Ct, { title: "Board view", children: /* @__PURE__ */ l(Ci, { preferences: t, onPreferencesChange: n, workspace: x }) }),
       /* @__PURE__ */ p(Ct, { title: "Board columns", children: [
-        /* @__PURE__ */ l("p", { className: "qz-muted", children: _ ? /* @__PURE__ */ p(Fe, { children: [
+        /* @__PURE__ */ l("p", { className: "qz-muted", children: x ? /* @__PURE__ */ p(Fe, { children: [
           "Columns for ",
-          /* @__PURE__ */ l("strong", { children: _.name }),
+          /* @__PURE__ */ l("strong", { children: x.name }),
           ". Choose another folder with the Workspace picker. Use Save columns to apply your changes."
         ] }) : "Connect a folder to customize its board columns." }),
         !M.length && /* @__PURE__ */ l("button", { className: "qz-button", type: "button", onClick: () => i("folders"), children: "Manage folders" }),
-        M.filter((A) => A === _ || L.current.has(A.id)).map((A) => /* @__PURE__ */ l(
+        M.filter((C) => C === x || O.current.has(C.id)).map((C) => /* @__PURE__ */ l(
           "section",
           {
-            "aria-label": A.name,
+            "aria-label": C.name,
             className: "qz-settings-board-folder",
-            hidden: A !== _,
+            hidden: C !== x,
             children: /* @__PURE__ */ l(
               Ff,
               {
                 api: e,
-                workspace: A,
-                onSaved: (S) => {
-                  h((y) => (y == null ? void 0 : y.map((B) => B.id === S.id ? { ...B, ...S } : B)) ?? null), c();
+                workspace: C,
+                onSaved: (R) => {
+                  h((y) => (y == null ? void 0 : y.map((L) => L.id === R.id ? { ...L, ...R } : L)) ?? null), c();
                 }
               }
             )
           },
-          A.id
+          C.id
         ))
       ] })
     ] }),
-    F === "agents" && /* @__PURE__ */ l(Ct, { title: "Bots & agents", children: /* @__PURE__ */ l(If, { defaultFolder: ((I = M.find((A) => A.id === t.workspaceId) ?? M[0]) == null ? void 0 : I.name) ?? null }) }),
+    F === "agents" && /* @__PURE__ */ l(Ct, { title: "Bots & agents", children: /* @__PURE__ */ l(If, { defaultFolder: ((D = M.find((C) => C.id === t.workspaceId) ?? M[0]) == null ? void 0 : D.name) ?? null }) }),
     F === "folders" && /* @__PURE__ */ p("div", { className: "qz-settings-grid", "data-empty": (d == null ? void 0 : d.length) === 0 || void 0, children: [
       (d == null ? void 0 : d.length) !== 0 && /* @__PURE__ */ p("section", { className: "qz-settings-folders", "aria-labelledby": "qz-settings-folders", children: [
         /* @__PURE__ */ l("div", { className: "qz-settings-heading", children: /* @__PURE__ */ l("h3", { id: "qz-settings-folders", children: "Connected folders" }) }),
         !d && !u && /* @__PURE__ */ l("p", { className: "qz-muted", role: "status", children: "Loading folders…" }),
-        d == null ? void 0 : d.map((A) => /* @__PURE__ */ l(
+        d == null ? void 0 : d.map((C) => /* @__PURE__ */ l(
           Mf,
           {
             api: e,
-            workspace: A,
+            workspace: C,
             writeBlocked: m,
-            missing: z.has(A.id),
-            onChanged: D,
+            missing: z.has(C.id),
+            onChanged: j,
             preferences: t,
             onPreferencesChange: n
           },
-          A.id
+          C.id
         ))
       ] }),
-      /* @__PURE__ */ l(Df, { api: e, onAdded: (A) => {
-        i("folders"), M.length || s(A.id), v(A.id), D();
+      /* @__PURE__ */ l(Df, { api: e, onAdded: (C) => {
+        i("folders"), M.length || s(C.id), v(C.id), j();
       } }),
       (d == null ? void 0 : d.length) === 0 && /* @__PURE__ */ l(Ct, { title: "Get started", children: /* @__PURE__ */ p("ol", { className: "qz-onboarding", children: [
         /* @__PURE__ */ l("li", { children: "Add a folder that contains or will hold Markdown files." }),
@@ -14024,25 +14026,25 @@ function mt({ label: e, value: t, options: n, onChange: a }) {
 }
 function Df({ api: e, onAdded: t }) {
   var w;
-  const [n, a] = R(""), [r, i] = R(""), [o, s] = R(null), { busy: c, failure: d, run: h } = Nn(), u = n.trim(), f = u.startsWith("/"), m = (o == null ? void 0 : o.path) === u ? o : null, g = u && !f ? "Enter an absolute folder path starting with /." : (w = m == null ? void 0 : m.failure) == null ? void 0 : w.message;
+  const [n, a] = S(""), [r, i] = S(""), [o, s] = S(null), { busy: c, failure: d, run: h } = Nn(), u = n.trim(), f = u.startsWith("/"), m = (o == null ? void 0 : o.path) === u ? o : null, g = u && !f ? "Enter an absolute folder path starting with /." : (w = m == null ? void 0 : m.failure) == null ? void 0 : w.message;
   ae(() => {
     if (!f) return;
-    const x = new AbortController(), q = setTimeout(() => {
-      e.post(`${ut}/workspaces/validate`, { path: u }, { signal: x.signal }).then(() => {
-        x.signal.aborted || s({ path: u, failure: null });
+    const _ = new AbortController(), q = setTimeout(() => {
+      e.post(`${ut}/workspaces/validate`, { path: u }, { signal: _.signal }).then(() => {
+        _.signal.aborted || s({ path: u, failure: null });
       }).catch((N) => {
-        if (x.signal.aborted) return;
+        if (_.signal.aborted) return;
         const v = Se(N);
         v.code && v.status && v.status < 500 && v.code !== "not_found" && s({ path: u, failure: v });
       });
     }, 300);
     return () => {
-      clearTimeout(q), x.abort();
+      clearTimeout(q), _.abort();
     };
   }, [e, f, u]);
-  const [z, b] = R(""), k = () => h(async () => {
-    const x = await oo(e, u, r.trim() || void 0);
-    a(""), i(""), s(null), b(`Added ${x.name}.`), t(x);
+  const [z, b] = S(""), k = () => h(async () => {
+    const _ = await oo(e, u, r.trim() || void 0);
+    a(""), i(""), s(null), b(`Added ${_.name}.`), t(_);
   });
   return /* @__PURE__ */ p(
     "form",
@@ -14050,8 +14052,8 @@ function Df({ api: e, onAdded: t }) {
       className: "qz-panel-surface qz-settings-add",
       "aria-labelledby": "qz-settings-add",
       "aria-busy": c,
-      onSubmit: (x) => {
-        x.preventDefault(), f && !g && !c && k();
+      onSubmit: (_) => {
+        _.preventDefault(), f && !g && !c && k();
       },
       children: [
         /* @__PURE__ */ p("div", { children: [
@@ -14070,8 +14072,8 @@ function Df({ api: e, onAdded: t }) {
                 disabled: c,
                 "aria-invalid": !!g,
                 "aria-describedby": "qz-folder-path-check",
-                onChange: (x) => {
-                  a(x.target.value), s(null), b("");
+                onChange: (_) => {
+                  a(_.target.value), s(null), b("");
                 }
               }
             )
@@ -14083,7 +14085,7 @@ function Df({ api: e, onAdded: t }) {
             "Name ",
             /* @__PURE__ */ l("span", { className: "qz-muted", children: "(optional)" })
           ] }),
-          /* @__PURE__ */ l("input", { className: "qz-input", placeholder: "e.g. Project notes", value: r, disabled: c, onChange: (x) => i(x.target.value) })
+          /* @__PURE__ */ l("input", { className: "qz-input", placeholder: "e.g. Project notes", value: r, disabled: c, onChange: (_) => i(_.target.value) })
         ] }),
         /* @__PURE__ */ l("button", { className: "qz-button", "data-variant": "primary", type: "submit", disabled: c || !f || !!g, children: "Add folder" }),
         /* @__PURE__ */ l(Ee, { failure: d })
@@ -14226,7 +14228,7 @@ function Tf({ preferences: e, onPreferencesChange: t }) {
 function Mf(e) {
   const { api: t, workspace: n, preferences: a, onPreferencesChange: r } = e, i = a.folderAppearance[n.id] ?? Ip, o = (k) => {
     r({ folderAppearance: { [n.id]: { ...i, ...k } } });
-  }, { busy: s, failure: c, run: d } = Nn(), [h, u] = R(null), [f, m] = R(!1), [g, z] = R(!1), b = Cf(n);
+  }, { busy: s, failure: c, run: d } = Nn(), [h, u] = S(null), [f, m] = S(!1), [g, z] = S(!1), b = Cf(n);
   return ae(() => {
     if (!h) return;
     const k = setTimeout(() => u(null), 3e3);
@@ -14370,11 +14372,11 @@ function Mf(e) {
   ] });
 }
 function Ff({ api: e, workspace: t, onSaved: n }) {
-  const [a, r] = R(null), [i, o] = R(""), [s, c] = R(null), [d, h] = R(""), { busy: u, failure: f, run: m } = Nn(), g = (a == null ? void 0 : a.columns) ?? t.columns, z = s ?? i.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 32), b = g.length < 20 && !!i.trim() && /^[a-z][a-z0-9_]{0,31}$/.test(z) && z !== "repair" && !g.some((v) => v.id === z), k = t.columns.some((v) => !g.some((F) => F.id === v.id)), w = (v) => {
+  const [a, r] = S(null), [i, o] = S(""), [s, c] = S(null), [d, h] = S(""), { busy: u, failure: f, run: m } = Nn(), g = (a == null ? void 0 : a.columns) ?? t.columns, z = s ?? i.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 32), b = g.length < 20 && !!i.trim() && /^[a-z][a-z0-9_]{0,31}$/.test(z) && z !== "repair" && !g.some((v) => v.id === z), k = t.columns.some((v) => !g.some((F) => F.id === v.id)), w = (v) => {
     r({ columns: v, version: (a == null ? void 0 : a.version) ?? t.columnsVersion }), h("");
-  }, x = (v, F) => {
-    const M = [...g], [C] = M.splice(v, 1);
-    M.splice(v + F, 0, C), w(M);
+  }, _ = (v, F) => {
+    const M = [...g], [E] = M.splice(v, 1);
+    M.splice(v + F, 0, E), w(M);
   }, q = () => m(async () => {
     if (!a) return;
     const v = await lo(e, t.id, g, a.version);
@@ -14393,7 +14395,7 @@ function Ff({ api: e, workspace: t, onSaved: n }) {
             value: v.label,
             maxLength: 40,
             disabled: u,
-            onChange: (M) => w(g.map((C) => C.id === v.id ? { ...C, label: M.target.value } : C))
+            onChange: (M) => w(g.map((E) => E.id === v.id ? { ...E, label: M.target.value } : E))
           }
         )
       ] }),
@@ -14404,12 +14406,12 @@ function Ff({ api: e, workspace: t, onSaved: n }) {
           value: zt(v.color),
           allowAccent: !1,
           disabled: u,
-          onChange: (M) => w(g.map((C) => C.id !== v.id ? C : M === "theme" ? { id: C.id, label: C.label } : { ...C, color: M }))
+          onChange: (M) => w(g.map((E) => E.id !== v.id ? E : M === "theme" ? { id: E.id, label: E.label } : { ...E, color: M }))
         }
       ),
       /* @__PURE__ */ p("div", { className: "qz-settings-actions", children: [
-        /* @__PURE__ */ l("button", { className: "qz-button", type: "button", "aria-label": `Move column ${v.id} up`, disabled: u || F === 0, onClick: () => x(F, -1), children: /* @__PURE__ */ l(te, { name: "up" }) }),
-        /* @__PURE__ */ l("button", { className: "qz-button", type: "button", "aria-label": `Move column ${v.id} down`, disabled: u || F === g.length - 1, onClick: () => x(F, 1), children: /* @__PURE__ */ l(te, { name: "down" }) }),
+        /* @__PURE__ */ l("button", { className: "qz-button", type: "button", "aria-label": `Move column ${v.id} up`, disabled: u || F === 0, onClick: () => _(F, -1), children: /* @__PURE__ */ l(te, { name: "up" }) }),
+        /* @__PURE__ */ l("button", { className: "qz-button", type: "button", "aria-label": `Move column ${v.id} down`, disabled: u || F === g.length - 1, onClick: () => _(F, 1), children: /* @__PURE__ */ l(te, { name: "down" }) }),
         /* @__PURE__ */ l("button", { className: "qz-button", type: "button", "aria-label": `Remove column ${v.id}`, disabled: u || g.length === 1, onClick: () => w(g.filter((M) => M.id !== v.id)), children: "Remove" })
       ] })
     ] }, v.id)) }),
@@ -14453,7 +14455,7 @@ function Ff({ api: e, workspace: t, onSaved: n }) {
 const Vr = `kirocrew agent create --name notes --display-name "Notes"
 kirocrew agent update notes --kiro-agent quartizo-notes`;
 function If({ defaultFolder: e }) {
-  const [t, n] = R(""), a = Z(null), r = async () => {
+  const [t, n] = S(""), a = Z(null), r = async () => {
     var i, o;
     try {
       await navigator.clipboard.writeText(Vr), n("Commands copied.");
@@ -14506,7 +14508,7 @@ function If({ defaultFolder: e }) {
   ] });
 }
 function Of({ workspace: e }) {
-  const t = _f(e.path, e.columns), n = Z(null), a = Z(null), [r, i] = R(""), o = async () => {
+  const t = _f(e.path, e.columns), n = Z(null), a = Z(null), [r, i] = S(""), o = async () => {
     var s, c;
     try {
       await navigator.clipboard.writeText(t), i("Agent prompt copied.");
@@ -14532,9 +14534,9 @@ function Of({ workspace: e }) {
   ] }) : /* @__PURE__ */ l("p", { className: "qz-muted", children: "Turn on “Use in Chat, Tasks, Notes, and TODOs” to ask a Bot about this folder’s notes and tickets." });
 }
 function Lf({ api: e, workspace: t, writeBlocked: n, onChanged: a }) {
-  const [r, i] = R(null), [o, s] = R(null), [c, d] = R(!1), [h, u] = R(!1), { busy: f, failure: m, run: g } = Nn(), z = async () => {
-    const k = await Ro(e, t.id), w = URL.createObjectURL(new Blob([JSON.stringify(k, null, 2)], { type: "application/json" })), x = document.createElement("a");
-    x.href = w, x.download = `quartizo-old-tasks-${t.id}.json`, x.click(), setTimeout(() => URL.revokeObjectURL(w), 1e3), d(!0);
+  const [r, i] = S(null), [o, s] = S(null), [c, d] = S(!1), [h, u] = S(!1), { busy: f, failure: m, run: g } = Nn(), z = async () => {
+    const k = await Ro(e, t.id), w = URL.createObjectURL(new Blob([JSON.stringify(k, null, 2)], { type: "application/json" })), _ = document.createElement("a");
+    _.href = w, _.download = `quartizo-old-tasks-${t.id}.json`, _.click(), setTimeout(() => URL.revokeObjectURL(w), 1e3), d(!0);
   }, b = async () => {
     if (!r) return;
     const k = await Eo(e, t.id, r.planHash, h);
@@ -14625,7 +14627,7 @@ function Qr(e, t) {
 }
 const $f = /* @__PURE__ */ new Set(["lastTab", "conversations"]);
 function Pf(e) {
-  const [t, n] = R($p), a = Z(t), r = Z(), i = Z(), [o, s] = R("loading"), [c, d] = R(!1), h = Le((f) => (a.current = f, n(f), Pr(f)), []), u = Le((f) => {
+  const [t, n] = S($p), a = Z(t), r = Z(), i = Z(), [o, s] = S("loading"), [c, d] = S(!1), h = Le((f) => (a.current = f, n(f), Pr(f)), []), u = Le((f) => {
     const m = a.current, g = Qr(m.values, f);
     Object.keys(g).length && (h({ ...m, values: un(m.values, g), pending: un(m.pending, g) }), clearTimeout(i.current), i.current = setTimeout(() => {
       var z;
@@ -14639,18 +14641,18 @@ function Pf(e) {
         clearTimeout(z), m = !0;
         try {
           if (!g) {
-            const { legacy: w } = a.current, x = await Me(Object.keys(w).length ? e.patch(Hn, { changes: w, onlyIfMissing: !0 }, b()) : e.get(Hn, b()), Jn);
+            const { legacy: w } = a.current, _ = await Me(Object.keys(w).length ? e.patch(Hn, { changes: w, onlyIfMissing: !0 }, b()) : e.get(Hn, b()), Jn);
             if (f) return;
             const { pending: q } = a.current;
-            h({ values: un(kn(x.preferences), q), pending: q, legacy: {} }), g = !0;
+            h({ values: un(kn(_.preferences), q), pending: q, legacy: {} }), g = !0;
           }
           for (; Object.keys(a.current.pending).length; ) {
             const w = a.current.pending;
             Object.keys(w).some((N) => !$f.has(N)) && s("saving");
-            const x = await Me(e.patch(Hn, { changes: w }, b()), Jn);
+            const _ = await Me(e.patch(Hn, { changes: w }, b()), Jn);
             if (f) return;
             const q = Qr(w, a.current.pending);
-            h({ values: un(kn(x.preferences), q), pending: q, legacy: {} });
+            h({ values: un(kn(_.preferences), q), pending: q, legacy: {} });
           }
           s("saved");
         } catch {
@@ -14666,7 +14668,7 @@ function Pf(e) {
     };
   }, [e, h]), { preferences: t.values, status: o, ready: c, update: u };
 }
-const Uf = '.qz-app{--qz-canvas: var(--bg, Canvas);--qz-surface: var(--card, Canvas);--qz-elevated: var(--bg-elevated, Canvas);--qz-border: var(--border, color-mix(in srgb, CanvasText 18%, Canvas));--qz-text: var(--text-strong, CanvasText);--qz-muted: color-mix(in srgb, var(--muted, CanvasText) 78%, var(--qz-text));--qz-scale: 1;--qz-action-size: 32px;--qz-accent: var(--qz-accent-override, var(--accent, LinkText));--qz-accent-soft: var(--accent-subtle, color-mix(in srgb, var(--qz-accent) 13%, transparent));--qz-link: color-mix(in srgb, var(--qz-accent) 70%, var(--qz-text));--qz-ok: var(--ok, #4e9a6b);--qz-warning: var(--warn, #ad7628);--qz-danger: var(--danger, #c7465d);--qz-info: var(--info, var(--qz-accent));container:qz-app / inline-size;width:100%;max-width:1560px;min-width:0;margin-inline:auto;padding:24px clamp(16px,3%,40px) 36px;color:var(--qz-text)}.qz-app,.qz-app *{box-sizing:border-box}.qz-app [hidden]{display:none!important}.qz-app[data-contrast=high]{--qz-border: var(--qz-text);--qz-muted: var(--qz-text)}.qz-app[data-accent=custom]{--qz-accent-soft: color-mix(in srgb, var(--qz-accent) 13%, transparent)}.qz-app[data-motion=reduced] :where(*,*:before,*:after){animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}@media (prefers-reduced-motion: reduce){.qz-app :where(*,*:before,*:after){animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}.qz-app :where(h1,h2,h3,p,ul){margin:0}.qz-app :where(button,input,textarea,select){font:inherit}.qz-app :is(button,summary,input,textarea,select,.qz-board):focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-app :is(button,input,textarea,select):disabled{opacity:.55;cursor:default}.qz-app input[type=checkbox]{accent-color:var(--qz-accent)}.qz-icon{width:1rem;height:1rem;flex:none}.qz-header,.qz-brand,.qz-tabs,.qz-view-heading,.qz-toolbar,.qz-actions,.qz-inline-field{display:flex;align-items:center;min-width:0}.qz-header,.qz-view-heading,.qz-toolbar{justify-content:space-between;flex-wrap:wrap;gap:12px 20px}.qz-header{padding:0 0 12px;border-bottom:1px solid var(--qz-border)}.qz-brand{gap:9px}.qz-mark{display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid color-mix(in srgb,var(--qz-accent) 34%,var(--qz-border));border-radius:13px;background:linear-gradient(145deg,var(--qz-accent-soft),var(--qz-surface));color:var(--qz-accent)}.qz-mark .qz-icon{width:21px;height:21px}.qz-brand h1{font-size:calc(21px * var(--qz-scale, 1));font-weight:700;letter-spacing:-.035em;line-height:1.1}.qz-workspace-slot{display:grid;flex:0 1 auto;align-items:center;max-width:100%}.qz-workspace-slot>*{grid-area:1 / 1}.qz-workspace{max-width:100%}.qz-workspace-note{justify-self:end;font-size:calc(13px * var(--qz-scale, 1))}.qz-workspace[data-hidden]{visibility:hidden}.qz-workspace .qz-input{width:min(260px,65vw)}.qz-folder-dot{width:12px;height:12px;flex:none;border:1px solid var(--qz-border);border-radius:50%}.qz-return{justify-self:start;margin-block-end:6px}.qz-preference-notice{margin-block-end:12px}.qz-tabs{max-width:100%;gap:3px;padding:4px;border:1px solid var(--qz-border);border-radius:12px;background:var(--qz-surface)}.qz-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:6px 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--qz-muted);font-size:calc(13px * var(--qz-scale, 1));font-weight:600;cursor:pointer}.qz-tabs button:hover{color:var(--qz-text);background:var(--qz-elevated)}.qz-tabs button[aria-selected=true]{border-color:color-mix(in srgb,var(--qz-accent) 25%,var(--qz-border));background:var(--qz-accent-soft);color:var(--qz-text)}.qz-tabs button[aria-selected=true] .qz-icon{color:var(--qz-accent)}.qz-content{padding-top:24px}.qz-stack{display:grid;gap:14px;min-width:0}.qz-section-title{font-size:calc(27px * var(--qz-scale, 1));font-weight:700;letter-spacing:-.032em;line-height:1.17}.qz-section-description{margin-top:5px;color:var(--qz-muted)}.qz-muted{color:var(--qz-muted);font-weight:400}.qz-mono{font:400 calc(12px * var(--qz-scale, 1))/1.5 var(--mono, ui-monospace, monospace)}.qz-path{display:block;min-width:0;overflow:hidden;color:var(--qz-muted);text-overflow:ellipsis;white-space:nowrap}.qz-note-headings :is(h1,h2,h3,h4,h5,h6){color:var(--qz-note-heading-color, var(--qz-preview-text, var(--qz-text)));line-height:1.25;font-weight:600}.qz-note-headings h1{font-size:1.802em;font-weight:700}.qz-note-headings h2{font-size:1.602em}.qz-note-headings h3{font-size:1.422em}.qz-note-headings h4{font-size:1.278em}.qz-note-headings h5{font-size:1.121em}.qz-note-headings h6{font-size:1em}.qz-app[data-note-heading-lines=theme] .qz-note-headings :is(h1,h2),.qz-app[data-note-heading-lines=all] .qz-note-headings :is(h1,h2,h3,h4,h5,h6){padding-block-end:.25em;border-block-end:1px solid var(--qz-note-line-color, var(--mdnb-heading-rule-soft, var(--qz-border)))}.qz-app[data-note-heading-lines=theme] .qz-note-headings :is(h3,h4,h5,h6){padding-inline-start:8px;margin-inline-start:-10px;border-inline-start:2px solid var(--qz-note-line-color, var(--mdnb-heading-rail, var(--qz-border)))}.qz-actions{gap:6px;flex-wrap:wrap}.qz-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;max-width:100%;min-height:36px;padding:5px 11px;border:1px solid var(--qz-border);border-radius:8px;background:var(--qz-surface);color:var(--qz-text);font-size:calc(13px * var(--qz-scale, 1));font-weight:600;text-align:center;cursor:pointer}.qz-button:not(:disabled):hover{background:var(--qz-elevated);border-color:var(--border-strong, var(--qz-muted))}.qz-button[data-variant=primary]{border-color:var(--qz-accent);background:var(--qz-accent);color:var(--accent-fg, var(--qz-canvas))}.qz-button[data-variant=primary]:not(:disabled):hover{border-color:var(--accent-hover, var(--qz-accent));background:var(--accent-hover, var(--qz-accent))}.qz-app[data-accent=custom] .qz-button[data-variant=primary]{color:var(--qz-accent-foreground, var(--qz-canvas))}.qz-app[data-accent=custom] .qz-button[data-variant=primary]:not(:disabled):hover{border-color:var(--qz-accent);background:color-mix(in srgb,var(--qz-accent) 90%,var(--qz-canvas))}.qz-button[data-variant=quiet]{border-color:transparent;background:transparent;color:var(--qz-muted)}.qz-button[data-variant=quiet]:not(:disabled):hover{color:var(--qz-text)}.qz-icon-button{min-width:36px;padding-inline:8px}.qz-input{min-width:0;max-width:100%;min-height:36px;padding:6px 9px;border:1px solid var(--qz-border);border-radius:8px;background:var(--qz-elevated);color:var(--qz-text);font-size:calc(13px * var(--qz-scale, 1))}.qz-input::placeholder{color:var(--qz-muted);opacity:1}.qz-field{display:grid;gap:5px;min-width:0;font-size:calc(13px * var(--qz-scale, 1));font-weight:600}.qz-field .qz-input{width:100%;font-weight:400}.qz-inline-field{gap:8px;color:var(--qz-muted);font-size:calc(13px * var(--qz-scale, 1))}.qz-inline-field .qz-input{max-width:min(36ch,52%);font-weight:600}.qz-check-label{display:flex;align-items:center;gap:8px}.qz-panel-surface{min-width:0;border:1px solid var(--qz-border);border-radius:12px;background:var(--qz-surface)}.qz-notice{padding:11px 13px;border:1px solid color-mix(in srgb,var(--qz-warning) 42%,var(--qz-border));border-radius:9px;background:color-mix(in srgb,var(--qz-warning) 7%,var(--qz-surface));font-size:calc(13px * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-notice[data-variant=neutral]{border-color:var(--qz-border);background:var(--qz-surface)}.qz-notice.qz-error{border-color:color-mix(in srgb,var(--qz-danger) 53%,var(--qz-border));background:color-mix(in srgb,var(--qz-danger) 9%,var(--qz-surface))}.qz-empty{display:grid;place-items:center;gap:8px;padding:28px 16px;border:1px dashed var(--qz-border);border-radius:12px;color:var(--qz-muted);text-align:center}.qz-empty :is(h2,h3){color:var(--qz-text);font-size:calc(17px * var(--qz-scale, 1));font-weight:650}.qz-empty .qz-button{margin-top:4px}.qz-empty-icon,.qz-note-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:9px;background:var(--qz-accent-soft);color:var(--qz-accent)}.qz-visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.qz-board-meta{gap:2px 12px;padding-block:2px}.qz-board-meta>.qz-actions{margin-inline-start:auto}.qz-result-count{color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-weight:600}.qz-index{display:inline-flex;align-items:baseline;gap:7px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1))}.qz-index:empty{display:none}.qz-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(172px,1fr);gap:10px;min-width:0;padding:2px 2px 10px;overflow-x:auto;overscroll-behavior-inline:contain}.qz-lane{--qz-status: var(--qz-muted);min-width:0;min-height:308px;padding:9px;border:1px solid color-mix(in srgb,var(--qz-status) 20%,var(--qz-border));border-radius:12px;background:linear-gradient(180deg,color-mix(in srgb,var(--qz-status) 7%,var(--qz-surface)),var(--qz-surface) 105px)}.qz-app [data-lane-status=ready]{--qz-status: var(--qz-info)}.qz-app [data-lane-status=in_progress]{--qz-status: var(--qz-accent)}.qz-app [data-lane-status=review]{--qz-status: var(--qz-warning)}.qz-app [data-lane-status=done]{--qz-status: var(--qz-ok)}.qz-app [data-lane-status=repair]{--qz-status: var(--qz-danger)}.qz-lane-heading{display:flex;align-items:center;gap:7px;padding:3px 2px 10px;font-size:calc(13px * var(--qz-scale, 1));font-weight:650;overflow-wrap:anywhere}.qz-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--qz-status, var(--qz-ok))}.qz-dot[data-attention=true]{background:var(--qz-warning)}.qz-count{margin-inline-start:auto;padding:1px 6px;border:1px solid var(--qz-border);border-radius:999px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-lane-empty{padding:11px;border:1px dashed var(--qz-border);border-radius:8px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));text-align:center}.qz-cards,.qz-todo-list{list-style:none;padding:0}.qz-cards{display:grid;gap:8px}.qz-cards li{min-width:0}.qz-cards li[draggable=true]{cursor:grab}.qz-cards li[draggable=true]:active{cursor:grabbing}.qz-ticket{border:1px solid var(--qz-border);border-radius:9px;background:var(--qz-elevated);box-shadow:var(--shadow-sm, none)}.qz-ticket:hover,.qz-ticket:focus-within{border-color:var(--border-strong, var(--qz-muted))}.qz-ticket-content{display:grid;gap:5px;padding:10px 10px 8px}.qz-note-link{display:flex;align-items:start;justify-content:space-between;gap:6px;min-height:28px;padding:4px 0;border:0;background:transparent;color:var(--qz-text);font-size:calc(14px * var(--qz-scale, 1));font-weight:650;line-height:1.4;text-align:start;overflow-wrap:anywhere;cursor:pointer}.qz-note-link .qz-icon{width:13px;height:13px;margin-top:3px;color:var(--qz-muted)}.qz-note-link:hover{text-decoration:underline}.qz-ticket-progress{display:flex;align-items:center;gap:8px;margin-top:3px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-ticket-progress progress{width:min(54px,40%);height:5px;accent-color:var(--qz-ok);border:0;border-radius:6px;overflow:hidden}.qz-ticket-progress progress::-webkit-progress-bar{background:var(--qz-border)}.qz-ticket-progress progress::-webkit-progress-value{border-radius:6px;background:var(--qz-ok)}.qz-badge{padding:2px 5px;border-radius:5px;background:color-mix(in srgb,var(--qz-warning) 17%,var(--qz-surface));font-size:calc(12px * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-ticket-footer{position:relative;padding:5px;border-top:1px solid var(--qz-border)}.qz-ticket-status{padding-inline-end:calc(var(--qz-action-size) + 7px)}.qz-ticket-status .qz-input{width:100%;min-height:var(--qz-action-size);padding:3px 6px;border-color:var(--qz-border);background:var(--qz-surface);color:var(--qz-text)}.qz-ticket-status .qz-input:not(:disabled):hover{background:var(--qz-elevated);border-color:var(--border-strong, var(--qz-muted))}.qz-ticket-actions summary{position:absolute;inset-block-start:5px;inset-inline-end:5px;min-height:var(--qz-action-size);min-width:var(--qz-action-size);list-style:none}.qz-ticket-actions summary::-webkit-details-marker{display:none}.qz-ticket-action-list{display:grid;gap:1px;margin-top:5px;padding-top:5px;border-top:1px solid var(--qz-border)}.qz-ticket-action-list .qz-button{justify-content:start;min-height:32px;text-align:start}.qz-ticket-action-list .qz-destructive:not(:disabled),.qz-notice .qz-destructive:not(:disabled),.qz-settings-actions .qz-destructive:not(:disabled){color:var(--qz-danger)}.qz-app [role=alertdialog]:focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-lane[data-drop-target]{border-color:var(--qz-accent);box-shadow:0 0 0 2px var(--qz-accent-soft),inset 0 0 0 1px var(--qz-accent)}.qz-cards li[data-drop-before]{box-shadow:0 -3px 0 -1px var(--qz-accent)}.qz-cards li[data-drop-before]{position:relative}.qz-cards li[data-drop-before]:before{content:"";position:absolute;inset-inline:0;inset-block-start:-6px;height:3px;border-radius:2px;background:var(--qz-accent)}.qz-ticket-form{display:grid;gap:12px;max-width:630px;padding:16px}.qz-ticket-form h3{font-size:calc(17px * var(--qz-scale, 1));font-weight:650}.qz-note-preview{max-height:180px;margin:0;padding:10px;overflow:auto;background:var(--qz-canvas);white-space:pre-wrap;overflow-wrap:anywhere}.qz-todos{width:100%;max-width:1100px}.qz-todo-filters{display:flex;flex-wrap:wrap;gap:12px;padding:12px}.qz-todo-filters .qz-field{flex:1 1 135px}.qz-todo-filters .qz-field:first-child{flex:3 1 245px}.qz-search{position:relative;display:block}.qz-search .qz-icon{position:absolute;inset-block-start:10px;inset-inline-start:9px;color:var(--qz-muted);pointer-events:none}.qz-search .qz-input{padding-inline-start:32px}.qz-todo-header{display:flex;align-items:center;gap:10px;min-width:0;padding:12px 14px}.qz-todo-identity{flex:1;min-width:0}.qz-todo-identity h3{display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px;font-size:calc(15px * var(--qz-scale, 1));font-weight:650;overflow-wrap:anywhere}.qz-todo-meta{display:flex;align-items:baseline;gap:6px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1))}.qz-todo-meta>span:first-child{min-width:0;overflow-wrap:anywhere}.qz-status-pill{--qz-status: var(--qz-muted);display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--qz-status) 13%,var(--qz-surface));font-size:calc(12px * var(--qz-scale, 1));font-weight:500}.qz-status-pill .qz-dot{width:6px;height:6px}.qz-todo-row{display:flex;align-items:center;border-top:1px solid var(--qz-border)}.qz-todo-row:hover,.qz-todo-row:focus-within{background:var(--qz-elevated)}.qz-todo-row:last-child{border-radius:0 0 12px 12px}.qz-todo-check{display:flex;align-items:baseline;gap:10px;flex:1;min-width:0;padding:10px 14px;overflow-wrap:anywhere;cursor:pointer}.qz-todo-check input{flex:none;align-self:start;width:16px;height:16px;margin:2px 0 0}.qz-todo-check:has(input:disabled){cursor:default}.qz-todo-row[data-checked=true] .qz-todo-check span{color:var(--qz-muted);text-decoration:line-through}.qz-todo-row>.qz-button{margin-inline-end:6px}@container qz-app (max-width: 650px){.qz-board{grid-auto-columns:clamp(170px,65cqi,244px)}}@container qz-app (max-width: 520px){.qz-header{gap:14px;padding-bottom:14px}.qz-tabs{width:100%;order:1}.qz-tabs button{flex:1;gap:5px;padding-inline:5px}.qz-content{padding-top:18px}.qz-section-title{font-size:calc(24px * var(--qz-scale, 1))}.qz-inline-field{width:100%}.qz-inline-field .qz-input{flex:1;max-width:none}.qz-board-meta>.qz-actions{margin-inline-start:0}.qz-todo-filters .qz-field:first-child{flex-basis:100%}.qz-todo-header{padding-inline:10px}.qz-todo-header .qz-note-icon{display:none}}@media (pointer: coarse){.qz-app{--qz-action-size: 44px}.qz-app :is(.qz-button,.qz-tabs button,.qz-input,.qz-ticket-status .qz-input,.qz-ticket-actions summary,.qz-note-tree :is(summary,button),.qz-todo-check,.qz-settings-check,.qz-note-link){min-height:44px}.qz-app :is(.qz-icon-button,.qz-color-swatches button){min-width:44px}.qz-color-swatches button{min-height:44px}.qz-todo-check input{width:22px;height:22px}.qz-note-link{align-items:center}}@media (hover: none){.qz-note-block .qz-note-edit-block{opacity:1}}@container qz-app (max-width: 440px){.qz-tabs .qz-icon{display:none}}@container qz-app (max-width: 360px){.qz-tabs button{padding-inline:2px}.qz-workspace .qz-input{max-width:min(140px,40vw)}}.qz-app[data-interface-text=large]{--qz-scale: 1.2}.qz-loading{padding:8px 2px}.qz-board-hint{font-size:calc(12px * var(--qz-scale, 1))}.qz-menu{position:relative}.qz-menu-list{position:absolute;inset-block-start:calc(100% + 4px);inset-inline-end:0;z-index:5;display:grid;gap:2px;min-width:200px;padding:4px;background:var(--qz-elevated);box-shadow:var(--shadow-md, 0 6px 20px rgb(0 0 0 / .18))}.qz-menu-list .qz-button{justify-content:start;width:100%;text-align:start}.qz-board-wrap{position:relative;min-width:0}.qz-board-wrap:before,.qz-board-wrap:after{content:"";position:absolute;inset-block:0;z-index:1;width:28px;opacity:0;pointer-events:none;transition:opacity .15s}.qz-board-wrap:before{inset-inline-start:0;background:linear-gradient(to right,var(--qz-canvas),transparent)}.qz-board-wrap:after{inset-inline-end:0;background:linear-gradient(to left,var(--qz-canvas),transparent)}.qz-board-wrap[data-more-start]:before,.qz-board-wrap[data-more-end]:after{opacity:.9}', jf = ".qz-chat{width:100%;max-width:1100px}.qz-chat-heading{position:relative}.qz-notice.qz-chat-confirm{position:absolute;z-index:20;inset-block-start:calc(100% + 6px);inset-inline-end:0;width:min(440px,100%);background:var(--qz-elevated, var(--qz-surface));box-shadow:0 8px 24px #00000038}.qz-chat-workspace{min-width:0;overflow-wrap:anywhere}.qz-chat-embed{height:max(380px,calc(100dvh - 264px));overflow:hidden}.qz-chat-embed [data-role=user] .message-bubble.user-bubble{max-width:min(78%,680px);border:1px solid color-mix(in srgb,var(--qz-accent) 38%,var(--qz-border));border-end-end-radius:4px;background:color-mix(in srgb,var(--qz-accent) 16%,var(--qz-surface));color:var(--qz-text)}.qz-chat-embed [data-role=assistant]>.message-bubble{padding-inline-start:12px;border-inline-start:3px solid color-mix(in srgb,var(--qz-muted) 45%,transparent)}@media (forced-colors: active){.qz-chat-embed [data-role=user] .message-bubble.user-bubble{border-color:Highlight}.qz-chat-embed [data-role=assistant]>.message-bubble{border-inline-start-color:CanvasText}}.qz-approval{position:relative;display:inline-flex;flex:none}.qz-approval-trigger{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--qz-muted);font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}.qz-approval-trigger:hover,.qz-approval-trigger[aria-expanded=true]{background:var(--qz-accent-soft);color:var(--qz-text)}.qz-approval-trigger:focus-visible{outline:2px solid var(--qz-accent);outline-offset:-2px}.qz-approval-trigger:disabled{cursor:default;opacity:.6}.qz-approval-trigger .qz-icon{width:13px;height:13px}.qz-approval-list{position:fixed;z-index:30;display:grid;gap:2px;width:280px;padding:4px;background:var(--qz-elevated, var(--qz-surface));box-shadow:0 8px 24px #00000038}.qz-approval-choices{display:grid;gap:2px}.qz-approval-option{display:flex;align-items:flex-start;gap:8px;width:100%;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:var(--qz-text);font:inherit;font-size:13px;text-align:start;cursor:pointer}.qz-approval-option:hover:not(:disabled),.qz-approval-option:focus-visible{background:var(--qz-accent-soft);outline:none}.qz-approval-option:disabled{cursor:default;opacity:.55}.qz-approval-option[aria-checked=true]{color:var(--qz-accent)}.qz-approval-option .qz-icon{flex:none;width:13px;height:13px;margin-block-start:3px}.qz-approval-text{display:grid;flex:1;min-width:0}.qz-approval-text strong{font-weight:600}.qz-approval-text small{color:var(--qz-muted);font-size:11px;line-height:1.35}.qz-approval-error,.qz-approval-note{margin:0;padding:4px 8px;font-size:11px}.qz-approval-error{color:var(--qz-danger)}.qz-approval-note{color:var(--qz-muted)}.qz-approval [data-mode=reads]{color:var(--qz-accent)}.qz-approval [data-mode=trust]{color:var(--qz-ok)}.qz-approval [data-mode=yolo]{color:var(--qz-danger)}.qz-chat-start{display:grid;gap:12px;min-width:0}.qz-chat-suggestions{justify-content:center}.qz-chat-above{display:grid;gap:8px;min-width:0;max-height:40dvh;overflow-y:auto}.qz-chat-above:empty{display:none}.qz-chat-embed .qz-chat-above{padding:8px 12px}.qz-chat-embed .qz-chat-above:empty{padding:0}.qz-chat-message{display:flex;align-items:center;justify-content:space-between;gap:8px}.qz-chat-failed{max-height:120px;margin:0;padding-inline-start:10px;border-inline-start:3px solid var(--qz-border);overflow-y:auto;white-space:pre-wrap}.qz-chat-chip{display:flex;align-items:center;justify-self:start;gap:7px;max-width:100%;padding-inline-start:10px;border:1px solid var(--qz-border);border-radius:8px;background:var(--qz-accent-soft)}.qz-chat-chip .qz-icon-button{flex:none}.qz-chat-note{gap:6px}.qz-chat-composer{display:grid;gap:8px;padding:10px}.qz-chat-composer textarea{width:100%;min-height:76px;resize:vertical}.qz-chat-composer .qz-actions{justify-content:flex-end}.qz-link-button{padding:0;border:0;background:none;color:var(--qz-link, var(--qz-accent));font:inherit;text-decoration:underline;cursor:pointer}.qz-link-button:focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-changes-dialog{margin:auto;width:min(960px,calc(100vw - 32px));max-height:calc(100dvh - 48px);padding:16px;border:1px solid var(--qz-border);border-radius:10px;background:var(--qz-elevated, var(--qz-surface));color:var(--qz-text);overflow-y:auto}.qz-changes-dialog::backdrop{background:#00000059}.qz-changes-dialog h2,.qz-changes-dialog h3{margin:0}.qz-changes-heading,.qz-changes-group{display:flex;align-items:center;justify-content:space-between;gap:8px}.qz-change-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}.qz-change{display:grid;gap:6px;min-width:0;padding:8px;border:1px solid var(--qz-border);border-radius:8px}.qz-change-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}.qz-change-path{min-width:0;overflow-wrap:anywhere}.qz-change-counts{color:var(--qz-muted)}.qz-change-lint{color:var(--qz-warning)}.qz-change-actions{display:flex;gap:6px;margin-inline-start:auto}.qz-change-summary,.qz-change-outcome{margin:0}.qz-change-outcome[data-status=restored]{color:var(--qz-ok)}.qz-change-outcome[data-status=conflict],.qz-change-outcome[data-status=failed]{color:var(--qz-danger)}.qz-change-findings{margin:0;padding-inline-start:20px}.qz-change-findings [data-severity=error]{color:var(--qz-danger)}.qz-diff{overflow:auto;border:1px solid var(--qz-border);border-radius:6px;background:var(--qz-surface)}.qz-diff-row{display:flex;box-sizing:border-box;min-width:max-content;line-height:18px;white-space:pre}.qz-diff-row[data-kind=add]{background:color-mix(in srgb,var(--qz-ok) 16%,transparent)}.qz-diff-row[data-kind=del]{background:color-mix(in srgb,var(--qz-danger) 16%,transparent)}.qz-diff-row[data-kind=hunk]{color:var(--qz-muted);background:var(--qz-accent-soft)}.qz-diff-num{flex:none;width:4.5ch;padding-inline-end:1ch;color:var(--qz-muted);text-align:end;-webkit-user-select:none;user-select:none}.qz-diff-sign{flex:none;width:2ch;-webkit-user-select:none;user-select:none}.qz-diff-text{padding-inline-end:8px}.qz-diff-notes{margin:0;padding-inline-start:20px}.qz-diff-both{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px}", Wf = '.qz-board-view-panel{padding:14px}.qz-board-view-settings{display:flex;flex-wrap:wrap;align-items:start;gap:16px 24px;font-size:calc(13px * var(--qz-scale, 1))}.qz-board-view-settings>.qz-check-label{align-self:center}.qz-board-setting-group{display:grid;gap:8px;min-inline-size:0;margin:0;padding:0;border:0}.qz-board-setting-group legend{margin-bottom:6px;padding:0;font-weight:600}.qz-board-order-group{flex-basis:100%}.qz-board-order-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px 12px}.qz-board[data-density=compact]{gap:6px}.qz-board[data-density=compact] .qz-lane{padding:6px}.qz-board[data-density=compact] .qz-lane-heading{padding-block-end:6px}.qz-board[data-density=compact] .qz-cards{gap:4px}.qz-board[data-density=compact] .qz-ticket-content{gap:2px;padding:6px}.qz-board[data-density=compact] .qz-ticket-footer{padding-block:2px}.qz-board[data-density=compact] .qz-ticket-actions summary{inset-block-start:2px}.qz-lane-help{margin:0 2px 8px;font-size:calc(12px * var(--qz-scale, 1))}.qz-folder-label{display:inline-flex;align-items:center;gap:4px;overflow-wrap:anywhere}.qz-folder-label-dot{flex:none;width:.55em;height:.55em;border-radius:50%;background:var(--qz-folder-label-color)}.qz-ticket-badges{flex-wrap:wrap}.qz-ticket-badges .qz-folder-label{padding:2px 5px;border:1px solid var(--qz-border);border-radius:5px;font-size:calc(12px * var(--qz-scale, 1))}.qz-todo-saved-filters{flex-basis:100%}.qz-todo-saved-filters summary{display:inline-flex;width:fit-content;list-style:none}.qz-todo-saved-filters summary::-webkit-details-marker{display:none}.qz-todo-saved-filters summary:after{content:"▾";color:var(--qz-muted)}.qz-todo-saved-filters[open] summary:after{content:"▴"}.qz-todo-saved-controls{display:grid;gap:8px;padding-block-start:10px}.qz-todo-saved-row{display:flex;flex-wrap:wrap;align-items:end;gap:8px}.qz-todo-filters .qz-todo-saved-row .qz-field{flex:0 1 240px}.qz-todo-saved-row>p{flex-basis:100%;font-size:calc(13px * var(--qz-scale, 1))}.qz-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}.qz-header>.qz-workspace{justify-self:end}@container qz-app (max-width: 860px){.qz-header{display:flex}}.qz-success{display:flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid color-mix(in srgb,var(--qz-ok) 45%,var(--qz-border));border-radius:9px;background:color-mix(in srgb,var(--qz-ok) 9%,var(--qz-surface));font-size:calc(13px * var(--qz-scale, 1))}.qz-success .qz-icon{color:var(--qz-ok)}.qz-notice-action{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}.qz-form-hint,.qz-field-hint{font-size:calc(12px * var(--qz-scale, 1));font-weight:400}.qz-todo-heading{color:var(--qz-muted);font-size:.9em}@media (pointer: coarse){.qz-board-hint{display:none}}@media (max-width: 640px){.qz-tasks-view .qz-section-description,.qz-narrow-hide{display:none}.qz-board-meta{margin-block:-4px}}', Hf = ".qz-notes-layout{display:grid;grid-template-columns:minmax(190px,1fr) minmax(0,3fr);gap:14px;align-items:start}.qz-note-browser,.qz-note-editor,.qz-note-create{display:grid;gap:12px;padding:14px}.qz-note-browser{max-height:72vh;overflow:auto}.qz-note-browser-heading{display:flex;align-items:center;gap:8px;min-width:0;font-size:calc(15px * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-note-browser-icon{display:inline-flex;flex:none;color:var(--qz-accent)}.qz-note-pins{display:grid;gap:5px}.qz-note-pins h4{margin:0;font-size:calc(13px * var(--qz-scale, 1))}.qz-note-create{grid-template-columns:minmax(0,1fr) auto;align-items:end}.qz-note-create .qz-error,.qz-note-create>p{grid-column:1 / -1;margin:0}.qz-note-tree{display:grid;gap:3px;padding:0;list-style:none}.qz-note-tree .qz-note-tree{margin-inline-start:10px}.qz-note-tree :is(summary,button){width:100%;min-height:32px;padding:5px 7px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--qz-text);text-align:start;overflow-wrap:anywhere;cursor:pointer}.qz-note-tree :is(summary,button){display:flex;align-items:center;gap:7px}.qz-note-tree summary{list-style:none}.qz-note-tree summary::-webkit-details-marker{display:none}.qz-note-tree-arrow{display:flex;flex:none;transform:rotate(-90deg)}.qz-note-tree details[open]>summary>.qz-note-tree-arrow{transform:none}.qz-note-tree-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qz-note-tree :is(summary,button):hover{background:var(--qz-elevated)}.qz-note-tree button[aria-current=true]{border-color:color-mix(in srgb,var(--qz-accent) 26%,var(--qz-border));background:var(--qz-accent-soft)}.qz-note-toolbar{gap:8px}.qz-note-toolbar-file{display:flex;flex:1 1 18ch;align-items:center;gap:6px;min-width:0}.qz-note-toolbar-file .qz-path{min-width:0}.qz-note-toolbar .qz-note-pin-button{flex:none;padding-inline:8px}.qz-note-pin-button[aria-pressed=true]{color:var(--qz-accent);background:var(--qz-accent-soft)}.qz-note-column{width:100%;max-width:800px;margin-inline:auto;padding-inline:20px}.qz-note-column-narrow{max-width:620px}.qz-note-column-wide{max-width:1000px}.qz-note-column-full{max-width:none}.qz-note-text,.qz-note-block-text{resize:vertical;font:400 var(--qz-note-raw-size, 16px)/var(--qz-note-line-height, 1.55) var(--mono, ui-monospace, monospace)}.qz-app:has(.qz-notes-tab:not([hidden]) .qz-note-source),.qz-content:has(>.qz-notes-tab:not([hidden]) .qz-note-source),.qz-notes-tab:has(.qz-note-source),.qz-notes-view:has(.qz-note-source),.qz-note-editor:has(.qz-note-source),.qz-note-source{display:flex;flex:1;flex-direction:column}.qz-notes-layout:has(.qz-note-source){flex:1}.qz-note-split:has(.qz-note-source){flex:1}.qz-note-main:has(.qz-note-source){display:flex;flex-direction:column;gap:12px}.qz-note-editor:has(.qz-note-source){align-self:stretch}.qz-note-text{flex:1 0 auto;min-height:360px}.qz-app .qz-note-source textarea.qz-note-text{min-height:360px}.qz-note-message{font-size:calc(12px * var(--qz-scale, 1))}.qz-note-message:empty{display:none}.qz-note-save-status{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qz-note-pin-button[aria-disabled=true]{opacity:.55;cursor:default}.qz-notes-rendered{min-width:0;min-height:360px;padding-block:14px 32px;font:400 var(--qz-note-text-size, 16px)/var(--qz-note-line-height, 1.55) var(--qz-note-font, var(--font-body, sans-serif));overflow-wrap:anywhere}.qz-notes-rendered :is(p,ul,ol,pre,blockquote,table,h1,h2,h3,h4,h5,h6){margin:0 0 .9em}.qz-notes-rendered :is(ul,ol){padding-inline-start:1.5em}.qz-notes-rendered :is(code,pre){font-family:var(--mono, ui-monospace, monospace);font-size:.9em}.qz-notes-rendered pre code{font-size:inherit}.qz-notes-rendered pre{overflow-x:auto;padding:10px;border:1px solid var(--qz-border);border-radius:6px;background:var(--qz-elevated)}.qz-notes-rendered blockquote{padding:6px 12px;border-inline-start:3px solid var(--qz-border)}.qz-notes-rendered blockquote>:last-child{margin-block-end:0}.qz-notes-rendered :not(pre)>code{padding:.1em .3em;border-radius:4px;background:var(--qz-elevated)}.qz-notes-rendered :is(.hljs-keyword,.hljs-selector-tag,.hljs-meta){color:color-mix(in srgb,var(--qz-accent) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-string,.hljs-regexp){color:color-mix(in srgb,var(--qz-ok) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-number,.hljs-literal,.hljs-variable){color:color-mix(in srgb,var(--qz-warning) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-title,.hljs-attr,.hljs-built_in,.hljs-attribute){color:color-mix(in srgb,var(--qz-info) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-comment,.hljs-quote){color:var(--qz-muted);font-style:italic}.qz-notes-rendered table{display:block;border-collapse:collapse;overflow-x:auto}.qz-notes-rendered :is(th,td){padding:5px 8px;border:1px solid var(--qz-border)}.qz-notes-rendered a{color:var(--qz-link)}.qz-note-task{list-style:none}.qz-note-task-checkbox{accent-color:var(--qz-accent);margin-inline:0 .25em}.qz-note-task-completed>.qz-note-task-text,.qz-note-task-completed>p>.qz-note-task-text{color:var(--qz-muted);text-decoration:line-through}.qz-note-block{position:relative;display:flow-root}.qz-note-block-content{cursor:text}.qz-note-block .qz-note-edit-block{position:absolute;inset-block-start:0;inset-inline-end:-20px;min-height:24px;width:24px;padding:2px;color:var(--qz-muted);opacity:0}.qz-note-block:hover .qz-note-edit-block,.qz-note-edit-block:focus-visible{opacity:1}.qz-note-block-editor{display:grid;gap:6px;margin-block-end:.9em}.qz-note-block-editor .qz-actions{justify-content:end}.qz-block-hint{margin-inline-end:auto}.qz-wikilink{max-width:100%;padding:0;border:0;background:transparent;color:var(--qz-link);font:inherit;text-align:start;text-decoration:underline;overflow-wrap:anywhere;cursor:pointer}.qz-note-backlinks{border-top:1px solid var(--qz-border);padding-top:12px}.qz-note-backlinks h3{margin:0 0 6px;font-size:calc(14px * var(--qz-scale, 1))}.qz-note-backlinks ul{display:grid;gap:4px;margin:0;padding-inline-start:1.25em}.qz-note-image{color:var(--qz-muted)}.qz-note-deleted{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.qz-note-deleted>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.qz-note-deleted .qz-error{flex-basis:100%}.qz-notes-back{display:none;justify-self:start}.qz-note-split{display:grid;gap:12px;min-width:0}.qz-note-split[data-side]{grid-template-columns:minmax(0,1fr) minmax(240px,340px)}.qz-note-main{display:grid;gap:12px;align-content:start;min-width:0}.qz-tag{display:inline;padding:0 .35em;border:0;border-radius:999px;background:var(--qz-accent-soft);color:color-mix(in srgb,var(--qz-accent) 55%,var(--qz-text));font:inherit;font-size:.92em;white-space:nowrap}button.qz-tag{cursor:pointer}button.qz-tag:hover{background:color-mix(in srgb,var(--qz-accent) 22%,transparent)}button.qz-tag:focus-visible{outline:2px solid var(--qz-accent);outline-offset:1px}a .qz-tag{background:transparent;color:inherit;padding:0}.qz-note-tag-filter{display:flex;align-items:end;gap:6px}.qz-note-tag-filter .qz-field{flex:1}.qz-suggest{position:fixed;z-index:50;min-width:220px;max-width:min(420px,calc(100vw - 16px));max-height:260px;margin:0;padding:4px;overflow-y:auto;list-style:none;border:1px solid var(--qz-border);border-radius:8px;background:var(--qz-elevated, var(--qz-surface));box-shadow:0 6px 20px #0000002e}.qz-suggest-option{display:flex;align-items:baseline;gap:8px;min-width:0;padding:4px 8px;border-radius:5px;cursor:pointer}.qz-suggest-option[aria-selected=true]{background:var(--qz-accent-soft)}.qz-suggest-label{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qz-suggest-detail{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(12px * var(--qz-scale, 1))}.qz-find-bar{display:flex;flex-wrap:wrap;align-items:end;gap:8px;padding:8px;border:1px solid var(--qz-border);border-radius:8px;background:var(--qz-elevated)}.qz-find-field{flex:1 1 160px}.qz-find-count{align-self:center;min-width:7ch;font-size:calc(12px * var(--qz-scale, 1))}.qz-find-options{align-items:center}.qz-find-mark{position:fixed;z-index:5;border-radius:3px;background:color-mix(in srgb,var(--qz-warning, #e5a50a) 35%,transparent);outline:2px solid var(--qz-warning, #e5a50a);pointer-events:none}.qz-find-note{flex-basis:100%;margin:0;font-size:calc(12px * var(--qz-scale, 1))}.qz-note-history{display:grid;gap:10px;align-content:start;align-self:start;min-width:0;padding:10px}.qz-note-history-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.qz-note-history-heading h3{margin:0;font-size:calc(14px * var(--qz-scale, 1))}.qz-version-list{display:grid;gap:4px;max-height:40vh;margin:0;padding:0;overflow-y:auto;list-style:none}.qz-version{display:grid;gap:2px;width:100%;padding:6px 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--qz-text);font:inherit;text-align:start;cursor:pointer}.qz-version:hover{background:var(--qz-elevated)}.qz-version[aria-pressed=true]{border-color:color-mix(in srgb,var(--qz-accent) 26%,var(--qz-border));background:var(--qz-accent-soft)}.qz-version-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.qz-version-source{font-weight:600}.qz-version-badge{padding:0 6px;border:1px solid var(--qz-border);border-radius:999px;color:var(--qz-muted);font-size:calc(11px * var(--qz-scale, 1))}.qz-version-time,.qz-version-summary{font-size:calc(12px * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-version-caption{margin:0;font-size:calc(12px * var(--qz-scale, 1))}.qz-version-detail{min-width:0}.qz-properties{display:grid;gap:6px;padding-block:8px 0;border-bottom:1px solid var(--qz-border)}.qz-properties-toggle{display:inline-flex;align-items:center;gap:6px;justify-self:start;padding:2px 4px;border:0;background:transparent;color:var(--qz-text);font:inherit;font-weight:600;cursor:pointer}.qz-properties-toggle .qz-note-tree-arrow{transform:rotate(-90deg)}.qz-properties-toggle .qz-note-tree-arrow[data-open]{transform:none}.qz-properties-body{display:grid;gap:8px;padding-block-end:10px}.qz-properties-table{width:100%;border-collapse:collapse}.qz-properties-table th,.qz-properties-table td{padding:3px 6px;vertical-align:middle;text-align:start}.qz-properties-table th{width:28%;color:var(--qz-muted);font-weight:400;overflow-wrap:anywhere}.qz-properties-actions{width:32px}.qz-property-value{width:100%;min-height:28px;padding:2px 6px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--qz-text);font:inherit;text-align:start;overflow-wrap:anywhere;cursor:text}.qz-property-value:hover{border-color:var(--qz-border)}.qz-property-text{padding-inline:6px;overflow-wrap:anywhere}.qz-property-edit{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.qz-property-edit>.qz-input{flex:1 1 140px}.qz-property-chips{display:inline-flex;flex-wrap:wrap;gap:4px}.qz-property-chip{display:inline-flex;align-items:center;gap:2px;padding:0 8px;border-radius:999px;background:var(--qz-elevated);border:1px solid var(--qz-border)}.qz-property-chip-remove{display:inline-flex;padding:0;border:0;background:transparent;color:var(--qz-muted);cursor:pointer}.qz-property-chip-remove .qz-icon{width:12px;height:12px}.qz-property-status{max-width:260px}.qz-property-add{display:flex;flex-wrap:wrap;align-items:end;gap:8px}.qz-property-add .qz-field{flex:1 1 120px}.qz-property-add [role=alert]{flex-basis:100%;margin:0}.qz-move-dialog{width:min(640px,calc(100vw - 32px))}.qz-move-dialog p{margin:0}.qz-move-preview{max-height:30vh;margin:0;padding-inline-start:20px;overflow-y:auto;overflow-wrap:anywhere}@container qz-app (max-width: 900px){.qz-note-split[data-side]{grid-template-columns:minmax(0,1fr)}}@container qz-app (max-width: 680px){.qz-notes-layout,.qz-note-create{grid-template-columns:minmax(0,1fr)}.qz-notes-layout:has(.qz-note-source){grid-template-rows:auto 1fr}.qz-note-browser{max-height:none}.qz-notes-layout[data-note-open]>.qz-note-browser{display:none}.qz-notes-layout[data-note-open]>.qz-notes-back{display:inline-flex}}", Jf = '.qz-settings{display:grid;align-content:start;gap:20px;width:100%;max-width:1100px;min-width:0;container:qz-settings / inline-size}.qz-settings .qz-settings-grid,.qz-settings-fields{display:grid;align-items:start;gap:20px}.qz-settings-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}.qz-settings-grid[data-empty]{align-items:start}.qz-settings-header{position:sticky;inset-block-start:0;z-index:2;padding-block:8px;background:var(--qz-canvas)}.qz-settings-header,.qz-settings-nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.qz-settings-header{justify-content:space-between}.qz-settings-saved{font-size:calc(13px * var(--qz-scale, 1))}.qz-settings-nav .qz-button[aria-current=true]{border-color:var(--qz-accent);background:var(--qz-accent-soft)}.qz-onboarding{display:grid;gap:8px;padding-inline-start:20px;margin-block:0;list-style:decimal}.qz-settings-panel{display:grid;gap:12px;padding:16px}.qz-settings-panel .qz-settings-heading{justify-content:space-between}.qz-settings-panel .qz-settings-heading .qz-button{min-height:32px}.qz-settings-color-field{display:grid;gap:8px;min-width:0;font-size:calc(13px * var(--qz-scale, 1))}.qz-settings-color-mode{display:flex;align-items:end;gap:6px;min-width:0}.qz-settings-color-mode .qz-field{flex:1}.qz-settings-color-field input[type=color]{flex:none;width:40px;padding:4px;cursor:pointer}.qz-color-swatches{display:flex;flex-wrap:wrap;gap:7px}.qz-color-swatches button{width:32px;height:32px;padding:0;border:1px solid var(--qz-border);border-radius:8px;cursor:pointer}.qz-color-swatches button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3px #000}.qz-settings-panel-preview{display:grid;gap:8px;min-width:0;padding:16px 20px;border:1px solid var(--qz-border);border-radius:8px;color:var(--qz-preview-text);background:var(--qz-preview-background);font-family:var(--qz-note-font, var(--font-body, sans-serif));font-size:var(--qz-note-text-size);line-height:var(--qz-note-line-height)}.qz-settings-panel-preview[data-preview-theme=light]{--qz-preview-background: #fff;--qz-preview-text: #20232a}.qz-settings-panel-preview[data-preview-theme=dark]{--qz-preview-background: #17191e;--qz-preview-text: #ececf0}.qz-settings-panel-preview>span{font-size:calc(13px * var(--qz-scale, 1))}@container qz-settings (min-width: 760px){.qz-settings .qz-settings-grid{grid-template-columns:minmax(0,1fr) minmax(260px,330px)}.qz-settings .qz-settings-grid[data-empty]{grid-template-columns:repeat(2,minmax(0,1fr))}}.qz-settings .qz-settings-folders,.qz-settings .qz-settings-add,.qz-settings .qz-settings-folder,.qz-settings .qz-settings-migration,.qz-settings .qz-settings-notice{display:grid;min-width:0;gap:12px}.qz-settings .qz-settings-add,.qz-settings .qz-settings-folder{padding:16px}.qz-settings .qz-settings-add p{margin-block-start:4px}.qz-settings .qz-settings-add .qz-input{width:100%}.qz-settings .qz-settings-add>.qz-button{justify-self:start}.qz-settings .qz-settings-heading,.qz-settings .qz-settings-folder-identity,.qz-settings .qz-settings-folder-controls,.qz-settings .qz-settings-actions,.qz-settings .qz-settings-check{display:flex;align-items:center}.qz-settings .qz-settings-heading,.qz-settings .qz-settings-folder-identity,.qz-settings .qz-settings-check{gap:10px}.qz-settings .qz-settings-heading h3,.qz-settings .qz-settings-add h3,.qz-settings .qz-settings-folder h4{margin:0;color:var(--qz-text);font-size:calc(15px * var(--qz-scale, 1));font-weight:650}.qz-settings .qz-settings-count{padding:1px 7px;border:1px solid var(--qz-border);border-radius:999px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-settings .qz-settings-folder-icon{display:grid;flex:none;width:36px;height:36px;place-items:center;border-radius:9px;background:var(--qz-accent-soft);color:var(--qz-accent)}.qz-settings .qz-settings-folder-identity>div{display:grid;min-width:0;gap:3px;overflow-wrap:anywhere}.qz-settings .qz-settings-folder-controls{justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding-block-start:10px;border-top:1px solid var(--qz-border)}.qz-settings .qz-settings-actions{flex-wrap:wrap;gap:4px}.qz-settings .qz-settings-check{min-height:32px;font-size:calc(13px * var(--qz-scale, 1));cursor:pointer}.qz-settings .qz-settings-check input{flex:none;accent-color:var(--qz-accent)}.qz-settings .qz-settings-toggle{display:inline-grid;align-items:center;justify-items:start;-webkit-appearance:none;-moz-appearance:none;appearance:none;width:34px;height:20px;padding:2px;margin:0;border:1px solid var(--qz-muted);border-radius:999px;background:var(--qz-elevated);cursor:inherit}.qz-settings .qz-settings-toggle:before{width:12px;height:12px;border-radius:50%;background:var(--qz-muted);content:""}.qz-settings .qz-settings-toggle:checked{justify-items:end;border-color:var(--qz-accent);background:var(--qz-accent-soft)}.qz-settings .qz-settings-toggle:checked:before{background:var(--qz-accent)}.qz-settings .qz-settings-toggle:disabled{opacity:.6;cursor:default}@media (forced-colors: active){.qz-settings .qz-settings-toggle{display:inline-block;-webkit-appearance:auto;-moz-appearance:auto;appearance:auto;width:16px;height:16px}}.qz-settings .qz-settings-migration,.qz-settings .qz-settings-result{padding:12px;border:1px solid var(--qz-border);border-radius:9px;background:var(--qz-canvas);font-size:calc(13px * var(--qz-scale, 1))}.qz-settings .qz-settings-migration{gap:6px}.qz-settings .qz-settings-notice{gap:8px;overflow-wrap:anywhere}.qz-settings .qz-settings-migration-files{max-height:200px;margin:0;padding-inline-start:20px;overflow-y:auto;list-style:disc}.qz-settings .qz-button[data-destructive]{color:var(--qz-danger)}.qz-settings-disclosure{border-top:1px solid var(--qz-border);font-size:calc(13px * var(--qz-scale, 1))}.qz-settings-disclosure>summary{padding-block:8px;font-weight:650;cursor:pointer}.qz-column-list{display:grid;gap:8px;padding:0;list-style:none}.qz-column-row{display:flex;flex-wrap:wrap;align-items:end;gap:6px 10px}.qz-column-row .qz-field{flex:1 1 140px}.qz-column-row .qz-field>span{overflow-wrap:anywhere}.qz-column-row .qz-input,.qz-agent-prompt{width:100%}.qz-column-row .qz-settings-actions{align-items:end}.qz-column-row>.qz-stack{flex:1 1 160px;gap:4px}.qz-settings-board-folder h4{margin-block:0 6px}.qz-settings-panel h4{margin-block:8px 0}', ft = [
+const Uf = '.qz-app{--qz-canvas: var(--bg, Canvas);--qz-surface: var(--card, Canvas);--qz-elevated: var(--bg-elevated, Canvas);--qz-border: var(--border, color-mix(in srgb, CanvasText 18%, Canvas));--qz-text: var(--text-strong, CanvasText);--qz-muted: color-mix(in srgb, var(--muted, CanvasText) 78%, var(--qz-text));--qz-scale: 1;--qz-action-size: 32px;--qz-accent: var(--qz-accent-override, var(--accent, LinkText));--qz-accent-soft: var(--accent-subtle, color-mix(in srgb, var(--qz-accent) 13%, transparent));--qz-link: color-mix(in srgb, var(--qz-accent) 70%, var(--qz-text));--qz-ok: var(--ok, #4e9a6b);--qz-warning: var(--warn, #ad7628);--qz-danger: var(--danger, #c7465d);--qz-info: var(--info, var(--qz-accent));container:qz-app / inline-size;width:100%;max-width:1560px;min-width:0;margin-inline:auto;padding:24px clamp(16px,3%,40px) 36px;color:var(--qz-text)}.qz-app,.qz-app *{box-sizing:border-box}.qz-app [hidden]{display:none!important}.qz-app[data-contrast=high]{--qz-border: var(--qz-text);--qz-muted: var(--qz-text)}.qz-app[data-accent=custom]{--qz-accent-soft: color-mix(in srgb, var(--qz-accent) 13%, transparent)}.qz-app[data-motion=reduced] :where(*,*:before,*:after){animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}@media (prefers-reduced-motion: reduce){.qz-app :where(*,*:before,*:after){animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}.qz-app :where(h1,h2,h3,p,ul){margin:0}.qz-app :where(button,input,textarea,select){font:inherit}.qz-app :is(button,summary,input,textarea,select,.qz-board):focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-app :is(button,input,textarea,select):disabled{opacity:.55;cursor:default}.qz-app input[type=checkbox]{accent-color:var(--qz-accent)}.qz-icon{width:1rem;height:1rem;flex:none}.qz-header,.qz-brand,.qz-tabs,.qz-view-heading,.qz-toolbar,.qz-actions,.qz-inline-field{display:flex;align-items:center;min-width:0}.qz-header,.qz-view-heading,.qz-toolbar{justify-content:space-between;flex-wrap:wrap;gap:12px 20px}.qz-header{padding:0 0 12px;border-bottom:1px solid var(--qz-border)}.qz-brand{gap:9px}.qz-mark{display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid color-mix(in srgb,var(--qz-accent) 34%,var(--qz-border));border-radius:13px;background:linear-gradient(145deg,var(--qz-accent-soft),var(--qz-surface));color:var(--qz-accent)}.qz-mark .qz-icon{width:21px;height:21px}.qz-brand h1{font-size:calc(21px * var(--qz-scale, 1));font-weight:700;letter-spacing:-.035em;line-height:1.1}.qz-workspace-slot{display:grid;flex:0 1 auto;align-items:center;max-width:100%}.qz-workspace-slot>*{grid-area:1 / 1}.qz-workspace{max-width:100%}.qz-workspace-note{justify-self:end;font-size:calc(13px * var(--qz-scale, 1))}.qz-workspace[data-hidden]{visibility:hidden}.qz-workspace .qz-input{width:min(260px,65vw)}.qz-folder-dot{width:12px;height:12px;flex:none;border:1px solid var(--qz-border);border-radius:50%}.qz-return{justify-self:start;margin-block-end:6px}.qz-preference-notice{margin-block-end:12px}.qz-tabs{max-width:100%;gap:3px;padding:4px;border:1px solid var(--qz-border);border-radius:12px;background:var(--qz-surface)}.qz-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:6px 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--qz-muted);font-size:calc(13px * var(--qz-scale, 1));font-weight:600;cursor:pointer}.qz-tabs button:hover{color:var(--qz-text);background:var(--qz-elevated)}.qz-tabs button[aria-selected=true]{border-color:color-mix(in srgb,var(--qz-accent) 25%,var(--qz-border));background:var(--qz-accent-soft);color:var(--qz-text)}.qz-tabs button[aria-selected=true] .qz-icon{color:var(--qz-accent)}.qz-content{padding-top:24px}.qz-stack{display:grid;gap:14px;min-width:0}.qz-section-title{font-size:calc(27px * var(--qz-scale, 1));font-weight:700;letter-spacing:-.032em;line-height:1.17}.qz-section-description{margin-top:5px;color:var(--qz-muted)}.qz-muted{color:var(--qz-muted);font-weight:400}.qz-mono{font:400 calc(12px * var(--qz-scale, 1))/1.5 var(--mono, ui-monospace, monospace)}.qz-path{display:block;min-width:0;overflow:hidden;color:var(--qz-muted);text-overflow:ellipsis;white-space:nowrap}.qz-note-headings :is(h1,h2,h3,h4,h5,h6){color:var(--qz-note-heading-color, var(--qz-preview-text, var(--qz-text)));line-height:1.25;font-weight:600}.qz-note-headings h1{font-size:1.802em;font-weight:700}.qz-note-headings h2{font-size:1.602em}.qz-note-headings h3{font-size:1.422em}.qz-note-headings h4{font-size:1.278em}.qz-note-headings h5{font-size:1.121em}.qz-note-headings h6{font-size:1em}.qz-app[data-note-heading-lines=theme] .qz-note-headings :is(h1,h2),.qz-app[data-note-heading-lines=all] .qz-note-headings :is(h1,h2,h3,h4,h5,h6){padding-block-end:.25em;border-block-end:1px solid var(--qz-note-line-color, var(--mdnb-heading-rule-soft, var(--qz-border)))}.qz-app[data-note-heading-lines=theme] .qz-note-headings :is(h3,h4,h5,h6){padding-inline-start:8px;margin-inline-start:-10px;border-inline-start:2px solid var(--qz-note-line-color, var(--mdnb-heading-rail, var(--qz-border)))}.qz-actions{gap:6px;flex-wrap:wrap}.qz-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;max-width:100%;min-height:36px;padding:5px 11px;border:1px solid var(--qz-border);border-radius:8px;background:var(--qz-surface);color:var(--qz-text);font-size:calc(13px * var(--qz-scale, 1));font-weight:600;text-align:center;cursor:pointer}.qz-button:not(:disabled):hover{background:var(--qz-elevated);border-color:var(--border-strong, var(--qz-muted))}.qz-button[data-variant=primary]{border-color:var(--qz-accent);background:var(--qz-accent);color:var(--accent-fg, var(--qz-canvas))}.qz-button[data-variant=primary]:not(:disabled):hover{border-color:var(--accent-hover, var(--qz-accent));background:var(--accent-hover, var(--qz-accent))}.qz-app[data-accent=custom] .qz-button[data-variant=primary]{color:var(--qz-accent-foreground, var(--qz-canvas))}.qz-app[data-accent=custom] .qz-button[data-variant=primary]:not(:disabled):hover{border-color:var(--qz-accent);background:color-mix(in srgb,var(--qz-accent) 90%,var(--qz-canvas))}.qz-button[data-variant=quiet]{border-color:transparent;background:transparent;color:var(--qz-muted)}.qz-button[data-variant=quiet]:not(:disabled):hover{color:var(--qz-text)}.qz-icon-button{min-width:36px;padding-inline:8px}.qz-input{min-width:0;max-width:100%;min-height:36px;padding:6px 9px;border:1px solid var(--qz-border);border-radius:8px;background:var(--qz-elevated);color:var(--qz-text);font-size:calc(13px * var(--qz-scale, 1))}.qz-input::placeholder{color:var(--qz-muted);opacity:1}.qz-field{display:grid;gap:5px;min-width:0;font-size:calc(13px * var(--qz-scale, 1));font-weight:600}.qz-field .qz-input{width:100%;font-weight:400}.qz-inline-field{gap:8px;color:var(--qz-muted);font-size:calc(13px * var(--qz-scale, 1))}.qz-inline-field .qz-input{max-width:min(36ch,52%);font-weight:600}.qz-check-label{display:flex;align-items:center;gap:8px}.qz-panel-surface{min-width:0;border:1px solid var(--qz-border);border-radius:12px;background:var(--qz-surface)}.qz-notice{padding:11px 13px;border:1px solid color-mix(in srgb,var(--qz-warning) 42%,var(--qz-border));border-radius:9px;background:color-mix(in srgb,var(--qz-warning) 7%,var(--qz-surface));font-size:calc(13px * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-notice[data-variant=neutral]{border-color:var(--qz-border);background:var(--qz-surface)}.qz-notice.qz-error{border-color:color-mix(in srgb,var(--qz-danger) 53%,var(--qz-border));background:color-mix(in srgb,var(--qz-danger) 9%,var(--qz-surface))}.qz-empty{display:grid;place-items:center;gap:8px;padding:28px 16px;border:1px dashed var(--qz-border);border-radius:12px;color:var(--qz-muted);text-align:center}.qz-empty :is(h2,h3){color:var(--qz-text);font-size:calc(17px * var(--qz-scale, 1));font-weight:650}.qz-empty .qz-button{margin-top:4px}.qz-empty-icon,.qz-note-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:9px;background:var(--qz-accent-soft);color:var(--qz-accent)}.qz-visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.qz-board-meta{gap:2px 12px;padding-block:2px}.qz-board-meta>.qz-actions{margin-inline-start:auto}.qz-result-count{color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-weight:600}.qz-index{display:inline-flex;align-items:baseline;gap:7px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1))}.qz-index:empty{display:none}.qz-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(172px,1fr);gap:10px;min-width:0;padding:2px 2px 10px;overflow-x:auto;overscroll-behavior-inline:contain}.qz-lane{--qz-status: var(--qz-muted);min-width:0;min-height:308px;padding:9px;border:1px solid color-mix(in srgb,var(--qz-status) 20%,var(--qz-border));border-radius:12px;background:linear-gradient(180deg,color-mix(in srgb,var(--qz-status) 7%,var(--qz-surface)),var(--qz-surface) 105px)}.qz-app [data-lane-status=ready]{--qz-status: var(--qz-info)}.qz-app [data-lane-status=in_progress]{--qz-status: var(--qz-accent)}.qz-app [data-lane-status=review]{--qz-status: var(--qz-warning)}.qz-app [data-lane-status=done]{--qz-status: var(--qz-ok)}.qz-app [data-lane-status=repair]{--qz-status: var(--qz-danger)}.qz-lane-heading{display:flex;align-items:center;gap:7px;padding:3px 2px 10px;font-size:calc(13px * var(--qz-scale, 1));font-weight:650;overflow-wrap:anywhere}.qz-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--qz-status, var(--qz-ok))}.qz-dot[data-attention=true]{background:var(--qz-warning)}.qz-count{margin-inline-start:auto;padding:1px 6px;border:1px solid var(--qz-border);border-radius:999px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-lane-empty{padding:11px;border:1px dashed var(--qz-border);border-radius:8px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));text-align:center}.qz-cards,.qz-todo-list{list-style:none;padding:0}.qz-cards{display:grid;gap:8px}.qz-cards li{min-width:0}.qz-cards li[draggable=true]{cursor:grab}.qz-cards li[draggable=true]:active{cursor:grabbing}.qz-ticket{border:1px solid var(--qz-border);border-radius:9px;background:var(--qz-elevated);box-shadow:var(--shadow-sm, none)}.qz-ticket:hover,.qz-ticket:focus-within{border-color:var(--border-strong, var(--qz-muted))}.qz-ticket-content{display:grid;gap:5px;padding:10px 10px 8px}.qz-note-link{display:flex;align-items:start;justify-content:space-between;gap:6px;min-height:28px;padding:4px 0;border:0;background:transparent;color:var(--qz-text);font-size:calc(14px * var(--qz-scale, 1));font-weight:650;line-height:1.4;text-align:start;overflow-wrap:anywhere;cursor:pointer}.qz-note-link .qz-icon{width:13px;height:13px;margin-top:3px;color:var(--qz-muted)}.qz-note-link:hover{text-decoration:underline}.qz-ticket-progress{display:flex;align-items:center;gap:8px;margin-top:3px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-ticket-progress progress{width:min(54px,40%);height:5px;accent-color:var(--qz-ok);border:0;border-radius:6px;overflow:hidden}.qz-ticket-progress progress::-webkit-progress-bar{background:var(--qz-border)}.qz-ticket-progress progress::-webkit-progress-value{border-radius:6px;background:var(--qz-ok)}.qz-badge{padding:2px 5px;border-radius:5px;background:color-mix(in srgb,var(--qz-warning) 17%,var(--qz-surface));font-size:calc(12px * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-ticket-footer{position:relative;padding:5px;border-top:1px solid var(--qz-border)}.qz-ticket-status{padding-inline-end:calc(var(--qz-action-size) + 7px)}.qz-ticket-status .qz-input{width:100%;min-height:var(--qz-action-size);padding:3px 6px;border-color:var(--qz-border);background:var(--qz-surface);color:var(--qz-text)}.qz-ticket-status .qz-input:not(:disabled):hover{background:var(--qz-elevated);border-color:var(--border-strong, var(--qz-muted))}.qz-ticket-actions summary{position:absolute;inset-block-start:5px;inset-inline-end:5px;min-height:var(--qz-action-size);min-width:var(--qz-action-size);list-style:none}.qz-ticket-actions summary::-webkit-details-marker{display:none}.qz-ticket-action-list{display:grid;gap:1px;margin-top:5px;padding-top:5px;border-top:1px solid var(--qz-border)}.qz-ticket-action-list .qz-button{justify-content:start;min-height:32px;text-align:start}.qz-ticket-action-list .qz-destructive:not(:disabled),.qz-notice .qz-destructive:not(:disabled),.qz-settings-actions .qz-destructive:not(:disabled){color:var(--qz-danger)}.qz-app [role=alertdialog]:focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-lane[data-drop-target]{border-color:var(--qz-accent);box-shadow:0 0 0 2px var(--qz-accent-soft),inset 0 0 0 1px var(--qz-accent)}.qz-cards li[data-drop-before]{box-shadow:0 -3px 0 -1px var(--qz-accent)}.qz-cards li[data-drop-before]{position:relative}.qz-cards li[data-drop-before]:before{content:"";position:absolute;inset-inline:0;inset-block-start:-6px;height:3px;border-radius:2px;background:var(--qz-accent)}.qz-ticket-form{display:grid;gap:12px;max-width:630px;padding:16px}.qz-ticket-form h3{font-size:calc(17px * var(--qz-scale, 1));font-weight:650}.qz-note-preview{max-height:180px;margin:0;padding:10px;overflow:auto;background:var(--qz-canvas);white-space:pre-wrap;overflow-wrap:anywhere}.qz-todos{width:100%;max-width:1100px}.qz-todo-filters{display:flex;flex-wrap:wrap;gap:12px;padding:12px}.qz-todo-filters .qz-field{flex:1 1 135px}.qz-todo-filters .qz-field:first-child{flex:3 1 245px}.qz-search{position:relative;display:block}.qz-search .qz-icon{position:absolute;inset-block-start:10px;inset-inline-start:9px;color:var(--qz-muted);pointer-events:none}.qz-search .qz-input{padding-inline-start:32px}.qz-todo-header{display:flex;align-items:center;gap:10px;min-width:0;padding:12px 14px}.qz-todo-identity{flex:1;min-width:0}.qz-todo-identity h3{display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px;font-size:calc(15px * var(--qz-scale, 1));font-weight:650;overflow-wrap:anywhere}.qz-todo-meta{display:flex;align-items:baseline;gap:6px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1))}.qz-todo-meta>span:first-child{min-width:0;overflow-wrap:anywhere}.qz-status-pill{--qz-status: var(--qz-muted);display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--qz-status) 13%,var(--qz-surface));font-size:calc(12px * var(--qz-scale, 1));font-weight:500}.qz-status-pill .qz-dot{width:6px;height:6px}.qz-todo-row{display:flex;align-items:center;border-top:1px solid var(--qz-border)}.qz-todo-row:hover,.qz-todo-row:focus-within{background:var(--qz-elevated)}.qz-todo-row:last-child{border-radius:0 0 12px 12px}.qz-todo-check{display:flex;align-items:baseline;gap:10px;flex:1;min-width:0;padding:10px 14px;overflow-wrap:anywhere;cursor:pointer}.qz-todo-check input{flex:none;align-self:start;width:16px;height:16px;margin:2px 0 0}.qz-todo-check:has(input:disabled){cursor:default}.qz-todo-row[data-checked=true] .qz-todo-check span{color:var(--qz-muted);text-decoration:line-through}.qz-todo-row>.qz-button{margin-inline-end:6px}@container qz-app (max-width: 650px){.qz-board{grid-auto-columns:clamp(170px,65cqi,244px)}}@container qz-app (max-width: 520px){.qz-header{gap:14px;padding-bottom:14px}.qz-tabs{width:100%;order:1}.qz-tabs button{flex:1;gap:5px;padding-inline:5px}.qz-content{padding-top:18px}.qz-section-title{font-size:calc(24px * var(--qz-scale, 1))}.qz-inline-field{width:100%}.qz-inline-field .qz-input{flex:1;max-width:none}.qz-board-meta>.qz-actions{margin-inline-start:0}.qz-todo-filters .qz-field:first-child{flex-basis:100%}.qz-todo-header{padding-inline:10px}.qz-todo-header .qz-note-icon{display:none}}@media (pointer: coarse){.qz-app{--qz-action-size: 44px}.qz-app :is(.qz-button,.qz-tabs button,.qz-input,.qz-ticket-status .qz-input,.qz-ticket-actions summary,.qz-note-tree :is(summary,button),.qz-todo-check,.qz-settings-check,.qz-note-link){min-height:44px}.qz-app :is(.qz-icon-button,.qz-color-swatches button){min-width:44px}.qz-color-swatches button{min-height:44px}.qz-todo-check input{width:22px;height:22px}.qz-note-link{align-items:center}}@media (hover: none){.qz-note-block .qz-note-edit-block{opacity:1}}@container qz-app (max-width: 440px){.qz-tabs .qz-icon{display:none}}@container qz-app (max-width: 360px){.qz-tabs button{padding-inline:2px}.qz-workspace .qz-input{max-width:min(140px,40vw)}}.qz-app[data-interface-text=large]{--qz-scale: 1.2}.qz-loading{padding:8px 2px}.qz-board-hint{font-size:calc(12px * var(--qz-scale, 1))}.qz-menu{position:relative}.qz-menu-list{position:absolute;inset-block-start:calc(100% + 4px);inset-inline-end:0;z-index:5;display:grid;gap:2px;min-width:200px;padding:4px;background:var(--qz-elevated);box-shadow:var(--shadow-md, 0 6px 20px rgb(0 0 0 / .18))}.qz-menu-list .qz-button{justify-content:start;width:100%;text-align:start}.qz-board-wrap{position:relative;min-width:0}.qz-board-wrap:before,.qz-board-wrap:after{content:"";position:absolute;inset-block:0;z-index:1;width:28px;opacity:0;pointer-events:none;transition:opacity .15s}.qz-board-wrap:before{inset-inline-start:0;background:linear-gradient(to right,var(--qz-canvas),transparent)}.qz-board-wrap:after{inset-inline-end:0;background:linear-gradient(to left,var(--qz-canvas),transparent)}.qz-board-wrap[data-more-start]:before,.qz-board-wrap[data-more-end]:after{opacity:.9}', jf = ".qz-chat{width:100%;max-width:1100px}.qz-chat-heading{position:relative}.qz-notice.qz-chat-confirm{position:absolute;z-index:20;inset-block-start:calc(100% + 6px);inset-inline-end:0;width:min(440px,100%);background:var(--qz-elevated, var(--qz-surface));box-shadow:0 8px 24px #00000038}.qz-chat-workspace{min-width:0;overflow-wrap:anywhere}.qz-chat-embed{height:max(380px,calc(100dvh - 264px));overflow:hidden}.qz-chat-embed [data-role=user] .message-bubble.user-bubble{max-width:min(78%,680px);border:1px solid color-mix(in srgb,var(--qz-accent) 38%,var(--qz-border));border-end-end-radius:4px;background:color-mix(in srgb,var(--qz-accent) 16%,var(--qz-surface));color:var(--qz-text)}.qz-chat-embed [data-role=assistant]>.message-bubble{padding-inline-start:12px;border-inline-start:3px solid color-mix(in srgb,var(--qz-muted) 45%,transparent)}@media (forced-colors: active){.qz-chat-embed [data-role=user] .message-bubble.user-bubble{border-color:Highlight}.qz-chat-embed [data-role=assistant]>.message-bubble{border-inline-start-color:CanvasText}}.qz-approval{position:relative;display:inline-flex;flex:none}.qz-approval-trigger{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--qz-muted);font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}.qz-approval-trigger:hover,.qz-approval-trigger[aria-expanded=true]{background:var(--qz-accent-soft);color:var(--qz-text)}.qz-approval-trigger:focus-visible{outline:2px solid var(--qz-accent);outline-offset:-2px}.qz-approval-trigger .qz-icon{width:13px;height:13px}.qz-approval-list{position:fixed;z-index:30;display:grid;gap:2px;width:min(280px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto;padding:4px;background:var(--qz-elevated, var(--qz-surface));box-shadow:0 8px 24px #00000038}.qz-approval-choices{display:grid;gap:2px}.qz-approval-option{display:flex;align-items:flex-start;gap:8px;width:100%;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:var(--qz-text);font:inherit;font-size:13px;text-align:start;cursor:pointer}.qz-approval-option:hover:not(:disabled),.qz-approval-option:focus-visible{background:var(--qz-accent-soft)}.qz-approval-option:focus-visible{outline:2px solid var(--qz-accent);outline-offset:-2px}.qz-approval-option:disabled{cursor:default;opacity:.55}.qz-approval-option[aria-checked=true]{color:var(--qz-link)}.qz-approval-option .qz-icon{flex:none;width:13px;height:13px;margin-block-start:3px}.qz-approval-text{display:grid;flex:1;min-width:0}.qz-approval-text strong{font-weight:600}.qz-approval-text small{color:var(--qz-muted);font-size:11px;line-height:1.35}.qz-approval-error,.qz-approval-note{margin:0;padding:4px 8px;font-size:11px}.qz-approval-error{color:var(--qz-danger)}.qz-approval-note{color:var(--qz-muted)}.qz-approval [data-mode=reads]{color:var(--qz-accent)}.qz-approval [data-mode=trust]{color:var(--qz-ok)}.qz-approval [data-mode=yolo]{color:var(--qz-danger)}.qz-chat-start{display:grid;gap:12px;min-width:0}.qz-chat-suggestions{justify-content:center}.qz-chat-above{display:grid;gap:8px;min-width:0;max-height:40dvh;overflow-y:auto}.qz-chat-above:empty{display:none}.qz-chat-embed .qz-chat-above{padding:8px 12px}.qz-chat-embed .qz-chat-above:empty{padding:0}.qz-chat-message{display:flex;align-items:center;justify-content:space-between;gap:8px}.qz-chat-failed{max-height:120px;margin:0;padding-inline-start:10px;border-inline-start:3px solid var(--qz-border);overflow-y:auto;white-space:pre-wrap}.qz-chat-chip{display:flex;align-items:center;justify-self:start;gap:7px;max-width:100%;padding-inline-start:10px;border:1px solid var(--qz-border);border-radius:8px;background:var(--qz-accent-soft)}.qz-chat-chip .qz-icon-button{flex:none}.qz-chat-note{gap:6px}.qz-chat-composer{display:grid;gap:8px;padding:10px}.qz-chat-composer textarea{width:100%;min-height:76px;resize:vertical}.qz-chat-composer .qz-actions{justify-content:flex-end}.qz-link-button{padding:0;border:0;background:none;color:var(--qz-link, var(--qz-accent));font:inherit;text-decoration:underline;cursor:pointer}.qz-link-button:focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-changes-dialog{margin:auto;width:min(960px,calc(100vw - 32px));max-height:calc(100dvh - 48px);padding:16px;border:1px solid var(--qz-border);border-radius:10px;background:var(--qz-elevated, var(--qz-surface));color:var(--qz-text);overflow-y:auto}.qz-changes-dialog::backdrop{background:#00000059}.qz-changes-dialog h2,.qz-changes-dialog h3{margin:0}.qz-changes-heading,.qz-changes-group{display:flex;align-items:center;justify-content:space-between;gap:8px}.qz-change-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}.qz-change{display:grid;gap:6px;min-width:0;padding:8px;border:1px solid var(--qz-border);border-radius:8px}.qz-change-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}.qz-change-path{min-width:0;overflow-wrap:anywhere}.qz-change-counts{color:var(--qz-muted)}.qz-change-lint{color:var(--qz-warning)}.qz-change-actions{display:flex;gap:6px;margin-inline-start:auto}.qz-change-summary,.qz-change-outcome{margin:0}.qz-change-outcome[data-status=restored]{color:var(--qz-ok)}.qz-change-outcome[data-status=conflict],.qz-change-outcome[data-status=failed]{color:var(--qz-danger)}.qz-change-findings{margin:0;padding-inline-start:20px}.qz-change-findings [data-severity=error]{color:var(--qz-danger)}.qz-diff{overflow:auto;border:1px solid var(--qz-border);border-radius:6px;background:var(--qz-surface)}.qz-diff-row{display:flex;box-sizing:border-box;min-width:max-content;line-height:18px;white-space:pre}.qz-diff-row[data-kind=add]{background:color-mix(in srgb,var(--qz-ok) 16%,transparent)}.qz-diff-row[data-kind=del]{background:color-mix(in srgb,var(--qz-danger) 16%,transparent)}.qz-diff-row[data-kind=hunk]{color:var(--qz-muted);background:var(--qz-accent-soft)}.qz-diff-num{flex:none;width:4.5ch;padding-inline-end:1ch;color:var(--qz-muted);text-align:end;-webkit-user-select:none;user-select:none}.qz-diff-sign{flex:none;width:2ch;-webkit-user-select:none;user-select:none}.qz-diff-text{padding-inline-end:8px}.qz-diff-notes{margin:0;padding-inline-start:20px}.qz-diff-both{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px}", Wf = '.qz-board-view-panel{padding:14px}.qz-board-view-settings{display:flex;flex-wrap:wrap;align-items:start;gap:16px 24px;font-size:calc(13px * var(--qz-scale, 1))}.qz-board-view-settings>.qz-check-label{align-self:center}.qz-board-setting-group{display:grid;gap:8px;min-inline-size:0;margin:0;padding:0;border:0}.qz-board-setting-group legend{margin-bottom:6px;padding:0;font-weight:600}.qz-board-order-group{flex-basis:100%}.qz-board-order-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px 12px}.qz-board[data-density=compact]{gap:6px}.qz-board[data-density=compact] .qz-lane{padding:6px}.qz-board[data-density=compact] .qz-lane-heading{padding-block-end:6px}.qz-board[data-density=compact] .qz-cards{gap:4px}.qz-board[data-density=compact] .qz-ticket-content{gap:2px;padding:6px}.qz-board[data-density=compact] .qz-ticket-footer{padding-block:2px}.qz-board[data-density=compact] .qz-ticket-actions summary{inset-block-start:2px}.qz-lane-help{margin:0 2px 8px;font-size:calc(12px * var(--qz-scale, 1))}.qz-folder-label{display:inline-flex;align-items:center;gap:4px;overflow-wrap:anywhere}.qz-folder-label-dot{flex:none;width:.55em;height:.55em;border-radius:50%;background:var(--qz-folder-label-color)}.qz-ticket-badges{flex-wrap:wrap}.qz-ticket-badges .qz-folder-label{padding:2px 5px;border:1px solid var(--qz-border);border-radius:5px;font-size:calc(12px * var(--qz-scale, 1))}.qz-todo-saved-filters{flex-basis:100%}.qz-todo-saved-filters summary{display:inline-flex;width:fit-content;list-style:none}.qz-todo-saved-filters summary::-webkit-details-marker{display:none}.qz-todo-saved-filters summary:after{content:"▾";color:var(--qz-muted)}.qz-todo-saved-filters[open] summary:after{content:"▴"}.qz-todo-saved-controls{display:grid;gap:8px;padding-block-start:10px}.qz-todo-saved-row{display:flex;flex-wrap:wrap;align-items:end;gap:8px}.qz-todo-filters .qz-todo-saved-row .qz-field{flex:0 1 240px}.qz-todo-saved-row>p{flex-basis:100%;font-size:calc(13px * var(--qz-scale, 1))}.qz-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}.qz-header>.qz-workspace{justify-self:end}@container qz-app (max-width: 860px){.qz-header{display:flex}}.qz-success{display:flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid color-mix(in srgb,var(--qz-ok) 45%,var(--qz-border));border-radius:9px;background:color-mix(in srgb,var(--qz-ok) 9%,var(--qz-surface));font-size:calc(13px * var(--qz-scale, 1))}.qz-success .qz-icon{color:var(--qz-ok)}.qz-notice-action{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}.qz-form-hint,.qz-field-hint{font-size:calc(12px * var(--qz-scale, 1));font-weight:400}.qz-todo-heading{color:var(--qz-muted);font-size:.9em}@media (pointer: coarse){.qz-board-hint{display:none}}@media (max-width: 640px){.qz-tasks-view .qz-section-description,.qz-narrow-hide{display:none}.qz-board-meta{margin-block:-4px}}', Hf = ".qz-notes-layout{display:grid;grid-template-columns:minmax(190px,1fr) minmax(0,3fr);gap:14px;align-items:start}.qz-note-browser,.qz-note-editor,.qz-note-create{display:grid;gap:12px;padding:14px}.qz-note-browser{max-height:72vh;overflow:auto}.qz-note-browser-heading{display:flex;align-items:center;gap:8px;min-width:0;font-size:calc(15px * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-note-browser-icon{display:inline-flex;flex:none;color:var(--qz-accent)}.qz-note-pins{display:grid;gap:5px}.qz-note-pins h4{margin:0;font-size:calc(13px * var(--qz-scale, 1))}.qz-note-create{grid-template-columns:minmax(0,1fr) auto;align-items:end}.qz-note-create .qz-error,.qz-note-create>p{grid-column:1 / -1;margin:0}.qz-note-tree{display:grid;gap:3px;padding:0;list-style:none}.qz-note-tree .qz-note-tree{margin-inline-start:10px}.qz-note-tree :is(summary,button){width:100%;min-height:32px;padding:5px 7px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--qz-text);text-align:start;overflow-wrap:anywhere;cursor:pointer}.qz-note-tree :is(summary,button){display:flex;align-items:center;gap:7px}.qz-note-tree summary{list-style:none}.qz-note-tree summary::-webkit-details-marker{display:none}.qz-note-tree-arrow{display:flex;flex:none;transform:rotate(-90deg)}.qz-note-tree details[open]>summary>.qz-note-tree-arrow{transform:none}.qz-note-tree-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qz-note-tree :is(summary,button):hover{background:var(--qz-elevated)}.qz-note-tree button[aria-current=true]{border-color:color-mix(in srgb,var(--qz-accent) 26%,var(--qz-border));background:var(--qz-accent-soft)}.qz-note-toolbar{gap:8px}.qz-note-toolbar-file{display:flex;flex:1 1 18ch;align-items:center;gap:6px;min-width:0}.qz-note-toolbar-file .qz-path{min-width:0}.qz-note-toolbar .qz-note-pin-button{flex:none;padding-inline:8px}.qz-note-pin-button[aria-pressed=true]{color:var(--qz-accent);background:var(--qz-accent-soft)}.qz-note-column{width:100%;max-width:800px;margin-inline:auto;padding-inline:20px}.qz-note-column-narrow{max-width:620px}.qz-note-column-wide{max-width:1000px}.qz-note-column-full{max-width:none}.qz-note-text,.qz-note-block-text{resize:vertical;font:400 var(--qz-note-raw-size, 16px)/var(--qz-note-line-height, 1.55) var(--mono, ui-monospace, monospace)}.qz-app:has(.qz-notes-tab:not([hidden]) .qz-note-source),.qz-content:has(>.qz-notes-tab:not([hidden]) .qz-note-source),.qz-notes-tab:has(.qz-note-source),.qz-notes-view:has(.qz-note-source),.qz-note-editor:has(.qz-note-source),.qz-note-source{display:flex;flex:1;flex-direction:column}.qz-notes-layout:has(.qz-note-source){flex:1}.qz-note-split:has(.qz-note-source){flex:1}.qz-note-main:has(.qz-note-source){display:flex;flex-direction:column;gap:12px}.qz-note-editor:has(.qz-note-source){align-self:stretch}.qz-note-text{flex:1 0 auto;min-height:360px}.qz-app .qz-note-source textarea.qz-note-text{min-height:360px}.qz-note-message{font-size:calc(12px * var(--qz-scale, 1))}.qz-note-message:empty{display:none}.qz-note-save-status{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qz-note-pin-button[aria-disabled=true]{opacity:.55;cursor:default}.qz-notes-rendered{min-width:0;min-height:360px;padding-block:14px 32px;font:400 var(--qz-note-text-size, 16px)/var(--qz-note-line-height, 1.55) var(--qz-note-font, var(--font-body, sans-serif));overflow-wrap:anywhere}.qz-notes-rendered :is(p,ul,ol,pre,blockquote,table,h1,h2,h3,h4,h5,h6){margin:0 0 .9em}.qz-notes-rendered :is(ul,ol){padding-inline-start:1.5em}.qz-notes-rendered :is(code,pre){font-family:var(--mono, ui-monospace, monospace);font-size:.9em}.qz-notes-rendered pre code{font-size:inherit}.qz-notes-rendered pre{overflow-x:auto;padding:10px;border:1px solid var(--qz-border);border-radius:6px;background:var(--qz-elevated)}.qz-notes-rendered blockquote{padding:6px 12px;border-inline-start:3px solid var(--qz-border)}.qz-notes-rendered blockquote>:last-child{margin-block-end:0}.qz-notes-rendered :not(pre)>code{padding:.1em .3em;border-radius:4px;background:var(--qz-elevated)}.qz-notes-rendered :is(.hljs-keyword,.hljs-selector-tag,.hljs-meta){color:color-mix(in srgb,var(--qz-accent) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-string,.hljs-regexp){color:color-mix(in srgb,var(--qz-ok) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-number,.hljs-literal,.hljs-variable){color:color-mix(in srgb,var(--qz-warning) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-title,.hljs-attr,.hljs-built_in,.hljs-attribute){color:color-mix(in srgb,var(--qz-info) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-comment,.hljs-quote){color:var(--qz-muted);font-style:italic}.qz-notes-rendered table{display:block;border-collapse:collapse;overflow-x:auto}.qz-notes-rendered :is(th,td){padding:5px 8px;border:1px solid var(--qz-border)}.qz-notes-rendered a{color:var(--qz-link)}.qz-note-task{list-style:none}.qz-note-task-checkbox{accent-color:var(--qz-accent);margin-inline:0 .25em}.qz-note-task-completed>.qz-note-task-text,.qz-note-task-completed>p>.qz-note-task-text{color:var(--qz-muted);text-decoration:line-through}.qz-note-block{position:relative;display:flow-root}.qz-note-block-content{cursor:text}.qz-note-block .qz-note-edit-block{position:absolute;inset-block-start:0;inset-inline-end:-20px;min-height:24px;width:24px;padding:2px;color:var(--qz-muted);opacity:0}.qz-note-block:hover .qz-note-edit-block,.qz-note-edit-block:focus-visible{opacity:1}.qz-note-block-editor{display:grid;gap:6px;margin-block-end:.9em}.qz-note-block-editor .qz-actions{justify-content:end}.qz-block-hint{margin-inline-end:auto}.qz-wikilink{max-width:100%;padding:0;border:0;background:transparent;color:var(--qz-link);font:inherit;text-align:start;text-decoration:underline;overflow-wrap:anywhere;cursor:pointer}.qz-note-backlinks{border-top:1px solid var(--qz-border);padding-top:12px}.qz-note-backlinks h3{margin:0 0 6px;font-size:calc(14px * var(--qz-scale, 1))}.qz-note-backlinks ul{display:grid;gap:4px;margin:0;padding-inline-start:1.25em}.qz-note-image{color:var(--qz-muted)}.qz-note-deleted{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.qz-note-deleted>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.qz-note-deleted .qz-error{flex-basis:100%}.qz-notes-back{display:none;justify-self:start}.qz-note-split{display:grid;gap:12px;min-width:0}.qz-note-split[data-side]{grid-template-columns:minmax(0,1fr) minmax(240px,340px)}.qz-note-main{display:grid;gap:12px;align-content:start;min-width:0}.qz-tag{display:inline;padding:0 .35em;border:0;border-radius:999px;background:var(--qz-accent-soft);color:color-mix(in srgb,var(--qz-accent) 55%,var(--qz-text));font:inherit;font-size:.92em;white-space:nowrap}button.qz-tag{cursor:pointer}button.qz-tag:hover{background:color-mix(in srgb,var(--qz-accent) 22%,transparent)}button.qz-tag:focus-visible{outline:2px solid var(--qz-accent);outline-offset:1px}a .qz-tag{background:transparent;color:inherit;padding:0}.qz-note-tag-filter{display:flex;align-items:end;gap:6px}.qz-note-tag-filter .qz-field{flex:1}.qz-suggest{position:fixed;z-index:50;min-width:220px;max-width:min(420px,calc(100vw - 16px));max-height:260px;margin:0;padding:4px;overflow-y:auto;list-style:none;border:1px solid var(--qz-border);border-radius:8px;background:var(--qz-elevated, var(--qz-surface));box-shadow:0 6px 20px #0000002e}.qz-suggest-option{display:flex;align-items:baseline;gap:8px;min-width:0;padding:4px 8px;border-radius:5px;cursor:pointer}.qz-suggest-option[aria-selected=true]{background:var(--qz-accent-soft)}.qz-suggest-label{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qz-suggest-detail{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(12px * var(--qz-scale, 1))}.qz-find-bar{display:flex;flex-wrap:wrap;align-items:end;gap:8px;padding:8px;border:1px solid var(--qz-border);border-radius:8px;background:var(--qz-elevated)}.qz-find-field{flex:1 1 160px}.qz-find-count{align-self:center;min-width:7ch;font-size:calc(12px * var(--qz-scale, 1))}.qz-find-options{align-items:center}.qz-find-mark{position:fixed;z-index:5;border-radius:3px;background:color-mix(in srgb,var(--qz-warning, #e5a50a) 35%,transparent);outline:2px solid var(--qz-warning, #e5a50a);pointer-events:none}.qz-find-note{flex-basis:100%;margin:0;font-size:calc(12px * var(--qz-scale, 1))}.qz-note-history{display:grid;gap:10px;align-content:start;align-self:start;min-width:0;padding:10px}.qz-note-history-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.qz-note-history-heading h3{margin:0;font-size:calc(14px * var(--qz-scale, 1))}.qz-version-list{display:grid;gap:4px;max-height:40vh;margin:0;padding:0;overflow-y:auto;list-style:none}.qz-version{display:grid;gap:2px;width:100%;padding:6px 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--qz-text);font:inherit;text-align:start;cursor:pointer}.qz-version:hover{background:var(--qz-elevated)}.qz-version[aria-pressed=true]{border-color:color-mix(in srgb,var(--qz-accent) 26%,var(--qz-border));background:var(--qz-accent-soft)}.qz-version-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.qz-version-source{font-weight:600}.qz-version-badge{padding:0 6px;border:1px solid var(--qz-border);border-radius:999px;color:var(--qz-muted);font-size:calc(11px * var(--qz-scale, 1))}.qz-version-time,.qz-version-summary{font-size:calc(12px * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-version-caption{margin:0;font-size:calc(12px * var(--qz-scale, 1))}.qz-version-detail{min-width:0}.qz-properties{display:grid;gap:6px;padding-block:8px 0;border-bottom:1px solid var(--qz-border)}.qz-properties-toggle{display:inline-flex;align-items:center;gap:6px;justify-self:start;padding:2px 4px;border:0;background:transparent;color:var(--qz-text);font:inherit;font-weight:600;cursor:pointer}.qz-properties-toggle .qz-note-tree-arrow{transform:rotate(-90deg)}.qz-properties-toggle .qz-note-tree-arrow[data-open]{transform:none}.qz-properties-body{display:grid;gap:8px;padding-block-end:10px}.qz-properties-table{width:100%;border-collapse:collapse}.qz-properties-table th,.qz-properties-table td{padding:3px 6px;vertical-align:middle;text-align:start}.qz-properties-table th{width:28%;color:var(--qz-muted);font-weight:400;overflow-wrap:anywhere}.qz-properties-actions{width:32px}.qz-property-value{width:100%;min-height:28px;padding:2px 6px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--qz-text);font:inherit;text-align:start;overflow-wrap:anywhere;cursor:text}.qz-property-value:hover{border-color:var(--qz-border)}.qz-property-text{padding-inline:6px;overflow-wrap:anywhere}.qz-property-edit{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.qz-property-edit>.qz-input{flex:1 1 140px}.qz-property-chips{display:inline-flex;flex-wrap:wrap;gap:4px}.qz-property-chip{display:inline-flex;align-items:center;gap:2px;padding:0 8px;border-radius:999px;background:var(--qz-elevated);border:1px solid var(--qz-border)}.qz-property-chip-remove{display:inline-flex;padding:0;border:0;background:transparent;color:var(--qz-muted);cursor:pointer}.qz-property-chip-remove .qz-icon{width:12px;height:12px}.qz-property-status{max-width:260px}.qz-property-add{display:flex;flex-wrap:wrap;align-items:end;gap:8px}.qz-property-add .qz-field{flex:1 1 120px}.qz-property-add [role=alert]{flex-basis:100%;margin:0}.qz-move-dialog{width:min(640px,calc(100vw - 32px))}.qz-move-dialog p{margin:0}.qz-move-preview{max-height:30vh;margin:0;padding-inline-start:20px;overflow-y:auto;overflow-wrap:anywhere}@container qz-app (max-width: 900px){.qz-note-split[data-side]{grid-template-columns:minmax(0,1fr)}}@container qz-app (max-width: 680px){.qz-notes-layout,.qz-note-create{grid-template-columns:minmax(0,1fr)}.qz-notes-layout:has(.qz-note-source){grid-template-rows:auto 1fr}.qz-note-browser{max-height:none}.qz-notes-layout[data-note-open]>.qz-note-browser{display:none}.qz-notes-layout[data-note-open]>.qz-notes-back{display:inline-flex}}", Jf = '.qz-settings{display:grid;align-content:start;gap:20px;width:100%;max-width:1100px;min-width:0;container:qz-settings / inline-size}.qz-settings .qz-settings-grid,.qz-settings-fields{display:grid;align-items:start;gap:20px}.qz-settings-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}.qz-settings-grid[data-empty]{align-items:start}.qz-settings-header{position:sticky;inset-block-start:0;z-index:2;padding-block:8px;background:var(--qz-canvas)}.qz-settings-header,.qz-settings-nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.qz-settings-header{justify-content:space-between}.qz-settings-saved{font-size:calc(13px * var(--qz-scale, 1))}.qz-settings-nav .qz-button[aria-current=true]{border-color:var(--qz-accent);background:var(--qz-accent-soft)}.qz-onboarding{display:grid;gap:8px;padding-inline-start:20px;margin-block:0;list-style:decimal}.qz-settings-panel{display:grid;gap:12px;padding:16px}.qz-settings-panel .qz-settings-heading{justify-content:space-between}.qz-settings-panel .qz-settings-heading .qz-button{min-height:32px}.qz-settings-color-field{display:grid;gap:8px;min-width:0;font-size:calc(13px * var(--qz-scale, 1))}.qz-settings-color-mode{display:flex;align-items:end;gap:6px;min-width:0}.qz-settings-color-mode .qz-field{flex:1}.qz-settings-color-field input[type=color]{flex:none;width:40px;padding:4px;cursor:pointer}.qz-color-swatches{display:flex;flex-wrap:wrap;gap:7px}.qz-color-swatches button{width:32px;height:32px;padding:0;border:1px solid var(--qz-border);border-radius:8px;cursor:pointer}.qz-color-swatches button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3px #000}.qz-settings-panel-preview{display:grid;gap:8px;min-width:0;padding:16px 20px;border:1px solid var(--qz-border);border-radius:8px;color:var(--qz-preview-text);background:var(--qz-preview-background);font-family:var(--qz-note-font, var(--font-body, sans-serif));font-size:var(--qz-note-text-size);line-height:var(--qz-note-line-height)}.qz-settings-panel-preview[data-preview-theme=light]{--qz-preview-background: #fff;--qz-preview-text: #20232a}.qz-settings-panel-preview[data-preview-theme=dark]{--qz-preview-background: #17191e;--qz-preview-text: #ececf0}.qz-settings-panel-preview>span{font-size:calc(13px * var(--qz-scale, 1))}@container qz-settings (min-width: 760px){.qz-settings .qz-settings-grid{grid-template-columns:minmax(0,1fr) minmax(260px,330px)}.qz-settings .qz-settings-grid[data-empty]{grid-template-columns:repeat(2,minmax(0,1fr))}}.qz-settings .qz-settings-folders,.qz-settings .qz-settings-add,.qz-settings .qz-settings-folder,.qz-settings .qz-settings-migration,.qz-settings .qz-settings-notice{display:grid;min-width:0;gap:12px}.qz-settings .qz-settings-add,.qz-settings .qz-settings-folder{padding:16px}.qz-settings .qz-settings-add p{margin-block-start:4px}.qz-settings .qz-settings-add .qz-input{width:100%}.qz-settings .qz-settings-add>.qz-button{justify-self:start}.qz-settings .qz-settings-heading,.qz-settings .qz-settings-folder-identity,.qz-settings .qz-settings-folder-controls,.qz-settings .qz-settings-actions,.qz-settings .qz-settings-check{display:flex;align-items:center}.qz-settings .qz-settings-heading,.qz-settings .qz-settings-folder-identity,.qz-settings .qz-settings-check{gap:10px}.qz-settings .qz-settings-heading h3,.qz-settings .qz-settings-add h3,.qz-settings .qz-settings-folder h4{margin:0;color:var(--qz-text);font-size:calc(15px * var(--qz-scale, 1));font-weight:650}.qz-settings .qz-settings-count{padding:1px 7px;border:1px solid var(--qz-border);border-radius:999px;color:var(--qz-muted);font-size:calc(12px * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-settings .qz-settings-folder-icon{display:grid;flex:none;width:36px;height:36px;place-items:center;border-radius:9px;background:var(--qz-accent-soft);color:var(--qz-accent)}.qz-settings .qz-settings-folder-identity>div{display:grid;min-width:0;gap:3px;overflow-wrap:anywhere}.qz-settings .qz-settings-folder-controls{justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding-block-start:10px;border-top:1px solid var(--qz-border)}.qz-settings .qz-settings-actions{flex-wrap:wrap;gap:4px}.qz-settings .qz-settings-check{min-height:32px;font-size:calc(13px * var(--qz-scale, 1));cursor:pointer}.qz-settings .qz-settings-check input{flex:none;accent-color:var(--qz-accent)}.qz-settings .qz-settings-toggle{display:inline-grid;align-items:center;justify-items:start;-webkit-appearance:none;-moz-appearance:none;appearance:none;width:34px;height:20px;padding:2px;margin:0;border:1px solid var(--qz-muted);border-radius:999px;background:var(--qz-elevated);cursor:inherit}.qz-settings .qz-settings-toggle:before{width:12px;height:12px;border-radius:50%;background:var(--qz-muted);content:""}.qz-settings .qz-settings-toggle:checked{justify-items:end;border-color:var(--qz-accent);background:var(--qz-accent-soft)}.qz-settings .qz-settings-toggle:checked:before{background:var(--qz-accent)}.qz-settings .qz-settings-toggle:disabled{opacity:.6;cursor:default}@media (forced-colors: active){.qz-settings .qz-settings-toggle{display:inline-block;-webkit-appearance:auto;-moz-appearance:auto;appearance:auto;width:16px;height:16px}}.qz-settings .qz-settings-migration,.qz-settings .qz-settings-result{padding:12px;border:1px solid var(--qz-border);border-radius:9px;background:var(--qz-canvas);font-size:calc(13px * var(--qz-scale, 1))}.qz-settings .qz-settings-migration{gap:6px}.qz-settings .qz-settings-notice{gap:8px;overflow-wrap:anywhere}.qz-settings .qz-settings-migration-files{max-height:200px;margin:0;padding-inline-start:20px;overflow-y:auto;list-style:disc}.qz-settings .qz-button[data-destructive]{color:var(--qz-danger)}.qz-settings-disclosure{border-top:1px solid var(--qz-border);font-size:calc(13px * var(--qz-scale, 1))}.qz-settings-disclosure>summary{padding-block:8px;font-weight:650;cursor:pointer}.qz-column-list{display:grid;gap:8px;padding:0;list-style:none}.qz-column-row{display:flex;flex-wrap:wrap;align-items:end;gap:6px 10px}.qz-column-row .qz-field{flex:1 1 140px}.qz-column-row .qz-field>span{overflow-wrap:anywhere}.qz-column-row .qz-input,.qz-agent-prompt{width:100%}.qz-column-row .qz-settings-actions{align-items:end}.qz-column-row>.qz-stack{flex:1 1 160px;gap:4px}.qz-settings-board-folder h4{margin-block:0 6px}.qz-settings-panel h4{margin-block:8px 0}', ft = [
   { id: "chat", label: "Chat", icon: "chat" },
   { id: "tasks", label: "Tasks", icon: "board" },
   { id: "todos", label: "TODOs", icon: "checklist" },
@@ -14674,70 +14676,70 @@ const Uf = '.qz-app{--qz-canvas: var(--bg, Canvas);--qz-surface: var(--card, Can
   { id: "settings", label: "Settings", icon: "settings" }
 ], ei = { small: "14px", medium: "16px", large: "19px" }, Kf = { compact: 1.45, normal: 1.65, relaxed: 1.9 }, Zf = { chat: "Back to Chat", tasks: "Back to board", todos: "Back to TODOs" };
 function eg() {
-  const e = Us(), { preferences: t, status: n, ready: a, update: r } = Pf(e), [i, o] = R(null), [s, c] = R(null), [d, h] = R(null), [u, f] = R(null), [m, g] = R(null), [z, b] = R(0), [k, w] = R({}), [x, q] = R(/* @__PURE__ */ new Set()), N = Z(!1), v = Z(null);
+  const e = Us(), { preferences: t, status: n, ready: a, update: r } = Pf(e), [i, o] = S(null), [s, c] = S(null), [d, h] = S(null), [u, f] = S(null), [m, g] = S(null), [z, b] = S(0), [k, w] = S({}), [_, q] = S(/* @__PURE__ */ new Set()), N = Z(!1), v = Z(null);
   ae(() => {
-    let P = !1, ge = !1, ve;
+    let $ = !1, ge = !1, ve;
     const se = async () => {
-      if (!(P || ge)) {
+      if (!($ || ge)) {
         ge = !0, clearTimeout(ve);
         try {
           const he = await Me(oi(e));
-          P || g(he);
+          $ || g(he);
         } catch {
-          P || (ve = setTimeout(() => void se(), 3e3));
+          $ || (ve = setTimeout(() => void se(), 3e3));
         } finally {
           ge = !1;
         }
       }
     };
     return se(), window.addEventListener("focus", se), () => {
-      P = !0, clearTimeout(ve), window.removeEventListener("focus", se);
+      $ = !0, clearTimeout(ve), window.removeEventListener("focus", se);
     };
   }, [e, z]);
   const F = i ?? (t.startOn === "last" ? t.lastTab : t.startOn);
   F === "chat" && (N.current = !0);
-  const M = (m == null ? void 0 : m.filter((P) => P.companion)) ?? [], C = M.find((P) => P.id === t.workspaceId) ?? M[0], _ = F === "notes" && d ? M.find((P) => P.id === d.workspaceId) ?? C : C, L = _ ? t.folderAppearance[_.id] : void 0, D = (_ == null ? void 0 : _.id) ?? null, I = t.appearance, A = {
+  const M = (m == null ? void 0 : m.filter(($) => $.companion)) ?? [], E = M.find(($) => $.id === t.workspaceId) ?? M[0], x = F === "notes" && d ? M.find(($) => $.id === d.workspaceId) ?? E : E, O = x ? t.folderAppearance[x.id] : void 0, j = (x == null ? void 0 : x.id) ?? null, D = t.appearance, C = {
     "--qz-accent-override": bt(t.accent),
     "--qz-accent-foreground": Hl(t.accent),
-    "--qz-note-heading-color": bt(I.headingColor),
-    "--qz-note-line-color": bt(I.lineColor),
+    "--qz-note-heading-color": bt(D.headingColor),
+    "--qz-note-line-color": bt(D.lineColor),
     "--qz-note-text-size": ei[t.noteTextSize],
     "--qz-note-raw-size": ei[t.rawTextSize],
     "--qz-note-line-height": Kf[t.noteLineHeight],
     "--qz-note-font": t.noteFont === "mono" ? "var(--mono, ui-monospace, monospace)" : void 0
-  }, S = F === "settings" ? s === "board" : !(F === "todos" && t.todoScope === "all"), y = (P) => {
-    o(P), P !== "notes" && (h(null), f(null)), r({ lastTab: P });
-  }, B = (P) => {
+  }, R = F === "settings" ? s === "board" : !(F === "todos" && t.todoScope === "all"), y = ($) => {
+    o($), $ !== "notes" && (h(null), f(null)), r({ lastTab: $ });
+  }, L = ($) => {
     var ge, ve;
-    return (ve = (ge = v.current) == null ? void 0 : ge.querySelector(`#qz-tab-${P}`)) == null ? void 0 : ve.focus();
-  }, E = (P) => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(P.key)) return;
-    P.preventDefault();
-    const ge = ft.findIndex((se) => se.id === F), ve = P.key === "Home" ? ft[0] : P.key === "End" ? ft[ft.length - 1] : ft[(ge + (P.key === "ArrowRight" ? 1 : ft.length - 1)) % ft.length];
-    y(ve.id), B(ve.id);
-  }, O = (P) => {
-    c(P), y("settings"), B("settings");
-  }, H = (P) => {
-    (F === "chat" || F === "tasks" || F === "todos") && f({ tab: F, workspaceId: t.workspaceId }), h(P), y("notes"), B("notes");
+    return (ve = (ge = v.current) == null ? void 0 : ge.querySelector(`#qz-tab-${$}`)) == null ? void 0 : ve.focus();
+  }, A = ($) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes($.key)) return;
+    $.preventDefault();
+    const ge = ft.findIndex((se) => se.id === F), ve = $.key === "Home" ? ft[0] : $.key === "End" ? ft[ft.length - 1] : ft[(ge + ($.key === "ArrowRight" ? 1 : ft.length - 1)) % ft.length];
+    y(ve.id), L(ve.id);
+  }, I = ($) => {
+    c($), y("settings"), L("settings");
+  }, H = ($) => {
+    (F === "chat" || F === "tasks" || F === "todos") && f({ tab: F, workspaceId: t.workspaceId }), h($), y("notes"), L("notes");
   }, W = () => {
-    u && (r({ workspaceId: u.workspaceId }), y(u.tab), B(u.tab));
-  }, ee = (P) => {
-    h(null), r({ workspaceId: P });
-  }, [ue, fe] = R(0), [we, Re] = R(0), Ae = (P) => {
-    "noteView" in P && Re((ge) => ge + 1), r(P);
-  }, Pe = (P, ge = null) => {
-    ee(P.id), ge !== null && w((ve) => ({ ...ve, [P.uid]: ge })), y("chat"), B("chat"), fe((ve) => ve + 1);
-  }, Te = (P, ge) => w((ve) => {
-    if (ve[P] !== ge) return ve;
-    const { [P]: se, ...he } = ve;
+    u && (r({ workspaceId: u.workspaceId }), y(u.tab), L(u.tab));
+  }, ee = ($) => {
+    h(null), r({ workspaceId: $ });
+  }, [ue, fe] = S(0), [we, Re] = S(0), Ae = ($) => {
+    "noteView" in $ && Re((ge) => ge + 1), r($);
+  }, Pe = ($, ge = null) => {
+    ee($.id), ge !== null && w((ve) => ({ ...ve, [$.uid]: ge })), y("chat"), L("chat"), fe((ve) => ve + 1);
+  }, Te = ($, ge) => w((ve) => {
+    if (ve[$] !== ge) return ve;
+    const { [$]: se, ...he } = ve;
     return he;
-  }), j = () => O("folders");
+  }), U = () => I("folders");
   return /* @__PURE__ */ p(
     "div",
     {
       className: "qz-app",
-      "data-note-heading-lines": I.headingLines,
-      style: A,
+      "data-note-heading-lines": D.headingLines,
+      style: C,
       "data-contrast": t.highContrast ? "high" : void 0,
       "data-motion": t.motion,
       "data-interface-text": t.largerInterfaceText ? "large" : void 0,
@@ -14753,32 +14755,32 @@ function eg() {
             /* @__PURE__ */ l("span", { className: "qz-mark", children: /* @__PURE__ */ l(te, { name: "gem" }) }),
             /* @__PURE__ */ l("h1", { children: "Quartizo" })
           ] }),
-          /* @__PURE__ */ l("div", { className: "qz-tabs", ref: v, role: "tablist", "aria-label": "Quartizo", onKeyDown: E, children: ft.map((P) => /* @__PURE__ */ p(
+          /* @__PURE__ */ l("div", { className: "qz-tabs", ref: v, role: "tablist", "aria-label": "Quartizo", onKeyDown: A, children: ft.map(($) => /* @__PURE__ */ p(
             "button",
             {
-              id: `qz-tab-${P.id}`,
+              id: `qz-tab-${$.id}`,
               type: "button",
               role: "tab",
-              "aria-selected": F === P.id,
+              "aria-selected": F === $.id,
               "aria-controls": "qz-panel",
-              tabIndex: F === P.id ? 0 : -1,
-              onClick: () => y(P.id),
+              tabIndex: F === $.id ? 0 : -1,
+              onClick: () => y($.id),
               children: [
-                /* @__PURE__ */ l(te, { name: P.icon }),
-                P.label
+                /* @__PURE__ */ l(te, { name: $.icon }),
+                $.label
               ]
             },
-            P.id
+            $.id
           )) }),
           /* @__PURE__ */ p("div", { className: "qz-workspace-slot", children: [
-            !S && F === "todos" && /* @__PURE__ */ l("span", { className: "qz-muted qz-workspace-note", children: "Showing all folders" }),
-            /* @__PURE__ */ p("label", { className: "qz-workspace qz-inline-field", "data-hidden": S ? void 0 : "", children: [
-              (L == null ? void 0 : L.color) && L.color !== "theme" && /* @__PURE__ */ l(
+            !R && F === "todos" && /* @__PURE__ */ l("span", { className: "qz-muted qz-workspace-note", children: "Showing all folders" }),
+            /* @__PURE__ */ p("label", { className: "qz-workspace qz-inline-field", "data-hidden": R ? void 0 : "", children: [
+              (O == null ? void 0 : O.color) && O.color !== "theme" && /* @__PURE__ */ l(
                 "span",
                 {
                   "aria-hidden": "true",
                   className: "qz-folder-dot",
-                  style: { backgroundColor: bt(L.color) }
+                  style: { backgroundColor: bt(O.color) }
                 }
               ),
               /* @__PURE__ */ l("span", { children: "Workspace" }),
@@ -14786,16 +14788,16 @@ function eg() {
                 "select",
                 {
                   className: "qz-input",
-                  value: D ?? "",
+                  value: j ?? "",
                   disabled: !M.length || !a,
-                  title: _ == null ? void 0 : _.name,
-                  onChange: (P) => ee(Number(P.currentTarget.value)),
+                  title: x == null ? void 0 : x.name,
+                  onChange: ($) => ee(Number($.currentTarget.value)),
                   children: [
-                    !_ && /* @__PURE__ */ l("option", { value: "", children: m === null ? "Loading folders…" : "No folders connected" }),
-                    M.map((P) => {
+                    !x && /* @__PURE__ */ l("option", { value: "", children: m === null ? "Loading folders…" : "No folders connected" }),
+                    M.map(($) => {
                       var ve;
-                      const ge = (ve = t.folderAppearance[P.id]) == null ? void 0 : ve.emoji;
-                      return /* @__PURE__ */ l("option", { value: P.id, children: ge ? `${ge} ${P.name}` : P.name }, P.id);
+                      const ge = (ve = t.folderAppearance[$.id]) == null ? void 0 : ve.emoji;
+                      return /* @__PURE__ */ l("option", { value: $.id, children: ge ? `${ge} ${$.name}` : $.name }, $.id);
                     })
                   ]
                 }
@@ -14813,14 +14815,14 @@ function eg() {
                 active: F === "chat",
                 ready: a,
                 workspaces: m && M,
-                workspaceId: (C == null ? void 0 : C.id) ?? null,
+                workspaceId: (E == null ? void 0 : E.id) ?? null,
                 conversations: t.conversations,
                 onPreferencesChange: r,
                 notes: k,
                 onNoteDone: Te,
-                unsavedNotes: x,
+                unsavedNotes: _,
                 onOpenNote: H,
-                onSettings: j,
+                onSettings: U,
                 focusRequest: ue
               }
             ) }),
@@ -14829,11 +14831,11 @@ function eg() {
               {
                 api: e,
                 active: F === "tasks",
-                workspaceId: (C == null ? void 0 : C.id) ?? null,
+                workspaceId: (E == null ? void 0 : E.id) ?? null,
                 preferences: t,
                 onPreferencesChange: r,
-                onSettings: j,
-                onBoardSettings: () => O("board"),
+                onSettings: U,
+                onBoardSettings: () => I("board"),
                 onOpenNote: H,
                 onAskChat: Pe
               }
@@ -14843,10 +14845,10 @@ function eg() {
               {
                 api: e,
                 active: F === "todos",
-                workspaceId: (C == null ? void 0 : C.id) ?? null,
+                workspaceId: (E == null ? void 0 : E.id) ?? null,
                 preferences: t,
                 onPreferencesChange: r,
-                onSettings: j,
+                onSettings: U,
                 onOpenNote: H
               }
             ) }),
@@ -14860,11 +14862,11 @@ function eg() {
                 {
                   api: e,
                   active: F === "notes",
-                  workspaceId: D,
+                  workspaceId: j,
                   request: d,
                   preferences: t,
                   onPreferencesChange: r,
-                  onSettings: j,
+                  onSettings: U,
                   onAskChat: Pe,
                   onUnsavedChange: q,
                   noteViewReset: we
@@ -14880,9 +14882,9 @@ function eg() {
                 status: n,
                 section: s,
                 onSectionChange: c,
-                workspaceId: D,
+                workspaceId: j,
                 onWorkspaceChange: ee,
-                onWorkspacesChanged: () => b((P) => P + 1)
+                onWorkspacesChanged: () => b(($) => $ + 1)
               }
             )
           ] })

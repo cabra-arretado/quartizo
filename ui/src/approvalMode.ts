@@ -7,8 +7,10 @@
  *   GET  /api/status     -> `{yolo: boolean, disabled_approval_modes?: string[], ...}`
  *   POST /api/chat/mode {mode, slot} -> sets `normal` | `trust_reads` | `trust` on ONE slot.
  *     Needs the app's `permissions.sessionApproval` grant (403 `session_approval_not_granted`
- *     without it), a slot the app may control (404 otherwise), and a mode policy allows (403
- *     `mode_disabled_by_policy`). `yolo` from an app is refused: YOLO is process-wide and stays
+ *     without it), and a slot the app may control (404 otherwise). Normal, Reads and Trust are never
+ *     policy-deniable today, so `mode_disabled_by_policy` is handled only in case that widens. An
+ *     app's `normal` does not end YOLO (the gateway skips that for app callers). `yolo` from an app
+ *     is refused (403 `app_yolo_forbidden`): YOLO is process-wide and stays
  *     dashboard-only, so Quartizo only shows it.
  */
 import type { AppApi } from '@kirocrew/app-sdk'

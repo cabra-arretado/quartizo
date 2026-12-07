@@ -160,21 +160,30 @@ while deleting the data directory also loses registrations and audit state.
   which approval modes your security policy turns off.
 - `sessionApproval`, so the Chat tab's approval-mode picker can set Normal,
   Reads or Trust on its Conversation. KiroCrew's grant is wider than that: it
-  also lets an app send messages to, and approve or deny tool calls in, your
-  existing local sessions. Quartizo only changes the mode of Conversations it
-  created. It can't turn YOLO on; KiroCrew refuses that from any app.
+  also lets an app send messages to, approve or deny tool calls in, and change
+  the approval mode (up to Trust) of your existing local sessions. Quartizo only
+  changes the mode of the Conversation the picker is drawn in. It can't turn
+  YOLO on; KiroCrew refuses that from any app.
+
+The picker needs KiroCrew **0.16.0 or newer**, the first release whose
+embedded chat takes it in the composer row. On older KiroCrew the Chat tab
+works as before, without the picker, but the grant is still requested.
 
 `backend.signedPrincipal: true` makes the gateway send a signed claim naming
 the caller, and the backend refuses requests without one. Nothing else is
 requested (no events, storage, network or uploads).
 
 KiroCrew asks you to approve new permissions when an app update adds one.
-After updating Quartizo, open it on KiroCrew's Apps page and choose
-**Approve new permissions**. An update that first adds `sessionApproval` turns
-the app off until you enable it again there. Until then the Chat tab says it has no permission
-and the other tabs keep working. Without `sessionApproval` approved, the
-approval-mode picker says so when you pick a mode. See the
-[threat model](docs/threat-model.md) for what the chat grants share.
+After updating Quartizo, open it on KiroCrew's Apps page:
+
+- An update that first adds `sessionApproval` **turns the whole app off**,
+  every tab and the backend, until you enable it again there.
+- A new API grant (such as `/api/chat` or `/api/status`) leaves the app on but
+  held back until you choose **Approve new permissions**. Without `/api/chat`
+  the Chat tab says it has no permission and the other tabs keep working;
+  without `/api/status` the picker says it can't tell whether YOLO is on.
+
+See the [threat model](docs/threat-model.md) for what the chat grants share.
 
 ## Using it
 
