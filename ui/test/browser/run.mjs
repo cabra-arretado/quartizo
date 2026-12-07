@@ -921,9 +921,33 @@ class ChatMock {
     this.slots = new Map()
     this.failures = []
     this.runAfterSend = false
+    /** The approval-mode picker's traffic, kept apart from `calls` so delivery sequences stay exact. */
+    this.modeCalls = []
+    this.yolo = false
+    this.blockedModes = []
+    this.modeFailure = null
   }
   async install(page) {
     await page.route(url => new URL(url).pathname.startsWith('/api/chat'), route => this.handle(route))
+    await page.route(url => new URL(url).pathname === '/api/status', route => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ yolo: this.yolo, disabled_approval_modes: this.blockedModes }),
+    }))
+  }
+  /** `GET /api/chat/slots` and `POST /api/chat/mode`, as the picker uses them. */
+  approval(route, url, method) {
+    const json = (status, value) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(value) })
+    if (url.pathname === '/api/chat/slots' && method === 'GET') {
+      return json(200, [...this.slots].map(([key, slot]) => ({ key, trust: !!slot.trust, trust_reads: !!slot.trust_reads })))
+    }
+    const body = route.request().postDataJSON()
+    this.modeCalls.push(body)
+    if (this.modeFailure) return json(this.modeFailure.status, { code: this.modeFailure.code })
+    const slot = this.slots.get(body.slot)
+    if (!slot) return json(404, { code: 'slot_not_found' })
+    slot.trust = body.mode === 'trust'
+    slot.trust_reads = body.mode === 'trust_reads'
+    return json(200, { ok: true, mode: body.mode })
   }
   /** Fail the next `times` requests of this kind with an HTTP status, or abort them when status is 0. */
   fail(kind, status, times = 1, body = '') { this.failures.push({ kind, status, times, body }) }
@@ -953,6 +977,7 @@ class ChatMock {
     const url = new URL(request.url())
     const parts = url.pathname.split('/').filter(Boolean)
     const method = request.method()
+    if (url.pathname === '/api/chat/mode' || (url.pathname === '/api/chat/slots' && method === 'GET')) return this.approval(route, url, method)
     const key = parts[3] ? decodeURIComponent(parts[3]) : undefined
     const kind = parts.length === 2 ? 'send' : parts[3] === undefined ? 'create' : parts[4] === 'context' ? 'context' : 'check'
     const body = method === 'POST' ? request.postDataJSON() : undefined
@@ -1448,6 +1473,78 @@ async function chatPermissionRegression(browser) {
   })
 }
 
+async function chatApprovalModeRegression(browser) {
+  await withChat(browser, {}, async ({ page, mock }) => {
+    await startBox(page).fill('Hello')
+    await button(page, 'Send').click()
+    await embed(page).waitFor()
+    const key = mock.keys[0]
+    const controls = embed(page).getByTestId('chat-embed-composer-controls')
+    const trigger = name => controls.getByRole('button', { name: `Approval mode: ${name}`, exact: true })
+    const choice = name => page.getByRole('radiogroup', { name: 'Approval mode' }).getByRole('radio', { name: new RegExp(`^${name}`) })
+    await trigger('Normal').waitFor()
+
+    // The menu escapes the scrolling control slot, opens with focus on the current mode, and arrows move it.
+    await trigger('Normal').click()
+    const group = page.getByRole('radiogroup', { name: 'Approval mode' })
+    await group.waitFor()
+    assert.equal(await choice('Normal').getAttribute('aria-checked'), 'true')
+    assert.ok(await choice('Normal').evaluate(element => element === document.activeElement), 'Opening did not focus the current mode')
+    const box = await group.boundingBox()
+    const slot = await controls.boundingBox()
+    const viewport = page.viewportSize()
+    assert.ok(box && slot && box.height > slot.height, `The menu is clipped by the control slot: ${JSON.stringify({ box, slot })}`)
+    assert.ok(box.y >= 0 && box.y + box.height <= viewport.height && (box.y + box.height <= slot.y + 1 || box.y >= slot.y + slot.height - 1),
+      `The menu is off screen or over the button: ${JSON.stringify({ box, slot })}`)
+    // Nothing paints over it: the topmost element at its centre belongs to the menu.
+    assert.ok(await group.evaluate(element => {
+      const rect = element.getBoundingClientRect()
+      return element.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
+    }), 'The menu is covered')
+    await page.keyboard.press('ArrowDown')
+    assert.ok(await choice('Reads').evaluate(element => element === document.activeElement), 'ArrowDown did not move to Reads')
+    await page.keyboard.press('Escape')
+    await group.waitFor({ state: 'detached' })
+    assert.ok(await trigger('Normal').evaluate(element => element === document.activeElement), 'Escape did not return to the button')
+
+    // Trust is set on this Conversation alone, and focus goes back to the composer.
+    await trigger('Normal').click()
+    await choice('Trust').click()
+    await trigger('Trust').waitFor()
+    assert.deepEqual(mock.modeCalls.at(-1), { mode: 'trust', slot: key })
+    assert.equal(await embed(page).getByRole('textbox', { name: 'Embed message' }).evaluate(element => element === document.activeElement), true)
+
+    // A missing grant is named, and the mode stays.
+    mock.modeFailure = { status: 403, code: 'session_approval_not_granted' }
+    await trigger('Trust').click()
+    await choice('Reads').click()
+    await page.getByRole('alert').getByText('approve its new permissions', { exact: false }).waitFor()
+    await page.keyboard.press('Escape')
+    await trigger('Trust').waitFor()
+    mock.modeFailure = null
+
+    // YOLO is only shown: picking it opens KiroCrew's settings, and while it is on the per-chat modes are held.
+    await trigger('Trust').click()
+    await choice('YOLO').click()
+    assert.equal(await page.evaluate(() => window.testNavigation), '/settings/security/approval')
+    assert.equal(mock.modeCalls.filter(call => call.mode === 'yolo').length, 0, 'Quartizo asked KiroCrew for YOLO')
+    mock.yolo = true
+    await trigger('Trust').click()
+    await trigger('YOLO').waitFor()
+    assert.equal(await choice('Trust').isDisabled(), true)
+    await page.getByText('YOLO is on for every chat', { exact: false }).waitFor()
+    await page.keyboard.press('Escape')
+
+    // A mode the security policy turns off is hidden.
+    mock.yolo = false
+    mock.blockedModes = ['yolo']
+    await trigger('YOLO').click()
+    await trigger('Trust').waitFor()
+    assert.equal(await choice('YOLO').count(), 0, 'A policy-blocked mode is offered')
+    console.log('PASS the approval-mode picker sets Normal/Reads/Trust on its Conversation, shows YOLO, and names a missing grant')
+  })
+}
+
 async function chatSettingsRegression(browser) {
   await withChat(browser, {}, async ({ page }) => {
     await tab(page, 'Settings').click()
@@ -1555,6 +1652,7 @@ try {
   await chatTurnUndoRegression(browser)
   await chatNoteLinksRegression(browser)
   await chatPermissionRegression(browser)
+  await chatApprovalModeRegression(browser)
   await chatSettingsRegression(browser)
   await chatNarrowRegression(browser)
   if (process.env.QUARTIZO_SCREENSHOT_DIR) await chatScreenshots(browser, process.env.QUARTIZO_SCREENSHOT_DIR)

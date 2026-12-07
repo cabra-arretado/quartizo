@@ -29,7 +29,7 @@ export function useNavigate() { return navigate }
  * A stand-in for KiroCrew's embedded chat: a composer that reports through onSend, shows the unconfirmed
  * note when onSend rejects, keeps the text, and offers file links from window.testFilePaths.
  */
-export function ChatEmbed({ slotKey, agent, placeholder, onSend, aboveComposer, onFileOpen }) {
+export function ChatEmbed({ slotKey, agent, placeholder, onSend, aboveComposer, composerControls, onFileOpen }) {
   const [text, setText] = useState('')
   const [unconfirmed, setUnconfirmed] = useState(false)
   const send = async () => {
@@ -48,6 +48,7 @@ export function ChatEmbed({ slotKey, agent, placeholder, onSend, aboveComposer, 
     {(window.testFilePaths ?? []).map(file => <button key={file} type="button" onClick={() => onFileOpen?.(file)}>Open file {file}</button>)}
     {aboveComposer}
     {unconfirmed && <p role="status">delivery unconfirmed</p>}
+    <div data-testid="chat-embed-composer-controls" style={{ display: 'flex', height: 32, maxWidth: '50%', overflowX: 'auto' }}>{composerControls}</div>
     <textarea aria-label="Embed message" placeholder={placeholder} value={text} onChange={event => setText(event.target.value)} />
     <button type="button" onClick={() => void send()}>Send</button>
   </div>

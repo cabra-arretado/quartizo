@@ -1,9 +1,13 @@
 import type { AppApi } from '@kirocrew/app-sdk'
 import { describe, expect, it, vi } from 'vitest'
-import { APPROVAL_MODES, describeModeFailure, readMode, readYolo, slotMode, writeMode } from '../src/approvalMode'
+import {
+  APPROVAL_MODES, describeModeFailure, readApproval, readStatusFlags, shownMode, slotMode, writeMode,
+} from '../src/approvalMode'
 
 const KEY = 'quartizo-wabc-000001'
-const http = (status: number) => Object.assign(new Error(`API ${status}`), { status })
+/** Shaped like the SDK's AppApiError: `status`, and the response body as text. */
+const http = (status: number, body: unknown = {}) =>
+  Object.assign(new Error(`API ${status}`), { status, body: typeof body === 'string' ? body : JSON.stringify(body) })
 
 function apiWith(slots: unknown, status: unknown) {
   const get = vi.fn(async (path: string) => {
@@ -15,14 +19,19 @@ function apiWith(slots: unknown, status: unknown) {
   return { api: { get, post } as unknown as AppApi, get, post }
 }
 
-describe('slotMode', () => {
-  it('reads YOLO first, then either kind of trust, then reads', () => {
-    expect(slotMode(true, { trust_reads: true })).toBe('yolo')
-    expect(slotMode(false, { trust: true })).toBe('trust')
-    expect(slotMode(false, { trust_scope: 'app:x' })).toBe('trust')
-    expect(slotMode(false, { trust_scope: '', trust_reads: true })).toBe('trust_reads')
-    expect(slotMode(false, {})).toBe('normal')
-    expect(slotMode(false, undefined)).toBe('normal')
+describe('slotMode and shownMode', () => {
+  it('reads either kind of trust, then reads', () => {
+    expect(slotMode({ trust: true })).toBe('trust')
+    expect(slotMode({ trust_scope: 'app:x' })).toBe('trust')
+    expect(slotMode({ trust_scope: '', trust_reads: true })).toBe('trust_reads')
+    expect(slotMode({})).toBe('normal')
+    expect(slotMode(undefined)).toBe('normal')
+  })
+
+  it('shows YOLO only when the flag is known to be on', () => {
+    expect(shownMode({ slot: 'trust_reads', yolo: true, blocked: [] })).toBe('yolo')
+    expect(shownMode({ slot: 'trust_reads', yolo: false, blocked: [] })).toBe('trust_reads')
+    expect(shownMode({ slot: 'trust_reads', yolo: null, blocked: [] })).toBe('trust_reads')
   })
 
   it('offers the four modes in KiroCrew’s order', () => {
@@ -30,46 +39,48 @@ describe('slotMode', () => {
   })
 })
 
-describe('readMode', () => {
+describe('readApproval', () => {
   it('finds this Conversation’s row in the slot list', async () => {
     const { api } = apiWith([{ key: 'other', trust: true }, { key: KEY, trust_reads: true }], { yolo: false })
-    await expect(readMode(api, KEY)).resolves.toBe('trust_reads')
+    await expect(readApproval(api, KEY)).resolves.toEqual({ slot: 'trust_reads', yolo: false, blocked: [] })
   })
 
-  it('reports YOLO when the app-wide flag is on', async () => {
-    const { api } = apiWith([{ key: KEY }], { yolo: true })
-    await expect(readMode(api, KEY)).resolves.toBe('yolo')
+  it('carries the YOLO flag and the policy-blocked modes', async () => {
+    const { api } = apiWith([{ key: KEY }], { yolo: true, disabled_approval_modes: ['yolo', 7] })
+    await expect(readApproval(api, KEY)).resolves.toEqual({ slot: 'normal', yolo: true, blocked: ['yolo'] })
   })
 
-  it('treats an unreadable status as not YOLO and still reads the slot', async () => {
-    const { api } = apiWith([{ key: KEY, trust: true }], http(403))
-    await expect(readMode(api, KEY)).resolves.toBe('trust')
+  it('keeps YOLO unknown when the status can’t be read, and still reads the Conversation', async () => {
+    const { api } = apiWith([{ key: KEY, trust: true }], http(403, { code: 'app_permission_not_approved' }))
+    await expect(readApproval(api, KEY)).resolves.toEqual({ slot: 'trust', yolo: null, blocked: [] })
   })
 
-  it('throws when the slot is missing, so the picker never guesses Normal', async () => {
+  it('throws when the Conversation is missing, so the picker never guesses Normal', async () => {
     const { api } = apiWith([{ key: 'other' }], { yolo: false })
-    await expect(readMode(api, KEY)).rejects.toThrow()
+    await expect(readApproval(api, KEY)).rejects.toThrow()
   })
 })
 
-describe('readYolo', () => {
+describe('readStatusFlags', () => {
   it('accepts only a real boolean', async () => {
-    await expect(readYolo(apiWith([], { yolo: 'yes' }).api)).resolves.toBeNull()
-    await expect(readYolo(apiWith([], { yolo: false }).api)).resolves.toBe(false)
-    await expect(readYolo(apiWith([], http(500)).api)).resolves.toBeNull()
+    await expect(readStatusFlags(apiWith([], { yolo: 'yes' }).api)).resolves.toEqual({ yolo: null, blocked: [] })
+    await expect(readStatusFlags(apiWith([], { yolo: false }).api)).resolves.toEqual({ yolo: false, blocked: [] })
+    await expect(readStatusFlags(apiWith([], http(500)).api)).resolves.toEqual({ yolo: null, blocked: [] })
   })
 })
 
 describe('writeMode', () => {
-  it('sets the mode on this slot alone', async () => {
+  it('sets the mode on this Conversation alone', async () => {
     const { api, post } = apiWith([], {})
     await writeMode(api, KEY, 'trust')
     expect(post).toHaveBeenCalledWith('/api/chat/mode', { mode: 'trust', slot: KEY }, expect.anything())
   })
 
-  it('explains policy and ownership refusals', () => {
-    expect(describeModeFailure(http(403))).toMatch(/policy/)
-    expect(describeModeFailure(http(404))).toMatch(/doesn’t let Quartizo/)
+  it('explains each refusal by its code, not just its status', () => {
+    expect(describeModeFailure(http(403, { code: 'session_approval_not_granted' }))).toMatch(/approve its new permissions/)
+    expect(describeModeFailure(http(403, { code: 'mode_disabled_by_policy' }))).toMatch(/policy/)
+    expect(describeModeFailure(http(403, 'not json'))).toMatch(/Try again/)
+    expect(describeModeFailure(http(404, { code: 'slot_not_found' }))).toMatch(/doesn’t let Quartizo/)
     expect(describeModeFailure(new Error('x'))).toMatch(/Try again/)
   })
 })

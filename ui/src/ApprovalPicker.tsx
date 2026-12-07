@@ -1,19 +1,24 @@
 import { type AppApi, useNavigate } from '@kirocrew/app-sdk'
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
-  APPROVAL_MODES, type ApprovalMode, describeModeFailure, readMode, type SettableMode, writeMode, YOLO_SETTINGS_PATH,
+  APPROVAL_MODES, type ApprovalMode, type ApprovalState, describeModeFailure, readApproval, type SettableMode, shownMode,
+  writeMode, YOLO_SETTINGS_PATH,
 } from './approvalMode'
 import { Icon, type IconName } from './ui'
 
 const ICONS: Record<ApprovalMode, IconName> = { normal: 'shield', trust_reads: 'book', trust: 'handshake', yolo: 'rocket' }
-const MENU_WIDTH = 280
 const TONE: Record<ApprovalMode, string> = { normal: 'normal', trust_reads: 'reads', trust: 'trust', yolo: 'yolo' }
+const GAP = 6
+const EDGE = 8
 
 /**
  * KiroCrew's approval-mode picker (Normal / Reads / Trust / YOLO) for one Conversation, drawn in
  * the embed's composer row. Normal, Reads and Trust apply to this Conversation. YOLO is
  * KiroCrew's app-wide switch, which an app may not turn on, so choosing it opens KiroCrew's
- * approval settings, and while it is on the per-chat rows are held.
+ * approval settings, and while it is on the per-chat choices are held.
+ *
+ * A disclosure button over a radio group: arrow keys move between the choices, Escape closes and
+ * returns to the button, and a pick hands focus back to the composer.
  */
 export default function ApprovalPicker({ api, slot, onPicked }: {
   api: AppApi
@@ -22,20 +27,25 @@ export default function ApprovalPicker({ api, slot, onPicked }: {
   onPicked?: () => void
 }) {
   const navigate = useNavigate()
-  const [mode, setMode] = useState<ApprovalMode | null>(null)
+  const popupId = useId()
+  const [state, setState] = useState<ApprovalState | null>(null)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [place, setPlace] = useState<CSSProperties>({})
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const popup = useRef<HTMLDivElement>(null)
+  /** Bumped by every write, so a read that started before it can't put the old mode back. */
+  const writes = useRef(0)
 
   const refresh = useCallback(async () => {
+    const started = writes.current
     try {
-      setMode(await readMode(api, slot))
+      const next = await readApproval(api, slot)
+      if (writes.current === started) setState(next)
     } catch {
       // Unknown stays unknown: the trigger reads "Approval mode" rather than guessing Normal.
-      setMode(null)
+      if (writes.current === started) setState(null)
     }
   }, [api, slot])
 
@@ -43,27 +53,44 @@ export default function ApprovalPicker({ api, slot, onPicked }: {
   // Re-read on open: YOLO can turn on or expire, and another surface can change this chat's mode.
   useEffect(() => { if (open) void refresh() }, [open, refresh])
 
-  // The embed's control slot scrolls sideways, which clips anything absolutely placed in it, so
-  // the menu is fixed to the viewport above the trigger. It closes on scroll or resize rather
-  // than drift away from the trigger.
-  useEffect(() => {
+  /*
+   * The embed's control slot scrolls sideways, which clips anything absolutely placed in it, so the
+   * popup is `position: fixed`. A contained ancestor (Quartizo's own container query root) can
+   * still be its containing block, so it is placed, measured, and moved by whatever offset that
+   * adds. It opens above the button, or below when there is no room, and follows the button on
+   * scroll and resize instead of closing.
+   */
+  const place = useCallback(() => {
+    const menu = popup.current
+    const button = trigger.current
+    if (!menu || !button) return
+    const anchor = button.getBoundingClientRect()
+    menu.style.left = '0px'
+    menu.style.top = '0px'
+    const origin = menu.getBoundingClientRect()
+    const left = Math.max(EDGE, Math.min(anchor.left, window.innerWidth - origin.width - EDGE))
+    const above = anchor.top - GAP - origin.height
+    const top = above >= EDGE ? above : Math.min(anchor.bottom + GAP, window.innerHeight - origin.height - EDGE)
+    menu.style.left = `${left - origin.left}px`
+    menu.style.top = `${Math.max(EDGE, top) - origin.top}px`
+  }, [])
+
+  useLayoutEffect(() => {
     if (!open) return
-    const rect = trigger.current?.getBoundingClientRect()
-    if (rect) setPlace({
-      position: 'fixed',
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - MENU_WIDTH - 8)),
-      bottom: window.innerHeight - rect.top + 6,
-    })
-    const away = (event: Event) => {
-      if (!(event.target instanceof Node && root.current?.contains(event.target))) setOpen(false)
+    place()
+    let frame = 0
+    const follow = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(place)
     }
-    window.addEventListener('resize', away)
-    window.addEventListener('scroll', away, true)
+    window.addEventListener('resize', follow)
+    window.addEventListener('scroll', follow, true)
     return () => {
-      window.removeEventListener('resize', away)
-      window.removeEventListener('scroll', away, true)
+      cancelAnimationFrame(frame)
+      window.removeEventListener('resize', follow)
+      window.removeEventListener('scroll', follow, true)
     }
-  }, [open])
+  }, [open, place, state, error])
 
   useEffect(() => {
     if (!open) return
@@ -74,26 +101,53 @@ export default function ApprovalPicker({ api, slot, onPicked }: {
     return () => document.removeEventListener('mousedown', outside)
   }, [open])
 
-  const close = (refocus: boolean) => {
+  // Escape is heard on the document: a re-read can hold the focused choice (YOLO turning on), which
+  // drops focus to the page, and the menu must still close from the keyboard.
+  useEffect(() => {
+    if (!open) return
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      setOpen(false)
+      setError('')
+      trigger.current?.focus()
+    }
+    document.addEventListener('keydown', escape, true)
+    return () => document.removeEventListener('keydown', escape, true)
+  }, [open])
+
+  const radios = () => [...(popup.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)') ?? [])]
+
+  // Opening moves focus to the current choice (or the first one that can be picked).
+  useEffect(() => {
+    if (!open) return
+    const choices = radios()
+    ;(choices.find(item => item.getAttribute('aria-checked') === 'true') ?? choices[0])?.focus()
+  }, [open])
+
+  const close = () => {
     setOpen(false)
     setError('')
-    if (refocus) trigger.current?.focus()
   }
+
+  const shown = state ? shownMode(state) : null
+  const yolo = state?.yolo === true
 
   const pick = async (next: ApprovalMode) => {
     if (next === 'yolo') {
-      if (mode === 'yolo') return
-      close(false)
+      if (yolo) return
+      close()
       navigate(YOLO_SETTINGS_PATH)
       return
     }
-    if (next === mode) { close(false); onPicked?.(); return }
+    if (next === shown) { close(); onPicked?.(); return }
+    writes.current += 1
     setBusy(true)
     setError('')
     try {
       await writeMode(api, slot, next as SettableMode)
-      setMode(next)
-      close(false)
+      setState(value => ({ yolo: value?.yolo ?? null, blocked: value?.blocked ?? [], slot: next as SettableMode }))
+      close()
       onPicked?.()
     } catch (failure) {
       setError(describeModeFailure(failure))
@@ -102,36 +156,63 @@ export default function ApprovalPicker({ api, slot, onPicked }: {
     }
   }
 
-  const current = APPROVAL_MODES.find(item => item.mode === mode)
-  const yolo = mode === 'yolo'
+  const onRadioKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = ({ ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 } as Record<string, number>)[event.key]
+    const choices = radios()
+    if (!choices.length) return
+    const at = choices.indexOf(document.activeElement as HTMLButtonElement)
+    let target: HTMLButtonElement | undefined
+    if (step) target = choices[(at + step + choices.length) % choices.length]
+    else if (event.key === 'Home') target = choices[0]
+    else if (event.key === 'End') target = choices[choices.length - 1]
+    if (!target) return
+    event.preventDefault()
+    target.focus()
+  }
+
+  const current = APPROVAL_MODES.find(item => item.mode === shown)
+  const blocked = state?.blocked ?? []
+  // A mode policy forbids is hidden, unless it is the one in force, which stays (held) to explain the label.
+  const choices = APPROVAL_MODES.filter(item => !blocked.includes(item.mode) || item.mode === shown)
   return (
-    <div ref={root} className="qz-approval" onKeyDown={event => {
-      if (event.key !== 'Escape' || !open) return
-      event.stopPropagation()
-      close(true)
-    }}>
-      <button ref={trigger} type="button" className="qz-approval-trigger" aria-haspopup="menu" aria-expanded={open}
+    <div ref={root} className="qz-approval"
+      onBlur={event => {
+        // Tabbing away closes it. Focus going nowhere (a click on a note or a held choice) does not.
+        if (open && event.relatedTarget instanceof Node && !root.current?.contains(event.relatedTarget)) close()
+      }}>
+      <button ref={trigger} type="button" className="qz-approval-trigger" aria-expanded={open} aria-controls={popupId}
         aria-label={`Approval mode: ${current?.label ?? 'unknown'}`} title="Approval mode"
-        onClick={() => setOpen(value => !value)}>
-        <span data-mode={TONE[mode ?? 'normal']}><Icon name={ICONS[mode ?? 'normal']} /></span>
+        onClick={() => { setError(''); setOpen(value => !value) }}>
+        <span data-mode={TONE[shown ?? 'normal']}><Icon name={ICONS[shown ?? 'normal']} /></span>
         {current?.label ?? 'Approval mode'}
       </button>
-      {open && <div className="qz-approval-list qz-panel-surface" role="menu" aria-label="Approval mode" style={place}>
-        {APPROVAL_MODES.map(item => {
-          const held = busy || (yolo && item.mode !== 'yolo')
-          return <button key={item.mode} type="button" role="menuitemradio" className="qz-approval-option"
-            aria-checked={item.mode === mode} disabled={held} onClick={() => void pick(item.mode)}>
-            <span data-mode={TONE[item.mode]}><Icon name={ICONS[item.mode]} /></span>
-            <span className="qz-approval-text">
-              <strong>{item.label}</strong>
-              <small>{item.mode === 'yolo' && !yolo ? `${item.description}. Turn it on in KiroCrew’s settings.` : item.description}</small>
-            </span>
-            {item.mode === mode && <Icon name="check" />}
-          </button>
-        })}
-        {yolo && <p className="qz-approval-note" role="note">
-          YOLO is on for every chat. Turn it off in KiroCrew to choose a mode for this one.
+      {open && <div ref={popup} id={popupId} className="qz-approval-list qz-panel-surface">
+        <div role="radiogroup" aria-label="Approval mode" aria-busy={busy} className="qz-approval-choices" onKeyDown={onRadioKey}>
+          {choices.map(item => {
+            const checked = item.mode === shown
+            const policy = blocked.includes(item.mode)
+            // Held choices are disabled. A save in flight only ignores clicks: disabling the focused
+            // choice would drop focus to the page, and Escape with it.
+            const held = policy || (yolo && item.mode !== 'yolo')
+            const description = policy ? 'Turned off by KiroCrew’s security policy'
+              : item.mode === 'yolo' && !yolo ? `${item.description}. Turn it on in KiroCrew’s settings.`
+                : item.description
+            return <button key={item.mode} type="button" role="radio" className="qz-approval-option"
+              aria-checked={checked} disabled={held} tabIndex={checked ? 0 : -1} onClick={() => { if (!busy) void pick(item.mode) }}>
+              <span data-mode={TONE[item.mode]}><Icon name={ICONS[item.mode]} /></span>
+              <span className="qz-approval-text">
+                <strong>{item.label}</strong>
+                <small>{description}</small>
+              </span>
+              {checked && <Icon name="check" />}
+            </button>
+          })}
+        </div>
+        {yolo && <p className="qz-approval-note">YOLO is on for every chat. Turn it off in KiroCrew to choose a mode for this one.</p>}
+        {state && state.yolo === null && <p className="qz-approval-note">
+          Quartizo can’t tell whether YOLO is on in KiroCrew. If it is, it overrides the choice here.
         </p>}
+        {!state && <p className="qz-approval-note">Quartizo couldn’t read this Conversation’s mode.</p>}
         {error && <p className="qz-approval-error" role="alert">{error}</p>}
       </div>}
     </div>

@@ -151,18 +151,30 @@ while deleting the data directory also loses registrations and audit state.
 
 ## Permissions
 
-`app.json` requests two API grants: `/apps/quartizo/api`, so the page can call
-its own backend through the gateway proxy, and `/api/chat`, which the Chat tab
-uses to create and send to Conversations. `backend.signedPrincipal: true` makes
-the gateway send a signed claim naming the caller, and the backend refuses
-requests without one. Nothing else is requested (no events, storage, network,
-sessionApproval or uploads).
+`app.json` requests three API grants and one session grant:
+
+- `/apps/quartizo/api`, so the page can call its own backend through the
+  gateway proxy.
+- `/api/chat`, which the Chat tab uses to create and send to Conversations.
+- `/api/status`, read only to show whether KiroCrew's app-wide YOLO is on and
+  which approval modes your security policy turns off.
+- `sessionApproval`, so the Chat tab's approval-mode picker can set Normal,
+  Reads or Trust on its Conversation. KiroCrew's grant is wider than that: it
+  also lets an app send messages to, and approve or deny tool calls in, your
+  existing local sessions. Quartizo only changes the mode of Conversations it
+  created. It can't turn YOLO on; KiroCrew refuses that from any app.
+
+`backend.signedPrincipal: true` makes the gateway send a signed claim naming
+the caller, and the backend refuses requests without one. Nothing else is
+requested (no events, storage, network or uploads).
 
 KiroCrew asks you to approve new permissions when an app update adds one.
 After updating Quartizo, open it on KiroCrew's Apps page and choose
-**Approve new permissions**. Until then the Chat tab says it has no permission
-and the other tabs keep working. See the [threat model](docs/threat-model.md)
-for what the chat grant shares.
+**Approve new permissions**. An update that first adds `sessionApproval` turns
+the app off until you enable it again there. Until then the Chat tab says it has no permission
+and the other tabs keep working. Without `sessionApproval` approved, the
+approval-mode picker says so when you pick a mode. See the
+[threat model](docs/threat-model.md) for what the chat grants share.
 
 ## Using it
 

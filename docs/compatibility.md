@@ -9,7 +9,7 @@ an **isolated 0.13.1 gateway with a scripted agent, not a real model**:
 
 | Check | Result |
 |---|---|
-| Owner approvals without `sessionApproval` | Confirmed. Quartizo does not request that grant. |
+| Owner approvals without `sessionApproval` | Confirmed on 0.13.1. Quartizo now requests the grant anyway, for the Chat tab's approval-mode picker (`POST /api/chat/mode`, which refuses an app without it). |
 | Hidden context | Delivered on the first turn. |
 | Approval behavior | The scripted agent ran a harmless shell command (`echo`) without asking. The embed's approval card has a lasting **Trust** choice. |
 | Embed | It polls rather than streams and its composer cannot be prefilled. Only absolute paths in replies reach `onFileOpen`. |

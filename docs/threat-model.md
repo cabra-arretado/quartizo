@@ -28,7 +28,7 @@ companion mutation implementation.
 6. **Other writers.** Quartizo serializes its own writes, but another application can change a file between the final freshness check and atomic replacement. A native content-hash guard prevents the reproduced stale Notes save; it does not provide a filesystem transaction shared by all applications ([§10](#10-kiro-notes-companion)).
 7. **Index freshness.** Filesystem events are batched. Views can show older data until a queued update or reconciliation finishes ([§10](#10-kiro-notes-companion)).
 8. **Line-rule drift.** The TODO rules copy Kiro Notes 0.10.0rc4; if a later Kiro Notes renders checkboxes differently, the lists can disagree until Quartizo follows.
-9. **Chat shares workspace details and relies on KiroCrew.** The Chat tab holds the `/api/chat` grant and shares a Workspace's folder path and board columns with the agent and its model provider. Approvals are KiroCrew's, and some commands run without asking ([§11](#11-chat-tab)).
+9. **Chat shares workspace details and can loosen approvals.** The Chat tab holds the `/api/chat`, `/api/status` and `sessionApproval` grants and shares a Workspace's folder path and board columns with the agent and its model provider. Its picker can set a Conversation to Trust, so the agent works without asking. KiroCrew's `sessionApproval` grant also reaches the owner's other local sessions; Quartizo uses it only for the mode of its own Conversations ([§11](#11-chat-tab)).
 10. **History keeps deleted text for up to 30 days.** Deleting a note, or text in it, leaves a copy in `history.sqlite3` until it ages out, the cap drops it, or the owner turns **Keep note history** off or removes the folder ([§12](#12-note-history)).
 
 ## Assets and actors
@@ -533,19 +533,30 @@ own for chat. Design: [ADR 0001](adr/0001-embed-kirocrew-chat-per-workspace.md).
   message is not sent and its text stays, because without it the agent would
   work in its default Workspace, not the selected one. A failed
   attempt queues the context again on retry, so it can be duplicated. That is harmless.
-- **Approvals are KiroCrew's.** Quartizo does not request `sessionApproval`, so
-  it cannot approve or deny tool calls itself. The embed's approval card does
-  that for the owner. KiroCrew decides what needs approval: in our check it ran
-  a harmless shell command (`echo`) without asking, and the approval card has a
-  **Trust** choice that lasts beyond the one request. Quartizo cannot prevent an
-  owner trusting a command, or an agent running one KiroCrew does not hold back.
+- **Approval mode.** Quartizo requests `sessionApproval` for one thing: the
+  approval-mode picker in the composer row, which sets Normal, Reads or Trust on
+  the Conversation it is drawn in, only when the owner picks one
+  (`POST /api/chat/mode` with that Conversation's key). Trust lets the agent use
+  tools in that Conversation without asking. KiroCrew's grant is wider: an app
+  holding it may also send messages to, and approve or deny tool calls in, the
+  owner's existing local sessions. Quartizo makes no such call, but a
+  compromised Quartizo page could. KiroCrew refuses YOLO from any app, so the
+  picker only shows whether it is on and links to KiroCrew's settings. Tool
+  approvals themselves stay with the embed's approval card. KiroCrew decides
+  what needs approval: in our check it ran a harmless shell command (`echo`)
+  without asking.
+- **Status read.** `/api/status` is read only for `yolo` and
+  `disabled_approval_modes`. The response also carries gateway details such as
+  counts and a hashed owner id, which Quartizo ignores and does not store.
 - **Paths in links.** A path in a reply opens in Notes only if it is a `.md` file
   inside a connected Workspace after `.` and `..` are resolved. Anything else
   shows a message. Notes then applies the usual confinement (§1–2).
 - **Conversation names.** Quartizo only uses keys it created for that Workspace
   (`quartizo-w<uid>-…`) and refuses others.
 - **Permission.** Without the approved grant, KiroCrew answers 403 and the tab
-  says so. The other tabs do not use `/api/chat` and keep working.
+  says so. The other tabs do not use `/api/chat` and keep working. Without an
+  approved `sessionApproval`, a mode change is refused and the picker says so;
+  without `/api/status`, it says it can't tell whether YOLO is on.
 
 **Residual.** Quartizo shares what it says it shares, but cannot control what
 the agent does with it or which commands KiroCrew lets run. Treat a Conversation

@@ -60,6 +60,7 @@
       "/apps/quartizo/api",
       "/api/chat",
       "/api/status"
-    ]
+    ],
+    "sessionApproval": true
   }
 }

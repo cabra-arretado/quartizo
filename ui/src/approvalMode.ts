@@ -1,12 +1,15 @@
 /**
  * The Conversation's tool approval mode, as KiroCrew's own chat picker shows it.
  *
- * Gateway contract (KiroCrew `dashboard/chat_api/slot_approval.py`, `slot_projection.py`):
+ * Gateway contract (KiroCrew `dashboard/chat_api/slot_approval.py`, `slot_projection.py`,
+ * `handlers_system.py`):
  *   GET  /api/chat/slots -> rows carrying `key`, `trust`, `trust_scope`, `trust_reads`
- *   GET  /api/status     -> `{yolo: boolean, ...}`, the app-wide auto-approve switch
+ *   GET  /api/status     -> `{yolo: boolean, disabled_approval_modes?: string[], ...}`
  *   POST /api/chat/mode {mode, slot} -> sets `normal` | `trust_reads` | `trust` on ONE slot.
- *     An app must name a slot it may control, and `yolo` from an app is refused:
- *     YOLO is process-wide and stays dashboard-only, so Quartizo only shows it.
+ *     Needs the app's `permissions.sessionApproval` grant (403 `session_approval_not_granted`
+ *     without it), a slot the app may control (404 otherwise), and a mode policy allows (403
+ *     `mode_disabled_by_policy`). `yolo` from an app is refused: YOLO is process-wide and stays
+ *     dashboard-only, so Quartizo only shows it.
  */
 import type { AppApi } from '@kirocrew/app-sdk'
 
@@ -33,48 +36,81 @@ const TIMEOUT_MS = 10000
 
 interface SlotRow { key?: unknown; trust?: unknown; trust_scope?: unknown; trust_reads?: unknown }
 
-/** The mode KiroCrew's header shows for one slot: YOLO wins, then either kind of trust, then reads. */
-export function slotMode(yolo: boolean, row: SlotRow | undefined): ApprovalMode {
-  if (yolo) return 'yolo'
+export interface ApprovalState {
+  /** This Conversation's own mode, before YOLO. */
+  slot: SettableMode
+  /** KiroCrew's app-wide YOLO switch, or null when it can't be read. */
+  yolo: boolean | null
+  /** Modes KiroCrew's security policy forbids. */
+  blocked: readonly string[]
+}
+
+/** The mode KiroCrew's header shows for one slot, YOLO aside: either kind of trust, then reads. */
+export function slotMode(row: SlotRow | undefined): SettableMode {
   if (row?.trust === true || (typeof row?.trust_scope === 'string' && row.trust_scope !== '')) return 'trust'
   if (row?.trust_reads === true) return 'trust_reads'
   return 'normal'
 }
 
+/** What the trigger shows. Only a YOLO flag read as `true` wins; an unknown one shows the chat's mode. */
+export function shownMode(state: ApprovalState): ApprovalMode {
+  return state.yolo === true ? 'yolo' : state.slot
+}
+
 /**
- * The app-wide YOLO flag, or null when it can't be read. Only a real boolean counts: an unknown
- * flag must not read as "off", which would offer a per-chat pick that YOLO overrides anyway.
+ * The app-wide flags, or null fields when `/api/status` can't be read (for example while the
+ * owner has not yet approved the grant). Only a real boolean counts as a YOLO answer.
  */
-export async function readYolo(api: AppApi): Promise<boolean | null> {
+export async function readStatusFlags(api: AppApi): Promise<Pick<ApprovalState, 'yolo' | 'blocked'>> {
   try {
-    const status = await api.get<{ yolo?: unknown } | null>('/api/status', { signal: AbortSignal.timeout(TIMEOUT_MS) })
-    return typeof status?.yolo === 'boolean' ? status.yolo : null
+    const status = await api.get<{ yolo?: unknown; disabled_approval_modes?: unknown } | null>(
+      '/api/status', { signal: AbortSignal.timeout(TIMEOUT_MS) })
+    const blocked = Array.isArray(status?.disabled_approval_modes)
+      ? status.disabled_approval_modes.filter((item): item is string => typeof item === 'string')
+      : []
+    return { yolo: typeof status?.yolo === 'boolean' ? status.yolo : null, blocked }
   } catch {
-    return null
+    return { yolo: null, blocked: [] }
   }
 }
 
-/** The Conversation's current mode. Throws when the slot list can't be read or doesn't hold the slot. */
-export async function readMode(api: AppApi, slot: string): Promise<ApprovalMode> {
-  const [rows, yolo] = await Promise.all([
+/** The Conversation's current state. Throws when the list can't be read or doesn't hold it. */
+export async function readApproval(api: AppApi, slot: string): Promise<ApprovalState> {
+  const [rows, flags] = await Promise.all([
     api.get<unknown>('/api/chat/slots', { signal: AbortSignal.timeout(TIMEOUT_MS) }),
-    readYolo(api),
+    readStatusFlags(api),
   ])
   const row = Array.isArray(rows)
     ? rows.find((item): item is SlotRow => typeof item === 'object' && item !== null && (item as SlotRow).key === slot)
     : undefined
-  if (!row) throw new Error('This Conversation is not in KiroCrew’s session list.')
-  return slotMode(yolo === true, row)
+  if (!row) throw new Error('KiroCrew did not list this Conversation.')
+  return { slot: slotMode(row), ...flags }
 }
 
 export async function writeMode(api: AppApi, slot: string, mode: SettableMode): Promise<void> {
   await api.post('/api/chat/mode', { mode, slot }, { signal: AbortSignal.timeout(TIMEOUT_MS) })
 }
 
-/** A short reason for a refused change. The gateway answers 403 for a policy-blocked mode. */
+/** The `code` of a gateway refusal: AppApiError carries the response body as text. */
+function refusalCode(error: unknown): string {
+  const body = typeof error === 'object' && error !== null ? (error as { body?: unknown }).body : undefined
+  if (typeof body !== 'string') return ''
+  try {
+    const code = (JSON.parse(body) as { code?: unknown } | null)?.code
+    return typeof code === 'string' ? code : ''
+  } catch {
+    return ''
+  }
+}
+
+/** A short reason for a refused change, by the gateway's refusal code. */
 export function describeModeFailure(error: unknown): string {
+  const code = refusalCode(error)
+  if (code === 'session_approval_not_granted') {
+    return 'Open Quartizo on KiroCrew’s Apps page and approve its new permissions to change modes here.'
+  }
+  if (code === 'mode_disabled_by_policy') return 'KiroCrew’s security policy doesn’t allow that mode.'
   const status = typeof error === 'object' && error !== null ? (error as { status?: unknown }).status : undefined
-  if (status === 403) return 'KiroCrew’s security policy doesn’t allow that mode.'
   if (status === 404) return 'KiroCrew doesn’t let Quartizo change this Conversation.'
   return 'Couldn’t change the approval mode. Try again.'
 }
