@@ -58,7 +58,8 @@
   "permissions": {
     "api": [
       "/apps/quartizo/api",
-      "/api/chat"
+      "/api/chat",
+      "/api/status"
     ]
   }
 }

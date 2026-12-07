@@ -5,6 +5,7 @@ import {
   absoluteNotePath, type ActiveTurn, conversationGone, type ConversationStatus, conversationView, deliver, DeliveryError,
   closeTurn, describeFailure, finishTurn, PERMISSION_MESSAGE, readStatus, type SendFailure, SUGGESTIONS, turnFinished, withSuggestion,
 } from './chatView'
+import ApprovalPicker from './ApprovalPicker'
 import ChangesDialog from './ChangesDialog'
 import { endTurn, openTurn, REQUEST_TIMEOUT_MS, type TurnChanges, type Workspace } from './companionApi'
 import type { NoteLocation } from './noteNav'
@@ -420,6 +421,8 @@ function ConversationPane({
       aria-label={`Conversation in ${workspace.name}`} tabIndex={-1}>
       <ChatEmbed key={key} slotKey={key} agent={NOTES_AGENT} frameless startAtBottom onFileOpen={openFile} aboveComposer={above}
         placeholder={`Message the Notes agent in ${workspace.name}`}
+        composerControls={<ApprovalPicker api={api} slot={key}
+          onPicked={() => region.current?.querySelector<HTMLTextAreaElement>('textarea')?.focus()} />}
         onSend={(message, meta) => send(message, meta, key)} />
     </div>}
     {view === 'start' && <div className="qz-chat-start">
