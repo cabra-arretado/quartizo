@@ -539,9 +539,10 @@ own for chat. Design: [ADR 0001](adr/0001-embed-kirocrew-chat-per-workspace.md).
   (`POST /api/chat/mode` with that Conversation's key). Trust lets the agent use
   tools in that Conversation without asking. KiroCrew's grant is wider: an app
   holding it may also send messages to, approve or deny tool calls in, and set
-  Normal, Reads or Trust on the owner's existing local sessions, which
-  `/api/chat/slots` lists. Quartizo makes no such call, but a compromised
-  Quartizo page could, for example setting every session to Trust. KiroCrew refuses YOLO from any app, so the
+  Normal, Reads or Trust on the owner's existing local sessions. An app's
+  `/api/chat/slots` lists only its own Conversations, but a compromised Quartizo
+  page could act on any local session whose key it learns, for example setting
+  it to Trust. Quartizo makes no such call. KiroCrew refuses YOLO from any app, so the
   picker only shows whether it is on and links to KiroCrew's settings. Tool
   approvals themselves stay with the embed's approval card. KiroCrew decides
   what needs approval: in our check it ran a harmless shell command (`echo`)

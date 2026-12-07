@@ -4,14 +4,16 @@
 
 - **Your messages and the agent's look different in Chat.** Yours are tinted
   bubbles on the right; the agent's replies sit on the left behind a thin rule.
-- **Approval mode in Chat.** With KiroCrew 0.16.0 or newer, the composer row
+- **Approval mode in Chat.** With a KiroCrew that ships kirodotdev/KiroCrew#48821
+  (expected 0.16.0), the composer row
   has KiroCrew's picker: **Normal**, **Reads** or **Trust** for this
   Conversation, and **YOLO**, which Quartizo shows and links to KiroCrew's
   settings to turn on (apps can't turn it on).
 - **New permissions: `sessionApproval` and `/api/status`.** After this update
   KiroCrew turns Quartizo off until you enable it again on the Apps page, then
   asks you to approve `/api/status`. `sessionApproval` lets an app control your
-  other local sessions too; Quartizo only uses it for this picker. See
+  other local sessions too; Quartizo only uses it for this picker. This
+  happens on older KiroCrew too, where the picker doesn't show yet. See
   Permissions in the README.
 
 ## 0.14.0 - 2026-12-07

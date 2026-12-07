@@ -421,7 +421,8 @@ function ConversationPane({
       aria-label={`Conversation in ${workspace.name}`} tabIndex={-1}>
       <ChatEmbed key={key} slotKey={key} agent={NOTES_AGENT} frameless startAtBottom onFileOpen={openFile} aboveComposer={above}
         placeholder={`Message the Notes agent in ${workspace.name}`}
-        composerControls={<ApprovalPicker api={api} slot={key}
+        composerControls={<ApprovalPicker api={api} slot={key} active={active && visible} running={known?.running ?? null}
+          unsavedNotes={unsavedNotes.size > 0}
           onPicked={() => region.current?.querySelector<HTMLTextAreaElement>('textarea')?.focus()} />}
         onSend={(message, meta) => send(message, meta, key)} />
     </div>}

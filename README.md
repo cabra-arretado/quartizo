@@ -165,8 +165,8 @@ while deleting the data directory also loses registrations and audit state.
   changes the mode of the Conversation the picker is drawn in. It can't turn
   YOLO on; KiroCrew refuses that from any app.
 
-The picker needs KiroCrew **0.16.0 or newer**, the first release whose
-embedded chat takes it in the composer row. On older KiroCrew the Chat tab
+The picker needs the KiroCrew release that ships kirodotdev/KiroCrew#48821
+(expected 0.16.0), the first whose embedded chat takes it in the composer row. On older KiroCrew the Chat tab
 works as before, without the picker, but the grant is still requested.
 
 `backend.signedPrincipal: true` makes the gateway send a signed claim naming

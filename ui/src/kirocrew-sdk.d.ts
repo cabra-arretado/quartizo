@@ -49,7 +49,7 @@ declare module '@kirocrew/app-sdk' {
     startAtBottom?: boolean
     onSend?: (message: string, meta?: ChatEmbedSendMeta) => Promise<unknown> | void
     aboveComposer?: ReactNode
-    /** KiroCrew 0.16.0+: controls on the left of the composer row, beside attach. Older hosts ignore it. */
+    /** KiroCrew with kirodotdev/KiroCrew#48821 (expected 0.16.0): controls on the left of the composer row, beside attach. Older hosts ignore it. */
     composerControls?: ReactNode
     composerMaxHeight?: number
     onFileOpen?: (path: string, opts?: { line?: number; endLine?: number }) => void

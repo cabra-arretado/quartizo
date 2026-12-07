@@ -1525,6 +1525,16 @@ async function chatApprovalModeRegression(browser) {
     assert.deepEqual(mock.modeCalls.at(-1), { mode: 'trust', slot: key })
     assert.equal(await embed(page).getByRole('textbox', { name: 'Embed message' }).evaluate(element => element === document.activeElement), true)
 
+    // A mode changed elsewhere (KiroCrew's own picker, the approval card's Trust) shows when the tab comes back.
+    Object.assign(mock.slot(key), { trust: false, trust_reads: true })
+    await tab(page, 'Tasks').click()
+    await tab(page, 'Chat').click()
+    await trigger('Reads').waitFor()
+    Object.assign(mock.slot(key), { trust: true, trust_reads: false })
+    await tab(page, 'Tasks').click()
+    await tab(page, 'Chat').click()
+    await trigger('Trust').waitFor()
+
     // A missing grant is named, and the mode stays.
     mock.modeFailure = { status: 403, code: 'session_approval_not_granted' }
     await trigger('Trust').click()
@@ -1551,6 +1561,7 @@ async function chatApprovalModeRegression(browser) {
     mock.blockedModes = ['yolo']
     await trigger('YOLO').click()
     await trigger('Trust').waitFor()
+    assert.equal(await choice('Trust').count(), 1, 'The menu did not open')
     assert.equal(await choice('YOLO').count(), 0, 'A policy-blocked mode is offered')
     console.log('PASS the approval-mode picker sets Normal/Reads/Trust on its Conversation, shows YOLO, and names a missing grant')
   })

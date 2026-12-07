@@ -3,8 +3,9 @@
 ## Chat tab on KiroCrew 0.13.1 (checked with a scripted agent)
 
 The Chat tab needs KiroCrew **0.13.1 or newer** (`minKiroCrewVersion`) and the
-approved `/api/chat` permission. Its approval-mode picker needs KiroCrew
-**0.16.0 or newer** (ChatEmbed's `composerControls`, kirodotdev/KiroCrew#48821),
+approved `/api/chat` permission. Its approval-mode picker needs the KiroCrew
+release that ships ChatEmbed's `composerControls` (kirodotdev/KiroCrew#48821,
+expected 0.16.0; not merged at the time of writing),
 plus `sessionApproval` and `/api/status`; older KiroCrew ignores the prop and
 shows no picker. The findings in
 [ADR 0001](adr/0001-embed-kirocrew-chat-per-workspace.md) come from a spike on

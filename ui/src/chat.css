@@ -17,7 +17,7 @@
  * Who said what. The embed draws the person's bubble on `bg-card`, which is this panel's own
  * surface, so it vanished. The person's messages become tinted accent bubbles on the right, and
  * the agent's replies sit on the left behind a muted rule. Only `.message-bubble` is in KiroCrew's
- * theming contract; `data-role` and `.user-bubble` are its markup as of 0.16, so a rename upstream
+ * theming contract; `data-role` and `.user-bubble` are its markup as of KiroCrew 0.14–0.16, so a rename upstream
  * drops this styling (the browser regression checks it against the stub's copy of that markup).
  */
 .qz-chat-embed [data-role="user"] .message-bubble.user-bubble {

@@ -12,6 +12,30 @@ const GAP = 6
 const EDGE = 8
 
 /**
+ * Where a fixed popup can be seen. When a contained ancestor (Quartizo's container query root) is
+ * its containing block, every clipping ancestor from there up (KiroCrew's scrolling `<main>`)
+ * still cuts it off, so the area is the window narrowed by each of those. Clipping boxes below
+ * the containing block (the embed's sideways-scrolling control slot) do not apply.
+ */
+function visibleArea(menu: HTMLElement): { left: number; top: number; right: number; bottom: number } {
+  const area = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
+  let node = menu.parentElement
+  let contained = false
+  for (; node && node !== document.body; node = node.parentElement) {
+    const style = getComputedStyle(node)
+    contained ||= style.containerType !== 'normal' || /layout|paint|strict|content/.test(style.contain)
+      || style.transform !== 'none' || style.filter !== 'none'
+    if (!contained || (style.overflowX === 'visible' && style.overflowY === 'visible')) continue
+    const box = node.getBoundingClientRect()
+    area.left = Math.max(area.left, box.left)
+    area.top = Math.max(area.top, box.top)
+    area.right = Math.min(area.right, box.right)
+    area.bottom = Math.min(area.bottom, box.bottom)
+  }
+  return area
+}
+
+/**
  * KiroCrew's approval-mode picker (Normal / Reads / Trust / YOLO) for one Conversation, drawn in
  * the embed's composer row. Normal, Reads and Trust apply to this Conversation. YOLO is
  * KiroCrew's app-wide switch, which an app may not turn on, so choosing it opens KiroCrew's
@@ -20,9 +44,16 @@ const EDGE = 8
  * A disclosure button over a radio group: arrow keys move between the choices, Escape closes and
  * returns to the button, and a pick hands focus back to the composer.
  */
-export default function ApprovalPicker({ api, slot, onPicked }: {
+export default function ApprovalPicker({ api, slot, active, running, unsavedNotes, onPicked }: {
   api: AppApi
   slot: string
+  /** This pane is the one on screen and the page is visible. */
+  active: boolean
+  /** The Conversation's last polled running state. Each change re-reads the mode, which can move
+   *  outside the picker: a Trust on the embed's approval card, KiroCrew's own picker, YOLO expiring. */
+  running: boolean | null
+  /** Some note has unsaved edits. Opening KiroCrew's settings leaves Quartizo and would drop them. */
+  unsavedNotes: boolean
   /** Gives focus back to the composer after a pick, so Enter sends instead of reopening the menu. */
   onPicked?: () => void
 }) {
@@ -51,9 +82,13 @@ export default function ApprovalPicker({ api, slot, onPicked }: {
     }
   }, [api, slot])
 
-  useEffect(() => { void refresh() }, [refresh])
+  // Read when the pane comes on screen and whenever a turn starts or ends; a hidden pane reads nothing.
+  useEffect(() => { if (active) void refresh() }, [active, running, refresh])
   // Re-read on open: YOLO can turn on or expire, and another surface can change this chat's mode.
   useEffect(() => { if (open) void refresh() }, [open, refresh])
+  // A pane that leaves the screen takes its menu with it, so nothing is left open (or listening) unseen.
+  useEffect(() => { if (!active) setOpen(false) }, [active])
+  useEffect(() => () => { openRef.current = false }, [])
 
   /*
    * The embed's control slot scrolls sideways, which clips anything absolutely placed in it, so the
@@ -70,11 +105,12 @@ export default function ApprovalPicker({ api, slot, onPicked }: {
     menu.style.left = '0px'
     menu.style.top = '0px'
     const origin = menu.getBoundingClientRect()
-    const left = Math.max(EDGE, Math.min(anchor.left, window.innerWidth - origin.width - EDGE))
+    const area = visibleArea(menu)
+    const left = Math.max(area.left + EDGE, Math.min(anchor.left, area.right - origin.width - EDGE))
     const above = anchor.top - GAP - origin.height
-    const top = above >= EDGE ? above : Math.min(anchor.bottom + GAP, window.innerHeight - origin.height - EDGE)
+    const top = above >= area.top + EDGE ? above : Math.min(anchor.bottom + GAP, area.bottom - origin.height - EDGE)
     menu.style.left = `${left - origin.left}px`
-    menu.style.top = `${Math.max(EDGE, top) - origin.top}px`
+    menu.style.top = `${Math.max(area.top + EDGE, top) - origin.top}px`
   }, [])
 
   useLayoutEffect(() => {
@@ -108,7 +144,10 @@ export default function ApprovalPicker({ api, slot, onPicked }: {
   useEffect(() => {
     if (!open) return
     const escape = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      // Only an Escape meant for the picker: from inside it, or from the page itself after a held
+      // choice dropped focus. Escape in a dialog or field elsewhere is left to that control.
+      const target = event.target
+      if (event.key !== 'Escape' || !(target === document.body || (target instanceof Node && root.current?.contains(target)))) return
       event.stopPropagation()
       setOpen(false)
       setError('')
@@ -137,7 +176,7 @@ export default function ApprovalPicker({ api, slot, onPicked }: {
 
   const pick = async (next: ApprovalMode) => {
     if (next === 'yolo') {
-      if (yolo) return
+      if (yolo || unsavedNotes) return
       close()
       navigate(YOLO_SETTINGS_PATH)
       return
@@ -180,6 +219,11 @@ export default function ApprovalPicker({ api, slot, onPicked }: {
   // A mode policy forbids is hidden, unless it is the one in force, which stays (held) to explain the
   // label. KiroCrew's policy can only forbid YOLO today, but the list is read as it comes.
   const choices = APPROVAL_MODES.filter(item => !blocked.includes(item.mode) || item.mode === shown)
+  const isHeld = (item: typeof choices[number]) => blocked.includes(item.mode) || (yolo && item.mode !== 'yolo')
+    || (item.mode === 'yolo' && !yolo && unsavedNotes)
+  // The one Tab stop: the checked choice, or the first that can be picked when that one is held or unknown.
+  const checkedAt = choices.findIndex(item => item.mode === shown && !isHeld(item))
+  const tabStop = checkedAt >= 0 ? checkedAt : choices.findIndex(item => !isHeld(item))
   return (
     <div ref={root} className="qz-approval"
       onBlur={event => {
@@ -194,17 +238,19 @@ export default function ApprovalPicker({ api, slot, onPicked }: {
       </button>
       {open && <div ref={popup} id={popupId} className="qz-approval-list qz-panel-surface">
         <div role="radiogroup" aria-label="Approval mode" aria-busy={busy} className="qz-approval-choices" onKeyDown={onRadioKey}>
-          {choices.map(item => {
+          {choices.map((item, index) => {
             const checked = item.mode === shown
             const policy = blocked.includes(item.mode)
             // Held choices are disabled. A save in flight only ignores clicks: disabling the focused
             // choice would drop focus to the page, and Escape with it.
-            const held = policy || (yolo && item.mode !== 'yolo')
+            const leaving = item.mode === 'yolo' && !yolo
+            const held = isHeld(item)
             const description = policy ? 'Turned off by KiroCrew’s security policy'
-              : item.mode === 'yolo' && !yolo ? `${item.description}. Turn it on in KiroCrew’s settings.`
-                : item.description
+              : leaving && unsavedNotes ? 'Save your notes first: turning it on opens KiroCrew’s settings and leaves Quartizo'
+                : leaving ? `${item.description}. Turn it on in KiroCrew’s settings.`
+                  : item.description
             return <button key={item.mode} type="button" role="radio" className="qz-approval-option"
-              aria-checked={checked} disabled={held} tabIndex={checked ? 0 : -1} onClick={() => { if (!busy) void pick(item.mode) }}>
+              aria-checked={checked} disabled={held} tabIndex={index === tabStop ? 0 : -1} onClick={() => { if (!busy) void pick(item.mode) }}>
               <span data-mode={TONE[item.mode]}><Icon name={ICONS[item.mode]} /></span>
               <span className="qz-approval-text">
                 <strong>{item.label}</strong>
