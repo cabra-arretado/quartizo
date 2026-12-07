@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0 - 2026-12-07
 
 - **Delete a note.** The note toolbar has **Delete…**, with a confirmation and
   an **Undo** right after (while note history is on for the folder). Undo also
