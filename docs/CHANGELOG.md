@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.0 - 2026-12-07
 
 - **Your messages and the agent's look different in Chat.** Yours are tinted
   bubbles on the right; the agent's replies sit on the left behind a thin rule.
