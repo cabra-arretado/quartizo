@@ -19,16 +19,16 @@ export type ApprovalMode = 'normal' | 'trust_reads' | 'trust' | 'yolo'
 /** The modes an app may set on its own Conversation. */
 export type SettableMode = Exclude<ApprovalMode, 'yolo'>
 
-/** Labels and descriptions follow KiroCrew's picker (`components.approvalModePicker`). */
+/** Labels follow KiroCrew's picker (`components.approvalModePicker`); descriptions use Quartizo's words. */
 export const APPROVAL_MODES: readonly { mode: ApprovalMode; label: string; description: string }[] = [
   { mode: 'normal', label: 'Normal', description: 'The agent checks with you before doing anything' },
   {
     mode: 'trust_reads',
     label: 'Reads',
-    description: 'In this chat, the agent runs read-only shell commands on its own, but asks for everything else',
+    description: 'In this Conversation, the agent runs read-only shell commands on its own, but asks for everything else',
   },
-  { mode: 'trust', label: 'Trust', description: 'In this chat, the agent works without asking you first' },
-  { mode: 'yolo', label: 'YOLO', description: 'In every chat, the agent works without asking you first' },
+  { mode: 'trust', label: 'Trust', description: 'In this Conversation, the agent works without asking you first' },
+  { mode: 'yolo', label: 'YOLO', description: 'In every Conversation and every other KiroCrew chat, the agent works without asking you first' },
 ]
 
 /** Where KiroCrew lets the person turn YOLO on and set how long it lasts. */
@@ -115,4 +115,45 @@ export function describeModeFailure(error: unknown): string {
   const status = typeof error === 'object' && error !== null ? (error as { status?: unknown }).status : undefined
   if (status === 404) return 'KiroCrew doesn’t let Quartizo change this Conversation.'
   return 'Couldn’t change the approval mode. Try again.'
+}
+
+/** One row of the picker's menu: what it shows and whether it can be picked. */
+export interface ApprovalChoice {
+  mode: ApprovalMode
+  label: string
+  description: string
+  /** The mode in force. */
+  checked: boolean
+  /** Shown but not pickable: forbidden by policy, overridden by YOLO, or YOLO with unsaved notes. */
+  held: boolean
+}
+
+/**
+ * The menu's rows and where its one Tab stop sits, from what KiroCrew reported. A mode the policy
+ * forbids is hidden unless it is the one in force, which stays (held) to explain the label. While
+ * YOLO is on, the per-Conversation modes are held. Turning YOLO on opens KiroCrew's settings and
+ * leaves Quartizo, so it is held while notes have unsaved edits.
+ */
+export function approvalChoices(state: ApprovalState | null, unsavedNotes: boolean): { rows: ApprovalChoice[]; tabStop: number } {
+  const shown = state ? shownMode(state) : null
+  const yolo = state?.yolo === true
+  const blocked = state?.blocked ?? []
+  const rows = APPROVAL_MODES.filter(item => !blocked.includes(item.mode) || item.mode === shown).map(item => {
+    const policy = blocked.includes(item.mode)
+    const leaving = item.mode === 'yolo' && !yolo
+    const description = policy ? 'Turned off by KiroCrew’s security policy'
+      : leaving && unsavedNotes ? 'Save your notes first: turning it on opens KiroCrew’s settings and leaves Quartizo'
+        : leaving ? `${item.description}. Turn it on in KiroCrew’s settings.`
+          : item.description
+    return {
+      mode: item.mode,
+      label: item.label,
+      description,
+      checked: item.mode === shown,
+      held: policy || (yolo && item.mode !== 'yolo') || (leaving && unsavedNotes),
+    }
+  })
+  // The checked row, or the first pickable one when that is held or unknown.
+  const checkedAt = rows.findIndex(row => row.checked && !row.held)
+  return { rows, tabStop: checkedAt >= 0 ? checkedAt : rows.findIndex(row => !row.held) }
 }

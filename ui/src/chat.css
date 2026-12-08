@@ -17,8 +17,9 @@
  * Who said what. The embed draws the person's bubble on `bg-card`, which is this panel's own
  * surface, so it vanished. The person's messages become tinted accent bubbles on the right, and
  * the agent's replies sit on the left behind a muted rule. Only `.message-bubble` is in KiroCrew's
- * theming contract; `data-role` and `.user-bubble` are its markup as of KiroCrew 0.14–0.16, so a rename upstream
- * drops this styling (the browser regression checks it against the stub's copy of that markup).
+ * theming contract; `data-role` and `.user-bubble` are its markup as of KiroCrew 0.14–0.16, so a
+ * rename upstream drops this styling (the browser regression checks it against the stub's copy of
+ * that markup). The agent's rule matches a bubble anywhere inside its message, wrapped or not.
  */
 .qz-chat-embed [data-role="user"] .message-bubble.user-bubble {
   max-width: min(78%, 680px);
@@ -27,13 +28,17 @@
   background: color-mix(in srgb, var(--qz-accent) 16%, var(--qz-surface));
   color: var(--qz-text);
 }
-.qz-chat-embed [data-role="assistant"] > .message-bubble {
+.qz-chat-embed [data-role="assistant"] .message-bubble:not(.user-bubble) {
   padding-inline-start: 12px;
   border-inline-start: 3px solid color-mix(in srgb, var(--qz-muted) 45%, transparent);
 }
 @media (forced-colors: active) {
   .qz-chat-embed [data-role="user"] .message-bubble.user-bubble { border-color: Highlight; }
-  .qz-chat-embed [data-role="assistant"] > .message-bubble { border-inline-start-color: CanvasText; }
+  .qz-chat-embed [data-role="assistant"] .message-bubble:not(.user-bubble) { border-inline-start-color: CanvasText; }
+  .qz-approval-trigger[aria-expanded="true"] { outline: 1px solid Highlight; outline-offset: -1px; }
+  .qz-approval-list { border: 1px solid CanvasText; }
+  .qz-approval-option:disabled { color: GrayText; opacity: 1; }
+  .qz-approval-option[aria-checked="true"] { color: Highlight; }
 }
 
 /* The approval-mode picker in the embed's composer row (ChatEmbed `composerControls`). */

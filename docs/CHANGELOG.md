@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **The approval-mode button stays right.** A check that started while a new
+  mode was saving could put the old, stricter mode back on the button. The mode
+  is also re-read every few seconds while the agent works, so a Trust on an
+  approval card shows right away.
+- **The approval-mode menu fits small panes.** In a short or narrow window it
+  shrinks and scrolls instead of being cut off, and it follows the button when
+  the message box grows.
+- **Better with screen readers and high-contrast mode.** The picker is announced
+  as a menu, each mode's description is read on its own, and the open, checked
+  and unavailable states show in Windows high-contrast mode. Escape pressed
+  elsewhere on the page still reaches KiroCrew.
+
 ## 0.15.0 - 2026-12-07
 
 - **Your messages and the agent's look different in Chat.** Yours are tinted

@@ -1,7 +1,7 @@
 import type { AppApi } from '@kirocrew/app-sdk'
 import { describe, expect, it, vi } from 'vitest'
 import {
-  APPROVAL_MODES, describeModeFailure, readApproval, readStatusFlags, shownMode, slotMode, writeMode,
+  APPROVAL_MODES, approvalChoices, describeModeFailure, readApproval, readStatusFlags, shownMode, slotMode, writeMode,
 } from '../src/approvalMode'
 
 const KEY = 'quartizo-wabc-000001'
@@ -82,5 +82,36 @@ describe('writeMode', () => {
     expect(describeModeFailure(http(403, 'not json'))).toMatch(/Try again/)
     expect(describeModeFailure(http(404, { code: 'slot_not_found' }))).toMatch(/doesn’t let Quartizo/)
     expect(describeModeFailure(new Error('x'))).toMatch(/Try again/)
+  })
+})
+
+describe('approvalChoices', () => {
+  const view = (state: Parameters<typeof approvalChoices>[0], unsaved = false) => {
+    const { rows, tabStop } = approvalChoices(state, unsaved)
+    return { rows: rows.map(row => `${row.mode}${row.checked ? '*' : ''}${row.held ? '!' : ''}`), tabStop }
+  }
+
+  it('checks the mode in force and puts the Tab stop on it', () => {
+    expect(view({ slot: 'trust', yolo: false, blocked: [] })).toEqual({ rows: ['normal', 'trust_reads', 'trust*', 'yolo'], tabStop: 2 })
+  })
+
+  it('holds the per-Conversation modes while YOLO is on, and keeps YOLO pickable', () => {
+    expect(view({ slot: 'normal', yolo: true, blocked: [] })).toEqual({ rows: ['normal!', 'trust_reads!', 'trust!', 'yolo*'], tabStop: 3 })
+  })
+
+  it('holds turning YOLO on while notes are unsaved, and says why', () => {
+    const { rows } = approvalChoices({ slot: 'normal', yolo: false, blocked: [] }, true)
+    expect(rows.at(-1)).toMatchObject({ mode: 'yolo', held: true, description: expect.stringMatching(/^Save your notes first/) })
+    // YOLO already on is not left by picking it, so unsaved notes don't hold it.
+    expect(approvalChoices({ slot: 'normal', yolo: true, blocked: [] }, true).rows.at(-1)?.held).toBe(false)
+  })
+
+  it('hides a policy-blocked mode unless it is in force, where it stays held', () => {
+    expect(view({ slot: 'normal', yolo: false, blocked: ['yolo'] }).rows).toEqual(['normal*', 'trust_reads', 'trust'])
+    expect(view({ slot: 'normal', yolo: true, blocked: ['yolo'] })).toEqual({ rows: ['normal!', 'trust_reads!', 'trust!', 'yolo*!'], tabStop: -1 })
+  })
+
+  it('puts the Tab stop on the first pickable mode when the mode is unknown', () => {
+    expect(view(null)).toEqual({ rows: ['normal', 'trust_reads', 'trust', 'yolo'], tabStop: 0 })
   })
 })

@@ -926,6 +926,9 @@ class ChatMock {
     this.yolo = false
     this.blockedModes = []
     this.modeFailure = null
+    /** Promises that hold a slot read (after it took its snapshot) or a mode save (before it applies). */
+    this.holdSlots = null
+    this.holdMode = null
   }
   async install(page) {
     await page.route(url => new URL(url).pathname.startsWith('/api/chat'), route => this.handle(route))
@@ -935,13 +938,16 @@ class ChatMock {
     }))
   }
   /** `GET /api/chat/slots` and `POST /api/chat/mode`, as the picker uses them. */
-  approval(route, url, method) {
+  async approval(route, url, method) {
     const json = (status, value) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(value) })
     if (url.pathname === '/api/chat/slots' && method === 'GET') {
-      return json(200, [...this.slots].map(([key, slot]) => ({ key, trust: !!slot.trust, trust_reads: !!slot.trust_reads })))
+      const rows = [...this.slots].map(([key, slot]) => ({ key, trust: !!slot.trust, trust_reads: !!slot.trust_reads }))
+      if (this.holdSlots) await this.holdSlots
+      return json(200, rows)
     }
     const body = route.request().postDataJSON()
     this.modeCalls.push(body)
+    if (this.holdMode) await this.holdMode
     if (this.modeFailure) return json(this.modeFailure.status, { code: this.modeFailure.code })
     const slot = this.slots.get(body.slot)
     if (!slot) return json(404, { code: 'slot_not_found' })
@@ -1492,38 +1498,55 @@ async function chatApprovalModeRegression(browser) {
     assert.equal(look.rule, '3px')
     const controls = embed(page).getByTestId('chat-embed-composer-controls')
     const trigger = name => controls.getByRole('button', { name: `Approval mode: ${name}`, exact: true })
-    const choice = name => page.getByRole('radiogroup', { name: 'Approval mode' }).getByRole('radio', { name: new RegExp(`^${name}`) })
+    const menu = page.getByRole('menu', { name: 'Approval mode' })
+    const choice = name => menu.getByRole('menuitemradio', { name, exact: true })
+    const focused = locator => locator.evaluate(element => element === document.activeElement)
+    const composer = embed(page).getByRole('textbox', { name: 'Embed message' })
     await trigger('Normal').waitFor()
+    assert.equal(await trigger('Normal').getAttribute('aria-haspopup'), 'menu')
 
     // The menu escapes the scrolling control slot, opens with focus on the current mode, and arrows move it.
     await trigger('Normal').click()
-    const group = page.getByRole('radiogroup', { name: 'Approval mode' })
-    await group.waitFor()
+    await menu.waitFor()
     assert.equal(await choice('Normal').getAttribute('aria-checked'), 'true')
-    assert.ok(await choice('Normal').evaluate(element => element === document.activeElement), 'Opening did not focus the current mode')
-    const box = await group.boundingBox()
+    assert.ok(await focused(choice('Normal')), 'Opening did not focus the current mode')
+    // The description is the item's description, not part of its name.
+    const describedBy = await choice('Trust').getAttribute('aria-describedby')
+    assert.match(await page.locator(`[id="${describedBy}"]`).textContent(), /^In this Conversation/)
+    const box = await menu.boundingBox()
     const slot = await controls.boundingBox()
     const viewport = page.viewportSize()
     assert.ok(box && slot && box.height > slot.height, `The menu is clipped by the control slot: ${JSON.stringify({ box, slot })}`)
     assert.ok(box.y >= 0 && box.y + box.height <= viewport.height && (box.y + box.height <= slot.y + 1 || box.y >= slot.y + slot.height - 1),
       `The menu is off screen or over the button: ${JSON.stringify({ box, slot })}`)
     // Nothing paints over it: the topmost element at its centre belongs to the menu.
-    assert.ok(await group.evaluate(element => {
+    assert.ok(await menu.evaluate(element => {
       const rect = element.getBoundingClientRect()
       return element.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
     }), 'The menu is covered')
     await page.keyboard.press('ArrowDown')
-    assert.ok(await choice('Reads').evaluate(element => element === document.activeElement), 'ArrowDown did not move to Reads')
+    assert.ok(await focused(choice('Reads')), 'ArrowDown did not move to Reads')
+    assert.equal(await choice('Reads').getAttribute('aria-checked'), 'false', 'Moving picked a mode')
+    await page.keyboard.press('End')
+    assert.ok(await focused(choice('YOLO')), 'End did not move to YOLO')
+    await page.keyboard.press('Home')
+    assert.ok(await focused(choice('Normal')), 'Home did not move to Normal')
     await page.keyboard.press('Escape')
-    await group.waitFor({ state: 'detached' })
-    assert.ok(await trigger('Normal').evaluate(element => element === document.activeElement), 'Escape did not return to the button')
+    await menu.waitFor({ state: 'detached' })
+    assert.ok(await focused(trigger('Normal')), 'Escape did not return to the button')
+    // Tab leaves the menu and closes it.
+    await trigger('Normal').click()
+    await menu.waitFor()
+    await page.keyboard.press('Tab')
+    await menu.waitFor({ state: 'detached' })
+    assert.equal(mock.modeCalls.length, 0, 'Moving or leaving the menu saved a mode')
 
     // Trust is set on this Conversation alone, and focus goes back to the composer.
     await trigger('Normal').click()
     await choice('Trust').click()
     await trigger('Trust').waitFor()
     assert.deepEqual(mock.modeCalls.at(-1), { mode: 'trust', slot: key })
-    assert.equal(await embed(page).getByRole('textbox', { name: 'Embed message' }).evaluate(element => element === document.activeElement), true)
+    assert.ok(await focused(composer), 'A pick did not return to the composer')
 
     // A mode changed elsewhere (KiroCrew's own picker, the approval card's Trust) shows when the tab comes back.
     Object.assign(mock.slot(key), { trust: false, trust_reads: true })
@@ -1535,16 +1558,46 @@ async function chatApprovalModeRegression(browser) {
     await tab(page, 'Chat').click()
     await trigger('Trust').waitFor()
 
-    // A missing grant is named, and the mode stays.
+    // A read that overlaps a save never puts the old mode back: the save is held, a read starts and
+    // takes its snapshot (Trust), the save lands (Normal), and only then does the read answer.
+    let releaseSave
+    let releaseRead
+    mock.holdMode = new Promise(resolve => { releaseSave = resolve })
+    await trigger('Trust').click()
+    await choice('Normal').click()
+    await eventually(() => mock.modeCalls.at(-1)?.mode === 'normal', 'The save did not start')
+    mock.holdSlots = new Promise(resolve => { releaseRead = resolve })
+    await tab(page, 'Tasks').click()
+    await tab(page, 'Chat').click()
+    mock.holdMode = null
+    releaseSave()
+    await trigger('Normal').waitFor()
+    mock.holdSlots = null
+    releaseRead()
+    await page.waitForTimeout(300)
+    assert.equal(await trigger('Normal').count(), 1, 'A read from before the save put the old mode back')
+    assert.equal(mock.slot(key).trust, false)
+
+    // A missing grant is named, and the mode stays, on the button and in KiroCrew.
+    await trigger('Normal').click()
+    await choice('Trust').click()
+    await trigger('Trust').waitFor()
     mock.modeFailure = { status: 403, code: 'session_approval_not_granted' }
     await trigger('Trust').click()
     await choice('Reads').click()
     await page.getByRole('alert').getByText('approve its new permissions', { exact: false }).waitFor()
     await page.keyboard.press('Escape')
     await trigger('Trust').waitFor()
+    assert.equal(mock.slot(key).trust, true)
+    // A Conversation KiroCrew doesn't let Quartizo change is named too.
+    mock.modeFailure = { status: 404, code: 'slot_not_found' }
+    await trigger('Trust').click()
+    await choice('Reads').click()
+    await page.getByRole('alert').getByText('doesn’t let Quartizo change this Conversation', { exact: false }).waitFor()
+    await page.keyboard.press('Escape')
     mock.modeFailure = null
 
-    // YOLO is only shown: picking it opens KiroCrew's settings, and while it is on the per-chat modes are held.
+    // YOLO is only shown: picking it opens KiroCrew's settings, and while it is on the per-Conversation modes are held.
     await trigger('Trust').click()
     await choice('YOLO').click()
     assert.equal(await page.evaluate(() => window.testNavigation), '/settings/security/approval')
@@ -1553,8 +1606,12 @@ async function chatApprovalModeRegression(browser) {
     await trigger('Trust').click()
     await trigger('YOLO').waitFor()
     assert.equal(await choice('Trust').isDisabled(), true)
-    await page.getByText('YOLO is on for every chat', { exact: false }).waitFor()
-    await page.keyboard.press('Escape')
+    await page.getByText('YOLO is on for every Conversation', { exact: false }).waitFor()
+    // Picking YOLO while it is on closes the menu like any current mode, and goes nowhere.
+    await page.evaluate(() => { window.testNavigation = null })
+    await choice('YOLO').click()
+    await menu.waitFor({ state: 'detached' })
+    assert.equal(await page.evaluate(() => window.testNavigation), null)
 
     // A mode the security policy turns off is hidden.
     mock.yolo = false
@@ -1563,7 +1620,35 @@ async function chatApprovalModeRegression(browser) {
     await trigger('Trust').waitFor()
     assert.equal(await choice('Trust').count(), 1, 'The menu did not open')
     assert.equal(await choice('YOLO').count(), 0, 'A policy-blocked mode is offered')
-    console.log('PASS the approval-mode picker sets Normal/Reads/Trust on its Conversation, shows YOLO, and names a missing grant')
+    await page.keyboard.press('Escape')
+    console.log('PASS the approval-mode picker sets Normal/Reads/Trust on its Conversation, ignores reads that overlap a save, shows YOLO, and names refusals')
+  })
+}
+
+async function chatApprovalShortPaneRegression(browser) {
+  await withChat(browser, { viewport: { width: 320, height: 460 } }, async ({ page }) => {
+    await startBox(page).fill('Hello')
+    await button(page, 'Send').click()
+    await embed(page).waitFor()
+    const trigger = embed(page).getByTestId('chat-embed-composer-controls').getByRole('button', { name: /^Approval mode/ })
+    await trigger.click()
+    const menu = page.getByRole('menu', { name: 'Approval mode' })
+    await menu.waitFor()
+    // In a short, narrow pane the menu fits inside what can be seen and scrolls instead of being cut
+    // off: each corner is on screen and the menu is what is drawn there.
+    const corners = await menu.evaluate(element => {
+      const popup = element.closest('.qz-approval-list')
+      const rect = popup.getBoundingClientRect()
+      return [[rect.left + 12, rect.top + 12], [rect.right - 12, rect.top + 12], [rect.left + 12, rect.bottom - 12], [rect.right - 12, rect.bottom - 12]]
+        .map(([x, y]) => ({ x, y, at: document.elementFromPoint(x, y)?.className ?? null, seen: x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight && popup.contains(document.elementFromPoint(x, y)) }))
+    })
+    assert.ok(corners.every(corner => corner.seen), `The menu is cut off: ${JSON.stringify(corners)}`)
+    await page.keyboard.press('End')
+    assert.ok(await menu.getByRole('menuitemradio', { name: 'YOLO', exact: true }).evaluate(element => {
+      const rect = element.getBoundingClientRect()
+      return element.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
+    }), 'The last mode cannot be reached in a short pane')
+    console.log('PASS the approval-mode menu fits a short, narrow pane and scrolls to every mode')
   })
 }
 
@@ -1675,6 +1760,7 @@ try {
   await chatNoteLinksRegression(browser)
   await chatPermissionRegression(browser)
   await chatApprovalModeRegression(browser)
+  await chatApprovalShortPaneRegression(browser)
   await chatSettingsRegression(browser)
   await chatNarrowRegression(browser)
   if (process.env.QUARTIZO_SCREENSHOT_DIR) await chatScreenshots(browser, process.env.QUARTIZO_SCREENSHOT_DIR)
