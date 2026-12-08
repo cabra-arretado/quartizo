@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.1 - 2026-12-08
 
 - **The approval-mode button stays right.** A check that started while a new
   mode was saving could put the old, stricter mode back on the button. The mode
