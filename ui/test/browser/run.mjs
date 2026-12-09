@@ -929,6 +929,14 @@ class ChatMock {
     /** Promises that hold a slot read (after it took its snapshot) or a mode save (before it applies). */
     this.holdSlots = null
     this.holdMode = null
+    /** The model picker's traffic and what `/api/models` answers (an HTTP status fails it). */
+    this.modelCalls = []
+    this.models = [
+      { name: 'auto', description: 'Picks a model for each task', rateMultiplier: 1 },
+      { name: 'swift-1', description: 'Quick answers', rateMultiplier: 0.25 },
+      { name: 'deep-2', description: 'Careful work', rateMultiplier: 2 },
+    ]
+    this.modelFailure = null
   }
   async install(page) {
     await page.route(url => new URL(url).pathname.startsWith('/api/chat'), route => this.handle(route))
@@ -936,12 +944,30 @@ class ChatMock {
       status: 200, contentType: 'application/json',
       body: JSON.stringify({ yolo: this.yolo, disabled_approval_modes: this.blockedModes }),
     }))
+    await page.route(url => new URL(url).pathname === '/api/models', route => typeof this.models === 'number'
+      ? route.fulfill({ status: this.models, contentType: 'application/json', body: JSON.stringify({ code: 'mock_failure' }) })
+      : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(this.models) }))
+  }
+  /** `POST /api/chat/slots/{key}/model`: 409 while the Conversation runs, like the gateway. */
+  model(route, key) {
+    const json = (status, value) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(value) })
+    const body = route.request().postDataJSON()
+    this.modelCalls.push({ key, ...body })
+    if (this.modelFailure) return json(this.modelFailure.status, this.modelFailure.body)
+    const slot = this.slots.get(key)
+    if (!slot) return json(404, { code: 'slot_not_found' })
+    if (slot.running) return json(409, { error: 'a turn is in flight', code: 'turn_in_flight' })
+    slot.model = body.model
+    return json(200, { ok: true, model: body.model })
   }
   /** `GET /api/chat/slots` and `POST /api/chat/mode`, as the picker uses them. */
   async approval(route, url, method) {
     const json = (status, value) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(value) })
     if (url.pathname === '/api/chat/slots' && method === 'GET') {
-      const rows = [...this.slots].map(([key, slot]) => ({ key, trust: !!slot.trust, trust_reads: !!slot.trust_reads }))
+      const rows = [...this.slots].map(([key, slot]) => ({
+        key, trust: !!slot.trust, trust_reads: !!slot.trust_reads,
+        model: slot.model ?? '', served_model: slot.served_model ?? '', model_withheld: slot.model_withheld ?? null,
+      }))
       if (this.holdSlots) await this.holdSlots
       return json(200, rows)
     }
@@ -984,6 +1010,7 @@ class ChatMock {
     const parts = url.pathname.split('/').filter(Boolean)
     const method = request.method()
     if (url.pathname === '/api/chat/mode' || (url.pathname === '/api/chat/slots' && method === 'GET')) return this.approval(route, url, method)
+    if (parts[2] === 'slots' && parts[4] === 'model' && method === 'POST') return this.model(route, decodeURIComponent(parts[3]))
     const key = parts[3] ? decodeURIComponent(parts[3]) : undefined
     const kind = parts.length === 2 ? 'send' : parts[3] === undefined ? 'create' : parts[4] === 'context' ? 'context' : 'check'
     const body = method === 'POST' ? request.postDataJSON() : undefined
@@ -1625,6 +1652,91 @@ async function chatApprovalModeRegression(browser) {
   })
 }
 
+async function chatModelPickerRegression(browser) {
+  await withChat(browser, {}, async ({ page, mock }) => {
+    await startBox(page).fill('Hello')
+    await button(page, 'Send').click()
+    await embed(page).waitFor()
+    const key = mock.keys[0]
+    const controls = embed(page).getByTestId('chat-embed-composer-controls')
+    const trigger = name => controls.getByRole('button', { name: `Model: ${name}`, exact: true })
+    const menu = page.getByRole('menu', { name: 'Model' })
+    const choice = name => menu.getByRole('menuitemradio', { name, exact: true })
+    const description = async name => page.locator(`[id="${await choice(name).getAttribute('aria-describedby')}"]`).textContent()
+    const focused = locator => locator.evaluate(element => element === document.activeElement)
+    const composer = embed(page).getByRole('textbox', { name: 'Embed message' })
+
+    // It sits beside the approval picker and starts on Auto.
+    await trigger('Auto').waitFor()
+    await controls.getByRole('button', { name: 'Approval mode: Normal', exact: true }).waitFor()
+    assert.equal(await trigger('Auto').getAttribute('aria-haspopup'), 'menu')
+
+    // KiroCrew's list, Auto first with KiroCrew's words, each model with its cost.
+    mock.slot(key).served_model = 'swift-1'
+    await trigger('Auto').click()
+    await menu.waitFor()
+    await choice('deep-2').waitFor()
+    assert.deepEqual(await menu.getByRole('menuitemradio').evaluateAll(items => items.map(item => item.getAttribute('aria-label'))),
+      ['Auto', 'swift-1', 'deep-2'])
+    assert.equal(await choice('Auto').getAttribute('aria-checked'), 'true')
+    assert.ok(await focused(choice('Auto')), 'Opening did not focus the current model')
+    assert.equal(await description('Auto'), 'Picks a model for each task. Now: swift-1')
+    assert.equal(await description('swift-1'), 'Quick answers · 0.25× credits')
+    await page.keyboard.press('End')
+    assert.ok(await focused(choice('deep-2')), 'End did not move to the last model')
+    assert.equal(mock.modelCalls.length, 0, 'Moving picked a model')
+
+    // A pick pins it on this Conversation alone and hands focus back to the composer.
+    await page.keyboard.press('Enter')
+    await trigger('deep-2').waitFor()
+    assert.deepEqual(mock.modelCalls.at(-1), { key, model: 'deep-2' })
+    assert.ok(await focused(composer), 'A pick did not return to the composer')
+
+    // Back to Auto sends an empty pin.
+    await trigger('deep-2').click()
+    await choice('Auto').click()
+    await trigger('Auto').waitFor()
+    assert.deepEqual(mock.modelCalls.at(-1), { key, model: '' })
+
+    // A refusal is named and the menu stays open with the model unchanged.
+    mock.modelFailure = { status: 400, body: { error: 'deep-2 is not on your plan' } }
+    await trigger('Auto').click()
+    await choice('deep-2').click()
+    assert.equal(await page.locator('.qz-model .qz-picker-list').getByRole('alert').textContent(), 'KiroCrew can’t use that model: deep-2 is not on your plan')
+    assert.equal(await choice('Auto').getAttribute('aria-checked'), 'true')
+    mock.modelFailure = null
+    await page.keyboard.press('Escape')
+    await menu.waitFor({ state: 'detached' })
+    assert.ok(await focused(trigger('Auto')), 'Escape did not return to the button')
+
+    // While the agent replies nothing can be picked.
+    mock.slot(key).running = true
+    const newChat = button(page, 'New chat')
+    await eventually(() => newChat.isDisabled(), 'The running state never reached the Chat tab')
+    await trigger('Auto').click()
+    await page.locator('.qz-model .qz-picker-list').getByText('You can switch models when the agent finishes this reply.', { exact: true }).waitFor()
+    assert.ok(await choice('swift-1').isDisabled(), 'A model could be picked while the agent was replying')
+    await page.keyboard.press('Escape')
+    await menu.waitFor({ state: 'detached' })
+    mock.slot(key).running = false
+    await eventually(async () => !(await newChat.isDisabled()), 'The Conversation never stopped running')
+
+    // A model changed elsewhere shows when the tab comes back; one KiroCrew no longer lists stays,
+    // and without the list permission the menu says so.
+    Object.assign(mock.slot(key), { model: 'retired-0', served_model: '' })
+    mock.models = 403
+    await tab(page, 'Tasks').click()
+    await tab(page, 'Chat').click()
+    await trigger('retired-0').click()
+    await page.locator('.qz-model .qz-picker-list').getByText(/approve its new permissions to see every model/).waitFor()
+    assert.deepEqual(await menu.getByRole('menuitemradio').evaluateAll(items => items.map(item => item.getAttribute('aria-label'))),
+      ['Auto', 'retired-0'])
+    assert.equal(await choice('retired-0').getAttribute('aria-checked'), 'true')
+    await page.keyboard.press('Escape')
+    console.log('PASS the model picker lists KiroCrew’s models, pins one on its Conversation, names refusals, and holds while the agent replies')
+  })
+}
+
 async function chatApprovalShortPaneRegression(browser) {
   await withChat(browser, { viewport: { width: 320, height: 460 } }, async ({ page }) => {
     await startBox(page).fill('Hello')
@@ -1637,7 +1749,7 @@ async function chatApprovalShortPaneRegression(browser) {
     // In a short, narrow pane the menu fits inside what can be seen and scrolls instead of being cut
     // off: each corner is on screen and the menu is what is drawn there.
     const corners = await menu.evaluate(element => {
-      const popup = element.closest('.qz-approval-list')
+      const popup = element.closest('.qz-picker-list')
       const rect = popup.getBoundingClientRect()
       return [[rect.left + 12, rect.top + 12], [rect.right - 12, rect.top + 12], [rect.left + 12, rect.bottom - 12], [rect.right - 12, rect.bottom - 12]]
         .map(([x, y]) => ({ x, y, at: document.elementFromPoint(x, y)?.className ?? null, seen: x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight && popup.contains(document.elementFromPoint(x, y)) }))
@@ -1761,6 +1873,7 @@ try {
   await chatPermissionRegression(browser)
   await chatApprovalModeRegression(browser)
   await chatApprovalShortPaneRegression(browser)
+  await chatModelPickerRegression(browser)
   await chatSettingsRegression(browser)
   await chatNarrowRegression(browser)
   if (process.env.QUARTIZO_SCREENSHOT_DIR) await chatScreenshots(browser, process.env.QUARTIZO_SCREENSHOT_DIR)

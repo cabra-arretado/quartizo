@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Pick the model for each Conversation.** A model button next to the
+  approval mode lists KiroCrew's models, with their credit cost when KiroCrew
+  reports it. Auto, the default, lets KiroCrew choose. Your pick applies to that
+  Conversation only and can't change while the agent is replying.
+- **New permission.** Quartizo now asks to read KiroCrew's model list
+  (`/api/models`). Approve it on KiroCrew's Apps page; until then the menu
+  offers only Auto and the current model.
+
 ## 0.15.1 - 2026-12-08
 
 - **The approval-mode button stays right.** A check that started while a new

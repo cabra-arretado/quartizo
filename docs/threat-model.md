@@ -547,6 +547,13 @@ own for chat. Design: [ADR 0001](adr/0001-embed-kirocrew-chat-per-workspace.md).
   approvals themselves stay with the embed's approval card. KiroCrew decides
   what needs approval: in our check it ran a harmless shell command (`echo`)
   without asking.
+- **Model.** The model picker reads `/api/models` (the `/api/models` grant) for
+  the names, descriptions and credit costs of the models KiroCrew offers, and
+  `/api/chat/slots` for the Conversation's model. It switches a model only when
+  the owner picks one (`POST /api/chat/slots/<key>/model`, under the `/api/chat`
+  grant, on that Conversation alone). A dearer model spends more of the owner's
+  credits, which the menu shows when KiroCrew reports a cost. KiroCrew keeps
+  model routing (`auto:jev`) owner-only, and Quartizo never offers it.
 - **Status read.** `/api/status` is read only for `yolo` and
   `disabled_approval_modes`. The response also carries gateway details:
   version, OS, architecture, CPU and memory, the gateway's memory use, session

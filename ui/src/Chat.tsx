@@ -6,6 +6,7 @@ import {
   closeTurn, describeFailure, finishTurn, PERMISSION_MESSAGE, readStatus, type SendFailure, SUGGESTIONS, turnFinished, withSuggestion,
 } from './chatView'
 import ApprovalPicker from './ApprovalPicker'
+import ModelPicker from './ModelPicker'
 import ChangesDialog from './ChangesDialog'
 import { endTurn, openTurn, REQUEST_TIMEOUT_MS, type TurnChanges, type Workspace } from './companionApi'
 import type { NoteLocation } from './noteNav'
@@ -345,6 +346,8 @@ function ConversationPane({
 
   const permission = known?.error?.kind === 'permission'
   const unknown = !!known && known.running === null
+  /** After a pick in the composer row, Enter should send rather than reopen the menu. */
+  const focusComposer = () => region.current?.querySelector<HTMLTextAreaElement>('textarea')?.focus()
   const busy = sending || known?.running === true
   const unsaved = note !== undefined && unsavedNotes.has(`${workspace.id}:${note}`)
   const tooltip = `The Notes agent is given this folder’s path, ${workspace.path}, and its board columns.`
@@ -421,9 +424,11 @@ function ConversationPane({
       aria-label={`Conversation in ${workspace.name}`} tabIndex={-1}>
       <ChatEmbed key={key} slotKey={key} agent={NOTES_AGENT} frameless startAtBottom onFileOpen={openFile} aboveComposer={above}
         placeholder={`Message the Notes agent in ${workspace.name}`}
-        composerControls={<ApprovalPicker api={api} slot={key} active={active && visible} running={known?.running ?? null}
-          unsavedNotes={unsavedNotes.size > 0}
-          onPicked={() => region.current?.querySelector<HTMLTextAreaElement>('textarea')?.focus()} />}
+        composerControls={<>
+          <ModelPicker api={api} slot={key} active={active && visible} running={known?.running ?? null} onPicked={focusComposer} />
+          <ApprovalPicker api={api} slot={key} active={active && visible} running={known?.running ?? null}
+            unsavedNotes={unsavedNotes.size > 0} onPicked={focusComposer} />
+        </>}
         onSend={(message, meta) => send(message, meta, key)} />
     </div>}
     {view === 'start' && <div className="qz-chat-start">

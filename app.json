@@ -59,7 +59,8 @@
     "api": [
       "/apps/quartizo/api",
       "/api/chat",
-      "/api/status"
+      "/api/status",
+      "/api/models"
     ],
     "sessionApproval": true
   }

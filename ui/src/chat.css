@@ -35,15 +35,15 @@
 @media (forced-colors: active) {
   .qz-chat-embed [data-role="user"] .message-bubble.user-bubble { border-color: Highlight; }
   .qz-chat-embed [data-role="assistant"] .message-bubble:not(.user-bubble) { border-inline-start-color: CanvasText; }
-  .qz-approval-trigger[aria-expanded="true"] { outline: 1px solid Highlight; outline-offset: -1px; }
-  .qz-approval-list { border: 1px solid CanvasText; }
-  .qz-approval-option:disabled { color: GrayText; opacity: 1; }
-  .qz-approval-option[aria-checked="true"] { color: Highlight; }
+  .qz-picker-trigger[aria-expanded="true"] { outline: 1px solid Highlight; outline-offset: -1px; }
+  .qz-picker-list { border: 1px solid CanvasText; }
+  .qz-picker-option:disabled { color: GrayText; opacity: 1; }
+  .qz-picker-option[aria-checked="true"] { color: Highlight; }
 }
 
-/* The approval-mode picker in the embed's composer row (ChatEmbed `composerControls`). */
-.qz-approval { position: relative; display: inline-flex; flex: none; }
-.qz-approval-trigger {
+/* The pickers in the embed's composer row (ChatEmbed `composerControls`): approval mode and model. */
+.qz-picker { position: relative; display: inline-flex; flex: none; }
+.qz-picker-trigger {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -58,10 +58,11 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.qz-approval-trigger:hover, .qz-approval-trigger[aria-expanded="true"] { background: var(--qz-accent-soft); color: var(--qz-text); }
-.qz-approval-trigger:focus-visible { outline: 2px solid var(--qz-accent); outline-offset: -2px; }
-.qz-approval-trigger .qz-icon { width: 13px; height: 13px; }
-.qz-approval-list {
+.qz-picker-trigger:hover, .qz-picker-trigger[aria-expanded="true"] { background: var(--qz-accent-soft); color: var(--qz-text); }
+.qz-picker-trigger:focus-visible { outline: 2px solid var(--qz-accent); outline-offset: -2px; }
+.qz-picker-trigger .qz-icon { flex: none; width: 13px; height: 13px; }
+.qz-picker-label { overflow: hidden; max-width: 16ch; text-overflow: ellipsis; }
+.qz-picker-list {
   position: fixed;
   z-index: 30;
   display: grid;
@@ -73,8 +74,8 @@
   background: var(--qz-elevated, var(--qz-surface));
   box-shadow: 0 8px 24px rgb(0 0 0 / .22);
 }
-.qz-approval-choices { display: grid; gap: 2px; }
-.qz-approval-option {
+.qz-picker-choices { display: grid; gap: 2px; }
+.qz-picker-option {
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -89,17 +90,17 @@
   text-align: start;
   cursor: pointer;
 }
-.qz-approval-option:hover:not(:disabled), .qz-approval-option:focus-visible { background: var(--qz-accent-soft); }
-.qz-approval-option:focus-visible { outline: 2px solid var(--qz-accent); outline-offset: -2px; }
-.qz-approval-option:disabled { cursor: default; opacity: .55; }
-.qz-approval-option[aria-checked="true"] { color: var(--qz-link); }
-.qz-approval-option .qz-icon { flex: none; width: 13px; height: 13px; margin-block-start: 3px; }
-.qz-approval-text { display: grid; flex: 1; min-width: 0; }
-.qz-approval-text strong { font-weight: 600; }
-.qz-approval-text small { color: var(--qz-muted); font-size: 11px; line-height: 1.35; }
-.qz-approval-error, .qz-approval-note { margin: 0; padding: 4px 8px; font-size: 11px; }
-.qz-approval-error { color: var(--qz-danger); }
-.qz-approval-note { color: var(--qz-muted); }
+.qz-picker-option:hover:not(:disabled), .qz-picker-option:focus-visible { background: var(--qz-accent-soft); }
+.qz-picker-option:focus-visible { outline: 2px solid var(--qz-accent); outline-offset: -2px; }
+.qz-picker-option:disabled { cursor: default; opacity: .55; }
+.qz-picker-option[aria-checked="true"] { color: var(--qz-link); }
+.qz-picker-option .qz-icon { flex: none; width: 13px; height: 13px; margin-block-start: 3px; }
+.qz-picker-text { display: grid; flex: 1; min-width: 0; }
+.qz-picker-text strong { font-weight: 600; overflow-wrap: anywhere; }
+.qz-picker-text small { color: var(--qz-muted); font-size: 11px; line-height: 1.35; }
+.qz-picker-error, .qz-picker-note { margin: 0; padding: 4px 8px; font-size: 11px; }
+.qz-picker-error { color: var(--qz-danger); }
+.qz-picker-note { color: var(--qz-muted); }
 .qz-approval [data-mode="reads"] { color: var(--qz-accent); }
 .qz-approval [data-mode="trust"] { color: var(--qz-ok); }
 .qz-approval [data-mode="yolo"] { color: var(--qz-danger); }

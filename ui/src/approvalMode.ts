@@ -14,6 +14,7 @@
  *     dashboard-only, so Quartizo only shows it.
  */
 import type { AppApi } from '@kirocrew/app-sdk'
+import { refusalCode, refusalStatus } from './gatewayError'
 
 export type ApprovalMode = 'normal' | 'trust_reads' | 'trust' | 'yolo'
 /** The modes an app may set on its own Conversation. */
@@ -93,18 +94,6 @@ export async function writeMode(api: AppApi, slot: string, mode: SettableMode): 
   await api.post('/api/chat/mode', { mode, slot }, { signal: AbortSignal.timeout(TIMEOUT_MS) })
 }
 
-/** The `code` of a gateway refusal: AppApiError carries the response body as text. */
-function refusalCode(error: unknown): string {
-  const body = typeof error === 'object' && error !== null ? (error as { body?: unknown }).body : undefined
-  if (typeof body !== 'string') return ''
-  try {
-    const code = (JSON.parse(body) as { code?: unknown } | null)?.code
-    return typeof code === 'string' ? code : ''
-  } catch {
-    return ''
-  }
-}
-
 /** A short reason for a refused change, by the gateway's refusal code. */
 export function describeModeFailure(error: unknown): string {
   const code = refusalCode(error)
@@ -112,8 +101,7 @@ export function describeModeFailure(error: unknown): string {
     return 'Open Quartizo on KiroCrew’s Apps page and approve its new permissions to change modes here.'
   }
   if (code === 'mode_disabled_by_policy') return 'KiroCrew’s security policy doesn’t allow that mode.'
-  const status = typeof error === 'object' && error !== null ? (error as { status?: unknown }).status : undefined
-  if (status === 404) return 'KiroCrew doesn’t let Quartizo change this Conversation.'
+  if (refusalStatus(error) === 404) return 'KiroCrew doesn’t let Quartizo change this Conversation.'
   return 'Couldn’t change the approval mode. Try again.'
 }
 

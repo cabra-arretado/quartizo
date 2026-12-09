@@ -7,7 +7,9 @@ approved `/api/chat` permission. Its approval-mode picker needs the KiroCrew
 release that ships ChatEmbed's `composerControls` (kirodotdev/KiroCrew#48821,
 expected 0.16.0; not merged at the time of writing),
 plus `sessionApproval` (`/api/status` only lets it tell whether YOLO is on); older KiroCrew ignores the prop and
-shows no picker. The findings in
+shows no picker. The model picker sits in the same slot. The routes it uses
+(`/api/models`, `/api/chat/slots/{slot}/model`, and the slot's `model`,
+`served_model` and `model_withheld`) are all in 0.13.1. The findings in
 [ADR 0001](adr/0001-embed-kirocrew-chat-per-workspace.md) come from a spike on
 an **isolated 0.13.1 gateway with a scripted agent, not a real model**:
 

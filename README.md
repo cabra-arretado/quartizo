@@ -151,13 +151,15 @@ while deleting the data directory also loses registrations and audit state.
 
 ## Permissions
 
-`app.json` requests three API grants and one session grant:
+`app.json` requests four API grants and one session grant:
 
 - `/apps/quartizo/api`, so the page can call its own backend through the
   gateway proxy.
 - `/api/chat`, which the Chat tab uses to create and send to Conversations.
 - `/api/status`, read only to show whether KiroCrew's app-wide YOLO is on and
   which approval modes your security policy turns off.
+- `/api/models`, read only to list the models the Chat tab's model picker
+  offers. Switching a Conversation's model uses `/api/chat`.
 - `sessionApproval`, so the Chat tab's approval-mode picker can set Normal,
   Reads or Trust on its Conversation. KiroCrew's grant is wider than that: it
   also lets an app send messages to, approve or deny tool calls in, and change
@@ -181,7 +183,8 @@ After updating Quartizo, open it on KiroCrew's Apps page:
 - A new API grant (such as `/api/chat` or `/api/status`) leaves the app on but
   held back until you choose **Approve new permissions**. Without `/api/chat`
   the Chat tab says it has no permission and the other tabs keep working;
-  without `/api/status` the picker says it can't tell whether YOLO is on.
+  without `/api/status` the picker says it can't tell whether YOLO is on;
+  without `/api/models` the model picker offers only Auto and the current model.
 
 See the [threat model](docs/threat-model.md) for what the chat grants share.
 
@@ -292,6 +295,14 @@ retry. The Conversation is remembered across reloads. **New chat** starts a
 fresh one after you confirm, and the old one stays in KiroCrew's chat list. It is
 unavailable while the agent is working or waiting for an approval. If KiroCrew deleted the Conversation,
 the next message starts a new one.
+
+The **model** button in the composer row picks the model this Conversation runs
+on. **Auto**, the default, lets KiroCrew choose. Any other model in the list
+applies to this Conversation only, from the next reply on, and stays until you
+change it. The list is KiroCrew's, with each model's credit cost when KiroCrew
+reports one. You can't switch while the agent is replying. The model picker
+works on KiroCrew 0.13.1 but, like the approval picker, appears only on the
+KiroCrew release that ships kirodotdev/KiroCrew#48821.
 
 **Ask in Chat** in the Notes header and the Tasks **More actions** menu opens
 the Chat tab for that Workspace and sends nothing. From Notes it adds the open
