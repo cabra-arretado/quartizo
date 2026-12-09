@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 - 2026-12-09
 
 - **Skills for the Notes agent.** Write your own instructions for things you
   ask often in **Settings → Skills**: a name, when to use it, optional trigger
