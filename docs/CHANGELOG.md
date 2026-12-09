@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.16.0 - 2026-12-09
 
 - **Pick the model for each Conversation.** A model button next to the
   approval mode lists KiroCrew's models, with their credit cost when KiroCrew
