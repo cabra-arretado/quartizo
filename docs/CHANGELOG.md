@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Skills for the Notes agent.** Write your own instructions for things you
+  ask often in **Settings → Skills**: a name, when to use it, optional trigger
+  words and the instructions, with an On switch. Personal skills work in every
+  folder; a folder can have its own in `.quartizo/skills`, which travel with it
+  and replace a personal skill of the same short name.
+- **Use a skill in Chat.** The **Skill** button next to the message box attaches
+  one to your next message. Otherwise the agent sees the list of skills that are
+  on and uses one when it clearly fits, saying which.
+- The notes helper can list and read skills (`skills`, `skill`).
+
 ## 0.16.0 - 2026-12-09
 
 - **Pick the model for each Conversation.** A model button next to the

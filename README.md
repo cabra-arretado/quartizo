@@ -348,6 +348,33 @@ its edits. It never writes files.
 Use **Copy agent prompt** to take self-contained instructions to another tool
 or an existing chat.
 
+#### Skills
+
+A **skill** is your own instruction for something you ask the agent often, such
+as a weekly review or the way your team writes tickets. Manage them in
+**Settings → Skills**: each has a name, a short name (its file name, fixed once
+created), a description of when to use it, optional trigger words, the
+instructions in Markdown, and an **On** switch.
+
+- **Personal** skills are saved in Quartizo's data folder
+  (`<KIROCREW_HOME>/apps/quartizo/data/skills/<short-name>.md`) and work in
+  every folder.
+- A **folder's own** skills are files in that folder, in
+  `.quartizo/skills/<short-name>.md`, so they travel with the vault (and with
+  git). In that folder they replace a personal skill with the same short name.
+  Quartizo's note list skips them, as it skips every dot folder.
+
+In Chat, the **Skill** button next to the message box attaches one skill to
+your next message; it shows as a chip until the message is sent. Without a pick,
+the hidden folder context lists the skills that are on (up to 30), and the agent
+reads one with `fs_read` when it clearly fits, and says which one it used. A
+skill is followed like a message from you, but never overrides the skill's
+file-safety rules or the folder's `AGENTS.md`. Only add skills you wrote or
+trust, especially in a shared folder.
+
+The helper can list and read them too, read only:
+`quartizo_ticket.py skills FOLDER` and `quartizo_ticket.py skill FOLDER SHORT-NAME`.
+
 ### Personalization
 
 Use **Settings → Appearance** to change the accent color, increase contrast
@@ -451,6 +478,11 @@ Quartizo never deletes them as an automatic rollback.
 | `POST /api/workspaces/{id}/tickets/move` | `{path, expectedHash, status, before?: {path, hash}, after?: {path, hash}}`; `before` is the preceding destination neighbor, `after` the following one. Both omitted appends. Neighbor hashes and adjacency are checked |
 | `POST /api/workspaces/{id}/todos/toggle` | `{path, expectedHash, markerStart, line, column, checked}` validates the parsed marker and changes one byte; repeated target state is idempotent |
 | `POST /api/workspaces/{id}/tickets/rebalance` | `{status, reconcile?: boolean}` runs/resumes durable column maintenance. Explicit `reconcile: true` preserves newer note contents while applying the planned ranks |
+| `GET /api/skills` | `{skills, problems, limits}`. Each skill is `{slug, workspaceId, name, description, triggers, enabled, hash, path, problem?}`; `workspaceId` is null for a personal skill. `problems` lists enabled folders whose `.quartizo/skills` could not be read |
+| `GET /api/skills/item?slug=&workspace=` | One skill with its `body`. 404 `skill_not_found` |
+| `POST /api/skills` | `{workspaceId, slug, name, description, triggers?, body, enabled?}` -> 201 `{skill}`. 409 `skill_exists`, 400 `bad_skill`, 409 `workspace_disabled` |
+| `POST /api/skills/save` | `{workspaceId, slug, expectedHash, name, description, triggers?, body, enabled?}` -> `{skill}`. 409 `conflict` with `currentHash` when the file changed |
+| `POST /api/skills/delete` | `{workspaceId, slug, expectedHash}` removes the file |
 | `GET /api/workspaces/{id}/legacy-tasks` | Full preserved legacy-card JSON export |
 | `GET /api/workspaces/{id}/migration` | `{workspace, planHash, tasks, warnings, backupRequired, complete, backup}`; each planned task includes destination, order and relationships |
 | `POST /api/workspaces/{id}/migration` | `{planHash, confirm: true, acceptCurrent?: boolean}` backs up and resumes conversion; returns `{backup: {directory, database, export}, migrated, remaining, complete}` |

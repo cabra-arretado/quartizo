@@ -19,6 +19,13 @@ Reading:
                                        the 20 most-linked notes
   lint FOLDER [PATH ...]               findings `path:line:col code message [severity]`
 
+Skills (the person's own instructions, kept in Quartizo → Settings → Skills):
+  skills FOLDER                        enabled skills for FOLDER, one per line:
+                                       slug, where (folder|personal), name, description,
+                                       trigger words; a folder skill hides a personal one
+                                       with the same slug
+  skill FOLDER SLUG                    one skill's instructions
+
 Writing (PATH is relative to FOLDER; every write command takes --summary TEXT, at most
 80 characters, and --turn ID, the `Quartizo turn: <id>` from the chat context):
   replace FOLDER PATH (--find TEXT | --find-file F) (--replace TEXT | --replace-file F)
@@ -78,6 +85,8 @@ try:
     from frontmatter_patch import patch as patch_frontmatter  # noqa: E402
     from note_links import LinkIndex, apply_edits, iter_wikilinks, plan_link_rewrites  # noqa: E402
     from workspace import ApiError, validate_relpath  # noqa: E402
+
+    import skills as chat_skills  # noqa: E402
 except Exception as exc:  # noqa: BLE001 -- any import failure means "cannot read notes safely"
     print(f"cannot load Quartizo's note code from {APP_ROOT / 'backend'}: {exc}", file=sys.stderr)
     sys.exit(2)
@@ -680,6 +689,48 @@ def _write_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("--turn", help="the turn ID from `Quartizo turn: <id>` in the chat context")
 
 
+def _skill_rows(folder: Path) -> list[tuple[str, chat_skills.Skill]]:
+    """The merged skills for *folder* (personal ones from the app's data, then the folder's own)."""
+    def scan(opener, *args):
+        try:
+            fd = opener(*args)
+        except (ApiError, OSError) as err:
+            message = err.message if isinstance(err, ApiError) else os.strerror(err.errno or 0)
+            print(f"skipped a skills folder: {message}", file=sys.stderr)
+            return []
+        try:
+            return chat_skills.scan(fd)
+        finally:
+            if fd is not None:
+                os.close(fd)
+    return chat_skills.merged(scan(chat_skills.open_personal, DB_PATH.parent), scan(chat_skills.open_folder, str(folder)))
+
+
+def list_skills(folder: Path) -> list[str]:
+    lines = []
+    for where, skill in _skill_rows(folder):
+        if not skill.enabled:
+            continue
+        if skill.problem:
+            print(f"skipped {skill.slug} ({where}): {skill.problem}", file=sys.stderr)
+            continue
+        flat = [where, skill.name, skill.description, ", ".join(skill.triggers)]
+        lines.append("\t".join([skill.slug, *(_C0.sub(" ", v).replace("\t", " ") for v in flat)]).rstrip("\t"))
+    return lines
+
+
+def read_skill(folder: Path, slug: str) -> str:
+    for where, skill in _skill_rows(folder):
+        if skill.slug != slug:
+            continue
+        if not skill.enabled:
+            raise Refusal(f"the skill {slug} is turned off in Quartizo; ask the person before using it")
+        if skill.problem:
+            raise Refusal(f"the skill {slug} can't be used: {skill.problem}")
+        return f"# {skill.name} ({where} skill)\n\n{skill.body}"
+    raise Refusal(f"no skill named {slug}; run `skills FOLDER` to see the list")
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -694,6 +745,11 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("column")
     p.add_argument("folder", type=Path)
     p.add_argument("status")
+    p = sub.add_parser("skills")
+    p.add_argument("folder", type=Path)
+    p = sub.add_parser("skill")
+    p.add_argument("folder", type=Path)
+    p.add_argument("slug")
     p = sub.add_parser("check")
     p.add_argument("folder", type=Path)
     p.add_argument("path")
@@ -777,6 +833,14 @@ def _run(args, folder: Path) -> int:
     elif command == "column":
         for rel, note in _column(folder, args.status):
             print(f"{note.order}\t{rel}\t{note.title}")
+    elif command == "skills":
+        lines = list_skills(folder)
+        for line in lines:
+            print(line)
+        if not lines:
+            print("No skills. The person can write some in Quartizo → Settings → Skills.")
+    elif command == "skill":
+        print(read_skill(folder, args.slug))
     elif command == "check":
         problems = check(folder, args.path)
         for problem in problems:

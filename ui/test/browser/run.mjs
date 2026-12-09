@@ -1737,6 +1737,84 @@ async function chatModelPickerRegression(browser) {
   })
 }
 
+async function chatSkillsRegression(browser) {
+  await withChat(browser, {}, async ({ page, fixture, mock }) => {
+    const skillsApi = async () => (await (await page.request.get(`${fixture.origin}/apps/quartizo/api/skills`)).json()).skills
+    await tab(page, 'Settings').click()
+    await settingsSection(page, 'Skills').click()
+    const personal = page.getByRole('region', { name: 'Personal skills' })
+    await personal.getByText('No personal skills yet. Use New skill to write one.', { exact: true }).waitFor()
+
+    // A personal skill: the short name follows the name until it is edited.
+    await button(page, 'New skill').click()
+    const editor = page.getByRole('form', { name: 'New skill' })
+    await textbox(editor, 'Name').fill('Weekly Review!')
+    assert.equal(await textbox(editor, 'Short name').inputValue(), 'weekly-review')
+    assert.ok(await button(editor, 'Add skill').isDisabled(), 'A skill without a description could be added')
+    await textbox(editor, 'Description').fill('Sum up the week')
+    await textbox(editor, 'Trigger words').fill('weekly review, recap')
+    await textbox(editor, 'Instructions').fill('1. List the notes changed this week.\n2. Summarise them.')
+    await button(editor, 'Add skill').click()
+    await editor.waitFor({ state: 'detached' })
+    await personal.getByText('Trigger words: weekly review, recap', { exact: true }).waitFor()
+    assert.ok(readFileSync(path.join(fixture.data, 'skills', 'weekly-review.md'), 'utf8').includes('name: "Weekly Review!"'))
+
+    // A folder skill is a file in the folder, and turning it off keeps the file.
+    await button(page, 'New skill').click()
+    await select(editor, 'Where').selectOption({ label: 'Only in Browser vault' })
+    await textbox(editor, 'Name').fill('Triage')
+    await textbox(editor, 'Description').fill('Sort the inbox note')
+    await textbox(editor, 'Instructions').fill('Move each line to a ticket.')
+    await button(editor, 'Add skill').click()
+    const inVault = page.getByRole('region', { name: 'Skills in Browser vault' })
+    await inVault.getByText('Sort the inbox note', { exact: true }).waitFor()
+    assert.ok(existsSync(path.join(fixture.vault, '.quartizo', 'skills', 'triage.md')))
+    await inVault.getByRole('switch', { name: 'Triage is on' }).click()
+    await eventually(async () => (await skillsApi()).find(s => s.slug === 'triage')?.enabled === false, 'Triage was not turned off')
+
+    // Editing keeps the short name and saves the change.
+    await button(personal, 'Edit Weekly Review!').click()
+    const edit = page.getByRole('form', { name: 'Edit Weekly Review!' })
+    assert.equal(await textbox(edit, 'Short name').getAttribute('readonly'), '')
+    await textbox(edit, 'Description').fill('Sum up my week')
+    await button(edit, 'Save skill').click()
+    await personal.getByText('Sum up my week', { exact: true }).waitFor()
+
+    // In Chat, the Skill button lists the skills that are on; a pick shows as a chip and goes with the message.
+    await tab(page, 'Chat').click()
+    await startHeading(page).waitFor()
+    await button(page, 'Skill: none').click()
+    const menu = page.getByRole('menu', { name: 'Skill' })
+    await menu.getByRole('menuitemradio', { name: 'Weekly Review!', exact: true }).waitFor()
+    assert.deepEqual(await menu.getByRole('menuitemradio').evaluateAll(items => items.map(item => item.getAttribute('aria-label'))),
+      ['No skill', 'Weekly Review!'])
+    await menu.getByRole('menuitemradio', { name: 'Weekly Review!', exact: true }).click()
+    await page.locator('.qz-chat-skill').getByText('Weekly Review!', { exact: true }).waitFor()
+    assert.ok(await startBox(page).evaluate(element => element === document.activeElement), 'A pick did not return to the message box')
+    await startBox(page).fill('How did my week go?')
+    await button(page, 'Send').click()
+    await embed(page).waitFor()
+    const contexts = mock.contexts().map(call => call.body.content)
+    const folder = contexts.find(text => text.startsWith('Folder: '))
+    assert.ok(folder.includes("The person's Quartizo skills"), folder)
+    assert.ok(folder.includes(`"weekly-review": "Weekly Review!", "Sum up my week", trigger words: "weekly review", "recap". File: ${JSON.stringify(path.join(fixture.data, 'skills', 'weekly-review.md'))}`), folder)
+    assert.ok(!folder.includes('triage'), 'A skill that is off was listed for the agent')
+    const picked = contexts.find(text => text.startsWith('The person picked the Quartizo skill'))
+    assert.ok(picked?.includes('<quartizo-skill name="weekly-review">\n1. List the notes changed this week.\n2. Summarise them.\n</quartizo-skill>'), picked)
+    assert.ok(mock.calls.indexOf(mock.contexts().find(call => call.body.content === picked)) < mock.calls.indexOf(mock.of('send')[0]))
+    await page.locator('.qz-chat-skill').waitFor({ state: 'detached' })
+    await embed(page).getByTestId('chat-embed-composer-controls').getByRole('button', { name: 'Skill: none', exact: true }).waitFor()
+
+    // Deleting asks first, then removes the file.
+    await tab(page, 'Settings').click()
+    await button(personal, 'Delete Weekly Review!').click()
+    await button(alertdialog(page, 'Delete Weekly Review!'), 'Delete skill').click()
+    await personal.getByText('No personal skills yet. Use New skill to write one.', { exact: true }).waitFor()
+    assert.ok(!existsSync(path.join(fixture.data, 'skills', 'weekly-review.md')))
+    console.log('PASS Settings → Skills adds, edits, turns off and deletes skills; Chat lists them for the agent and attaches a picked one')
+  })
+}
+
 async function chatApprovalShortPaneRegression(browser) {
   await withChat(browser, { viewport: { width: 320, height: 460 } }, async ({ page }) => {
     await startBox(page).fill('Hello')
@@ -1874,6 +1952,7 @@ try {
   await chatApprovalModeRegression(browser)
   await chatApprovalShortPaneRegression(browser)
   await chatModelPickerRegression(browser)
+  await chatSkillsRegression(browser)
   await chatSettingsRegression(browser)
   await chatNarrowRegression(browser)
   if (process.env.QUARTIZO_SCREENSHOT_DIR) await chatScreenshots(browser, process.env.QUARTIZO_SCREENSHOT_DIR)

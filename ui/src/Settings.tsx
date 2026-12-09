@@ -26,6 +26,7 @@ import { DEFAULT_NOTE_APPEARANCE, headingColor, headingColorCss, headingLines } 
 import { DEFAULT_FOLDER_APPEARANCE, folderEmoji, NOTE_WIDTHS, type Preferences } from './preferences'
 import { keepHistoryControl } from './settingsHistory'
 import SettingsColor from './SettingsColor'
+import SkillsSettings from './SkillsSettings'
 import { Dialog, ErrorLine, Icon } from './ui'
 import type { PreferenceStatus } from './usePreferences'
 
@@ -54,6 +55,7 @@ const SECTIONS = {
   notes: 'Notes',
   board: 'Board',
   folders: 'Folders',
+  skills: 'Skills',
   agents: 'Bots & agents',
 } as const
 
@@ -208,6 +210,8 @@ export default function Settings({
           </section>)}
         </SettingsPanel>
       </div>
+
+      {selectedSection === 'skills' && <SkillsSettings api={api} workspaces={enabled} />}
 
       {selectedSection === 'agents' && <SettingsPanel title="Bots & agents">
         <BotSetup defaultFolder={(enabled.find(w => w.id === preferences.workspaceId) ?? enabled[0])?.name ?? null} />

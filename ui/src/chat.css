@@ -132,7 +132,7 @@
   background: var(--qz-accent-soft);
 }
 .qz-chat-chip .qz-icon-button { flex: none; }
-.qz-chat-note { gap: 6px; }
+.qz-chat-note, .qz-chat-skill { gap: 6px; }
 .qz-chat-composer { display: grid; gap: 8px; padding: 10px; }
 .qz-chat-composer textarea { width: 100%; min-height: 76px; resize: vertical; }
 .qz-chat-composer .qz-actions { justify-content: flex-end; }

@@ -570,9 +570,50 @@ own for chat. Design: [ADR 0001](adr/0001-embed-kirocrew-chat-per-workspace.md).
   approved `sessionApproval`, a mode change is refused and the picker says so;
   without `/api/status`, it says it can't tell whether YOLO is on.
 
+- **Skills.** A skill is text the agent follows like the owner's own message;
+  see §11a.
+
 **Residual.** Quartizo shares what it says it shares, but cannot control what
 the agent does with it or which commands KiroCrew lets run. Treat a Conversation
 as giving the agent the access you gave it in KiroCrew.
+
+## 11a. Chat skills
+
+Skills are the owner's instructions for the Notes agent, managed in
+**Settings → Skills** and stored as Markdown files with YAML frontmatter.
+They are Quartizo's own feature, not KiroCrew skills: KiroCrew refuses app
+writes to its skill store, so nothing is installed into KiroCrew.
+
+- **Where they live.** Personal skills are in `<data>/skills/` (directory mode
+  0700, files 0600). A folder's skills are in `<root>/.quartizo/skills/`, only
+  for a connected, enabled folder. Every open is fd-relative with
+  `O_NOFOLLOW`, as for notes (§2): a symlinked `.quartizo`, `skills` folder or
+  skill file is refused, short names must match `[a-z0-9-]`, and a file must
+  be a regular file of at most 64 KiB. Writes go through a temporary file and
+  `rename`, guarded by the SHA-256 the page last read (409 on a mismatch), so a
+  concurrent edit is never overwritten. The note scan skips dot folders, so
+  skill files never show up as notes or tickets.
+- **Who can change them.** Only the dashboard owner, through the backend's
+  owner-only routes. The agent is told not to create or edit skill files, and
+  the helper's `skills` and `skill` commands only read. Anyone who can write the
+  folder (a shared vault, a cloned repository) can add a folder skill. That is
+  the same trust as the folder's `AGENTS.md`: whoever writes the folder already
+  steers the agent through the notes.
+- **What is shared.** The folder context sent with the first message (and when
+  it changes) lists each enabled skill's short name, name, description, trigger
+  words and file path, at most 30. A skill picked in Chat is sent in full with
+  that one message, inside `<quartizo-skill>` tags with a closing tag in the
+  body escaped. Disabled and broken skills are never listed or sent.
+- **What a skill can do.** A skill is a prompt, not code. The agent reads a
+  listed skill with `fs_read`, which KiroCrew already allows, and follows it with
+  the access the Conversation already has. The skill tells the agent that a
+  skill never overrides the file-safety rules, `AGENTS.md`, or what the owner
+  asks in the message, and to ask before anything unusual a skill requests.
+  This is guidance to a model, not enforcement.
+
+**Residual.** A hostile skill (from a shared folder, or pasted from elsewhere)
+is a prompt injection the owner opted into by keeping it on. Settings warns to
+add only trusted skills and lists every folder skill with an **On** switch.
 
 ## 12. Note history
 

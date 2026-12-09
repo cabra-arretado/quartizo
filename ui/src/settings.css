@@ -289,3 +289,31 @@
 .qz-column-row > .qz-stack { flex: 1 1 160px; gap: 4px; }
 .qz-settings-board-folder h4 { margin-block: 0 6px; }
 .qz-settings-panel h4 { margin-block: 8px 0; }
+
+/* Settings → Skills */
+.qz-skills-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qz-skills-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-block: 10px;
+  border-top: 1px solid var(--qz-border);
+}
+
+.qz-skills-item:first-child { border-top: 0; padding-top: 0; }
+.qz-skills-item > [role="alertdialog"] { flex-basis: 100%; }
+.qz-skills-text { flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; }
+.qz-skills-text p { margin-block: 4px 0; }
+.qz-skills-editor .qz-field, .qz-skills-field { display: grid; gap: 4px; }
+.qz-skills-editor .qz-input { width: 100%; }
+.qz-skills-body { min-height: 12em; resize: vertical; }
+.qz-skills-editor [data-over] { color: var(--qz-danger); }

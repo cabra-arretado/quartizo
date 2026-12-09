@@ -12,6 +12,7 @@
  *   POST /api/chat?ws=1 {message, slot, agent, meta?}, which silently RECREATES a missing slot
  */
 import type { AppApi, ChatEmbedSendMeta } from '@kirocrew/app-sdk'
+import { type Skill, skillCatalog, skillContext, type SkillSummary } from './chatSkills'
 
 export const NOTES_AGENT = 'quartizo-notes'
 export const CONTEXT_SOURCE = 'quartizo'
@@ -70,7 +71,7 @@ const MESSAGES: Record<ChatErrorKind, string> = {
   agent_unavailable: 'The Notes agent is not available. Reinstall or re-enable it in KiroCrew, then start a new Conversation.',
   not_found: 'This Conversation no longer exists. Start a new Conversation to continue.',
   unauthorized: 'You are signed out of KiroCrew. Reload the page and sign in again.',
-  context_rejected: 'Quartizo could not share your folder with the agent, so nothing was sent. Try again in a moment.',
+  context_rejected: 'Quartizo could not share your folder, note or skill with the agent, so nothing was sent. Try again in a moment.',
   timeout: 'KiroCrew took too long to respond. Check your connection and try again.',
   unknown: 'Something went wrong.',
 }
@@ -127,16 +128,19 @@ export interface ChatWorkspace {
   name: string
   path: string
   columns: readonly { id: string; label: string }[]
+  /** The usable skills for this folder (chatSkills `skillsFor`), listed for the agent to pick from. */
+  skills?: readonly SkillSummary[]
 }
 
 /** Hidden context naming the folder (as skills/quartizo-notes/SKILL.md reads "Folder:") and the board columns. */
 export function workspaceContext(workspace: ChatWorkspace): string {
   const ids = workspace.columns.map(c => `${q(c.id)} (${q(c.label)})`).join(', ')
+  const catalog = skillCatalog(workspace.skills ?? [])
   return `Folder: ${q(workspace.path)}
 Workspace name: ${q(workspace.name)}
 Board columns, in order: ${ids}
 
-When you mention a note in a reply, write its path as an absolute path inside that folder, because only absolute paths there are clickable.`
+When you mention a note in a reply, write its path as an absolute path inside that folder, because only absolute paths there are clickable.${catalog ? `\n\n${catalog}` : ''}`
 }
 
 /** Hidden context that the person's message is about this note. */
@@ -210,6 +214,8 @@ export interface SendMessageOptions {
   /** Digest of the workspace context the Conversation already received (from a previous send). */
   lastContext?: string
   note?: string
+  /** A skill the person picked for this message. */
+  skill?: Pick<Skill, 'slug' | 'name' | 'body'>
   message: string
   meta?: ChatEmbedSendMeta
   /**
@@ -227,7 +233,7 @@ export interface SendMessageOptions {
  * `openTurn` opened one (the turn line itself is best effort).
  */
 export async function sendMessage(api: AppApi, opts: SendMessageOptions): Promise<{ context: string; turnId: string | null }> {
-  const { key, workspace, lastContext, note, message, meta, openTurn } = opts
+  const { key, workspace, lastContext, note, skill, message, meta, openTurn } = opts
   if (!isAnyConversationKey(key)) throw new Error(`refusing to use a key not named by Quartizo: ${JSON.stringify(key)}`)
   const slot = encodeURIComponent(key)
   // /api/chat recreates a missing slot, so confirm it exists first. A 404 here propagates as-is.
@@ -240,6 +246,7 @@ export async function sendMessage(api: AppApi, opts: SendMessageOptions): Promis
   const context = contextDigest(wsText)
   if (context !== lastContext) await queue(wsText)
   if (note) await queue(noteContext(note), NOTE_CONTEXT_MAX_AGE)
+  if (skill) await queue(skillContext(skill), NOTE_CONTEXT_MAX_AGE)
   let turnId: string | null = null
   if (openTurn) {
     try {

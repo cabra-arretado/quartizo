@@ -58,6 +58,8 @@ import preferences  # noqa: E402
 from mdsource import MAX_FILE_BYTES  # noqa: E402
 from workspace import ApiError, Registry, os_error, root_missing, validate_relpath  # noqa: E402
 
+import skills  # noqa: E402
+
 APP_NAME = "quartizo"
 APP_VERSION = "0.12.0"
 SECRET_ENV = "KIROCREW_PROXY_SECRET"
@@ -75,6 +77,9 @@ _NOTE_BODY_PATHS = {
     "POST": re.compile(r"/api/workspaces/[0-9]{1,12}/notes"),
     "PUT": re.compile(r"/api/workspaces/[0-9]{1,12}/source"),
 }
+# A skill's instructions are at most 20,000 characters; six-byte escapes plus its other fields fit.
+MAX_SKILL_BODY_BYTES = 256 << 10
+_SKILL_BODY_PATHS = re.compile(r"/api/skills(?:/save)?")
 _TS_RE = re.compile(r"[0-9]{1,12}")
 _TURN_ID_RE = re.compile(r"[0-9a-f]{32}")
 _HEX64_RE = re.compile(r"[0-9a-f]{64}")
@@ -318,6 +323,8 @@ class Handler(BaseHTTPRequestHandler):
                 saved = preferences.update(registry.db_path, principal.owner_id, self._json_body())
                 return 200, {"preferences": saved}
             return None
+        if parts[:2] == ["api", "skills"]:
+            return self._handle_skills(parts[2:], query)
         if parts == ["api", "workspaces", "validate"] and method == "POST":
             registry.validate_root(self._json_body().get("path"))
             return 200, {"valid": True}
@@ -451,6 +458,27 @@ class Handler(BaseHTTPRequestHandler):
             return (201 if rest == ["tickets"] else 200), operation(ws, self._json_body())
         return None
 
+    def _handle_skills(self, rest: list[str], query: dict) -> tuple[int, dict] | None:
+        store: skills.SkillStore = self.server.skills  # type: ignore[attr-defined]
+        method = self.command
+        if rest == [] and method == "GET":
+            return 200, store.list()
+        if rest == ["item"] and method == "GET":
+            raw = _q(query, "workspace")
+            workspace_id = _parse_id(raw) if raw else None
+            if raw and workspace_id is None:
+                raise ApiError(400, "bad_workspace", "workspace must be a folder id")
+            return 200, store.read(workspace_id, _q(query, "slug"))
+        if method != "POST":
+            return None
+        if rest == []:
+            return 201, store.create(self._json_body())
+        if rest == ["save"]:
+            return 200, store.save(self._json_body())
+        if rest == ["delete"]:
+            return 200, store.delete(self._json_body())
+        return None
+
     def _history(self) -> history.History | None:
         return getattr(self.server, "history", None)
 
@@ -553,7 +581,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"error": "bad content-length"})
             return None
         note_path = _NOTE_BODY_PATHS.get(self.command)
-        limit = MAX_NOTE_BODY_BYTES if note_path and note_path.fullmatch(self.path.partition("?")[0]) else MAX_BODY_BYTES
+        target = self.path.partition("?")[0]
+        limit = MAX_NOTE_BODY_BYTES if note_path and note_path.fullmatch(target) else MAX_BODY_BYTES
+        if self.command == "POST" and _SKILL_BODY_PATHS.fullmatch(target):
+            limit = MAX_SKILL_BODY_BYTES
         length = int(raw_len)
         if length > limit:
             self._json(413, {"error": "body too large", "code": "too_large"})
@@ -668,6 +699,7 @@ def make_server(port: int, secret: str, registry: Registry, *, host_version: str
     server.host_version = host_version if host_version is not None else host_compat.detect_host_version()  # type: ignore[attr-defined]
     server.companion.write_blocked = host_compat.write_blocked(server.host_version)  # type: ignore[attr-defined]
     server.writer = companion_write.CompanionWriter(registry, server.companion)  # type: ignore[attr-defined]
+    server.skills = skills.SkillStore(registry.data_dir, registry)  # type: ignore[attr-defined]
     server.migration = legacy_migration.LegacyMigration(registry, server.writer)  # type: ignore[attr-defined]
     server.companion.start()  # type: ignore[attr-defined]
     return server

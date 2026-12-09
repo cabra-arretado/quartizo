@@ -214,7 +214,8 @@ export default function Quartizo() {
           {chatVisited.current && <div hidden={tab !== 'chat'}>
             <ChatView api={api} active={tab === 'chat'} ready={ready} workspaces={workspaces && enabled} workspaceId={current?.id ?? null}
               conversations={preferences.conversations} onPreferencesChange={update} notes={chatNotes} onNoteDone={clearChatNote}
-              unsavedNotes={unsavedNotes} onOpenNote={openNote} onSettings={openFolders} focusRequest={chatFocus} />
+              unsavedNotes={unsavedNotes} onOpenNote={openNote} onSettings={openFolders} focusRequest={chatFocus}
+              onManageSkills={() => openSettings('skills')} />
           </div>}
           <div hidden={tab !== 'tasks'}>
             <TasksView api={api} active={tab === 'tasks'} workspaceId={current?.id ?? null} preferences={preferences}

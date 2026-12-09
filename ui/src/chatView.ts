@@ -3,7 +3,8 @@ import type { AppApi, ChatEmbedSendMeta } from '@kirocrew/app-sdk'
 import { endTurn, loadTurnChanges, type TurnChanges, type Workspace } from './companionApi'
 import { type TurnFiles, turnFilePaths, type TurnMarker, type TurnRoot } from './turnFiles'
 import {
-  type ChatError, classifyChatError, createConversation, needsFreshConversation, sendMessage,
+  type ChatError, type ChatWorkspace, classifyChatError, createConversation, needsFreshConversation, sendMessage,
+  type SendMessageOptions,
   slotRunning, type StoredConversation,
 } from './chatSession'
 
@@ -72,9 +73,10 @@ function trackedApi(api: AppApi, onStep: (step: DeliveryStep) => void): AppApi {
 }
 
 export interface Delivery {
-  workspace: Pick<Workspace, 'uid' | 'name' | 'path' | 'columns'>
+  workspace: Pick<Workspace, 'uid' | 'name' | 'path' | 'columns'> & Pick<ChatWorkspace, 'skills'>
   stored: StoredConversation | undefined
   note?: string
+  skill?: SendMessageOptions['skill']
   message: string
   meta?: ChatEmbedSendMeta
   /** Called as soon as a Conversation exists, and again with its context once the message went out. */
@@ -92,7 +94,7 @@ export interface Delivered extends StoredConversation {
 }
 
 export async function deliver(api: AppApi, options: Delivery): Promise<Delivered> {
-  const { workspace, message, meta, note, onConversation, openTurn } = options
+  const { workspace, message, meta, note, skill, onConversation, openTurn } = options
   const { uid, path } = workspace
   let step: DeliveryStep = 'create'
   const tracked = trackedApi(api, next => { step = next })
@@ -107,7 +109,7 @@ export async function deliver(api: AppApi, options: Delivery): Promise<Delivered
     // Every attempt queues its context again: a restarted gateway drops what an earlier one queued, and a
     // repeat is harmless, while a message without it would reach the agent's default folder.
     const { context, turnId } = await sendMessage(tracked, {
-      key, workspace, lastContext: conversation.context || undefined, note, message, meta,
+      key, workspace, lastContext: conversation.context || undefined, note, skill, message, meta,
       ...(openTurn ? { openTurn: async () => (opened = await openTurn(key)) } : {}),
     })
     const delivered = { ...conversation, context }

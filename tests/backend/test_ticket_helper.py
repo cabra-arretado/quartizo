@@ -518,3 +518,67 @@ class HistoryTest(HelperCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SkillsCommandTest(unittest.TestCase):
+    """`skills` and `skill`: the person's own skills, personal and the folder's, read only."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        self.data = root / "data"
+        self.folder = root / "vault"
+        (self.data / "skills").mkdir(parents=True)
+        (self.folder / ".quartizo" / "skills").mkdir(parents=True)
+        patcher = mock.patch.object(helper, "DB_PATH", self.data / "quartizo.sqlite3")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def write(self, where, slug, text):
+        base = self.data / "skills" if where == "personal" else self.folder / ".quartizo" / "skills"
+        (base / f"{slug}.md").write_text(text)
+
+    def run_helper(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = helper.main([str(a) for a in argv])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_lists_enabled_skills_with_the_folder_winning(self):
+        self.write("personal", "weekly", '---\nname: "Weekly"\ndescription: "Personal one"\n---\nP\n')
+        self.write("personal", "triage", '---\nname: "Triage"\ndescription: "Sort"\ntriggers: ["inbox", "sort"]\n---\nT\n')
+        self.write("personal", "off", '---\nname: "Off"\ndescription: "d"\nenabled: false\n---\nO\n')
+        self.write("folder", "weekly", '---\nname: "Weekly"\ndescription: "Folder\tone"\n---\nF\n')
+        self.write("folder", "broken", "no frontmatter\n")
+        code, out, err = self.run_helper("skills", self.folder)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.splitlines(), ["triage\tpersonal\tTriage\tSort\tinbox, sort", "weekly\tfolder\tWeekly\tFolder one"])
+        self.assertIn("skipped broken (folder)", err)
+
+        code, out, _ = self.run_helper("skill", self.folder, "weekly")
+        self.assertEqual((code, out), (0, "# Weekly (folder skill)\n\nF\n"))
+        code, _, err = self.run_helper("skill", self.folder, "off")
+        self.assertEqual(code, 1)
+        self.assertIn("turned off", err)
+        code, _, err = self.run_helper("skill", self.folder, "missing")
+        self.assertEqual(code, 1)
+        self.assertIn("no skill named missing", err)
+
+    def test_no_skills_and_missing_directories(self):
+        (self.folder / ".quartizo" / "skills").rmdir()
+        (self.data / "skills").rmdir()
+        code, out, _ = self.run_helper("skills", self.folder)
+        self.assertEqual(code, 0)
+        self.assertIn("No skills", out)
+
+    def test_a_symlinked_skills_folder_is_skipped(self):
+        outside = self.folder.parent / "outside"
+        outside.mkdir()
+        (outside / "evil.md").write_text('---\nname: "Evil"\ndescription: "d"\n---\nE\n')
+        (self.folder / ".quartizo" / "skills").rmdir()
+        (self.folder / ".quartizo" / "skills").symlink_to(outside)
+        code, out, err = self.run_helper("skills", self.folder)
+        self.assertEqual(code, 0)
+        self.assertNotIn("evil", out)
+        self.assertIn("skipped a skills folder", err)

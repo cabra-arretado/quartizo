@@ -106,6 +106,23 @@ disables **New chat**. A 404 clears the stored key and the next message starts
 a new Conversation. A 403 shows the permission message and the other tabs keep
 working. A failure to read status allows **New chat** with a warning.
 
+**Skills.** `backend/skills.py` keeps the owner's skills as Markdown files:
+personal ones in `<data>/skills/`, a folder's in `<root>/.quartizo/skills/`
+(the folder's win on the same short name). Frontmatter holds `name`,
+`description`, `triggers` and `enabled: false` when off; the body is the
+instructions. The owner-only `/api/skills` routes list, read, create, save and
+delete them with hash checks, using the same fd-relative helpers as notes.
+**Settings → Skills** (`SkillsSettings.tsx`) edits them. In Chat, the pane
+loads the list when it becomes active and when the **Skill** menu
+(`SkillPicker.tsx`) opens. `chatSkills.ts` builds two context entries: a
+catalog of the enabled skills for the folder, appended to the Workspace
+context so a change in the list re-queues it, and, for a picked skill, a
+`<quartizo-skill>` entry queued after the note entry with the next message only.
+The agent reads catalog entries with `fs_read`, because running the helper
+would need an approval each time. The research and the KiroCrew-native
+alternative are in [chat-skills-research.md](chat-skills-research.md) and
+[handoff-kirocrew-app-skills.md](handoff-kirocrew-app-skills.md).
+
 **Links.** `onFileOpen` receives an absolute path from a reply. Quartizo opens it
 in Notes only if it is a `.md` file inside a connected Workspace (the longest
 matching root wins); otherwise it shows a message.

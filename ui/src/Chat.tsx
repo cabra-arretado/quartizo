@@ -6,6 +6,8 @@ import {
   closeTurn, describeFailure, finishTurn, PERMISSION_MESSAGE, readStatus, type SendFailure, SUGGESTIONS, turnFinished, withSuggestion,
 } from './chatView'
 import ApprovalPicker from './ApprovalPicker'
+import { listSkills, skillsFor, type SkillSummary } from './chatSkills'
+import SkillPicker, { type AttachedSkill } from './SkillPicker'
 import ModelPicker from './ModelPicker'
 import ChangesDialog from './ChangesDialog'
 import { endTurn, openTurn, REQUEST_TIMEOUT_MS, type TurnChanges, type Workspace } from './companionApi'
@@ -32,6 +34,8 @@ interface ChatProps {
   unsavedNotes: ReadonlySet<string>
   onOpenNote: (note: NoteLocation) => void
   onSettings: () => void
+  /** Opens Settings → Skills. */
+  onManageSkills: () => void
   /** Bumped by Ask in Chat: put the cursor in the composer once the Conversation is on screen. */
   focusRequest?: number
 }
@@ -63,7 +67,8 @@ interface FailedMessage {
 }
 
 function ConversationPane({
-  api, active, workspace, workspaces, conversations, onPreferencesChange, notes, onNoteDone, unsavedNotes, onOpenNote, focusRequest = 0,
+  api, active, workspace, workspaces, conversations, onPreferencesChange, notes, onNoteDone, unsavedNotes, onOpenNote, onManageSkills,
+  focusRequest = 0,
 }: Omit<ChatProps, 'ready' | 'workspaceId' | 'onSettings' | 'workspaces'> & { workspace: Workspace; workspaces: Workspace[] }) {
   const { uid } = workspace
   const visible = usePageVisible()
@@ -94,8 +99,12 @@ function ConversationPane({
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   // A message handed back from a deleted Conversation keeps its attachments if it is sent unchanged.
   const recovered = useRef<{ message: string; meta?: ChatEmbedSendMeta } | null>(null)
-  const latest = useRef({ workspace, stored, note })
-  useLayoutEffect(() => { latest.current = { workspace, stored, note } })
+  // The skill attached to the next message, and the skills this folder can use (null: loading or unreadable).
+  const [skill, setSkill] = useState<AttachedSkill | null>(null)
+  const [skills, setSkills] = useState<SkillSummary[] | null>(null)
+  const skillReads = useRef(0)
+  const latest = useRef({ workspace, stored, note, skill, skills })
+  useLayoutEffect(() => { latest.current = { workspace, stored, note, skill, skills } })
   const roots = useRef<{ workspaceId: number; root: string }[]>([])
   roots.current = workspaces.filter(w => w.companion).map(w => ({ workspaceId: w.id, root: w.path }))
 
@@ -107,6 +116,19 @@ function ConversationPane({
   }, [api])
 
   useEffect(() => () => turnWait.current?.abort(), [])
+
+  const loadSkills = useCallback(async () => {
+    const at = ++skillReads.current
+    try {
+      const list = await listSkills(api, AbortSignal.timeout(REQUEST_TIMEOUT_MS))
+      if (at === skillReads.current) setSkills(skillsFor(list.skills, workspace.id, true))
+    } catch {
+      // The agent can still list them with the notes helper; the picker says they couldn't load.
+      if (at === skillReads.current) setSkills(null)
+    }
+  }, [api, workspace.id])
+  // Read when the pane comes on screen: skills are edited in Settings, another tab of this page.
+  useEffect(() => { if (active) void loadSkills() }, [active, loadSkills])
 
   // Called with each status poll: a turn ends once the Conversation stops running.
   const onPolled = useRef<(next: ConversationStatus) => void>(() => {})
@@ -209,7 +231,7 @@ function ConversationPane({
   }, [active, focusRequest, view])
 
   const attempt = async (message: string, meta: ChatEmbedSendMeta | undefined, expected: string | null) => {
-    const { workspace: target, stored: conversation, note: path } = latest.current
+    const { workspace: target, stored: conversation, note: path, skill: picked, skills: usable } = latest.current
     // A newer attempt that carries the failed text replaces it, so it cannot also be retried.
     setFailed(previous => previous && message.includes(previous.message) ? null : previous)
     setNotice('')
@@ -229,8 +251,9 @@ function ConversationPane({
     try {
       if (expected && (conversation?.key !== expected || needsFreshConversation(conversation, target))) throw conversationGone()
       const delivered = await deliver(api, {
-        workspace: target, stored: conversation, message, meta,
+        workspace: { ...target, skills: usable ?? undefined }, stored: conversation, message, meta,
         note: path === undefined ? undefined : absoluteNotePath(target.path, path),
+        skill: picked ?? undefined,
         openTurn: usesTurns
           ? key => openTurn(api, target.id, key, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }).then(result => result.turnId)
           : undefined,
@@ -247,6 +270,7 @@ function ConversationPane({
       // An unconfirmed first message can be retried from the transcript.
       setDraft(value => value.trim() === message ? '' : value)
       if (path !== undefined) onNoteDone(uid, path)
+      if (picked) setSkill(current => current?.id === picked.id ? null : current)
     } catch (error) {
       const failure = describeFailure(error)
       const turnId = error instanceof DeliveryError ? error.turnId : null
@@ -349,6 +373,8 @@ function ConversationPane({
   /** After a pick in the composer row, Enter should send rather than reopen the menu. */
   const focusComposer = () => region.current?.querySelector<HTMLTextAreaElement>('textarea')?.focus()
   const busy = sending || known?.running === true
+  const skillPicker = (onPicked?: () => void) => <SkillPicker api={api} active={active && visible} skills={skills} attached={skill}
+    onOpen={() => void loadSkills()} onAttach={setSkill} onPicked={onPicked} onManage={onManageSkills} />
   const unsaved = note !== undefined && unsavedNotes.has(`${workspace.id}:${note}`)
   const tooltip = `The Notes agent is given this folder’s path, ${workspace.path}, and its board columns.`
 
@@ -375,6 +401,13 @@ function ConversationPane({
         <button type="button" className="qz-button" disabled={sending || (view !== 'embed' && !draft.trim())} onClick={retry}>Retry</button>
         <button type="button" className="qz-button" data-variant="quiet" disabled={sending} onClick={() => setFailed(null)}>Dismiss</button>
       </div>
+    </div>}
+    {skill && <div className="qz-chat-chip qz-chat-skill">
+      <Icon name="spark" />
+      <span title={skill.name}>Skill: <strong>{skill.name}</strong></span>
+      <button type="button" className="qz-button qz-icon-button" data-variant="quiet" disabled={sending}
+        aria-label={`Remove the skill ${skill.name} from the next message`} title="Remove skill"
+        onClick={() => setSkill(null)}><Icon name="close" /></button>
     </div>}
     {note !== undefined && <div className="qz-stack qz-chat-note">
       <div className="qz-chat-chip">
@@ -425,6 +458,7 @@ function ConversationPane({
       <ChatEmbed key={key} slotKey={key} agent={NOTES_AGENT} frameless startAtBottom onFileOpen={openFile} aboveComposer={above}
         placeholder={`Message the Notes agent in ${workspace.name}`}
         composerControls={<>
+          {skillPicker(focusComposer)}
           <ModelPicker api={api} slot={key} active={active && visible} running={known?.running ?? null} onPicked={focusComposer} />
           <ApprovalPicker api={api} slot={key} active={active && visible} running={known?.running ?? null}
             unsavedNotes={unsavedNotes.size > 0} onPicked={focusComposer} />
@@ -450,6 +484,7 @@ function ConversationPane({
           placeholder="Ask about your notes, tickets or TODOs…"
           onChange={event => setDraft(event.target.value)} onKeyDown={onBoxKey} />
         <div className="qz-actions">
+          {skillPicker(() => box.current?.focus())}
           <span id={`qz-chat-keys-${workspace.id}`} className="qz-muted qz-note-message qz-chat-keys">Enter sends · Shift+Enter adds a line</span>
           <span className="qz-muted qz-note-message" role="status">{sending ? 'Sending…' : ''}</span>
           <button type="submit" className="qz-button" data-variant="primary" disabled={sending || !draft.trim()}>Send</button>
