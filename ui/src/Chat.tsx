@@ -6,6 +6,8 @@ import {
   closeTurn, describeFailure, finishTurn, PERMISSION_MESSAGE, readStatus, type SendFailure, SUGGESTIONS, turnFinished, withSuggestion,
 } from './chatView'
 import ApprovalPicker from './ApprovalPicker'
+import { type SettableMode, writeMode } from './approvalMode'
+import { writeModel } from './chatModel'
 import { listSkills, skillsFor, type SkillSummary } from './chatSkills'
 import SkillPicker, { type AttachedSkill } from './SkillPicker'
 import ModelPicker from './ModelPicker'
@@ -13,9 +15,10 @@ import ChangesDialog from './ChangesDialog'
 import { endTurn, openTurn, REQUEST_TIMEOUT_MS, type TurnChanges, type Workspace } from './companionApi'
 import type { NoteLocation } from './noteNav'
 import type { Preferences } from './preferences'
-import { ConnectFolder, Dialog, Icon, usePageVisible } from './ui'
+import { ConnectFolder, Dialog, Icon, usePageVisible, Loading } from './ui'
 
 const POLL_MS = 5000
+const HOST_CONTROLS_WAIT_MS = 1500
 const GONE = 'That Conversation was deleted in KiroCrew. Your next message starts a new one.'
 
 interface ChatProps {
@@ -46,11 +49,9 @@ export default function ChatView({ workspaces, workspaceId, active, ready, onSet
   const current = workspaces?.find(w => w.id === workspaceId)
   if (active && ready && current) visited.current.add(current.uid)
 
-  if (!workspaces || !ready) return <p className="qz-muted qz-loading" role="status">
-    {workspaces ? 'Loading preferences…' : 'Loading folders…'}
-  </p>
+  if (!workspaces || !ready) return <Loading label={workspaces ? 'Loading preferences…' : 'Loading Workspaces…'} />
   if (!current) return <ConnectFolder onSettings={onSettings}>
-    The Notes agent works in one Workspace at a time. Connect a folder of Markdown files to start.
+    The Notes agent works in one Workspace at a time. Connect a Workspace, a folder of Markdown files, to start.
   </ConnectFolder>
   return <>
     {workspaces.filter(w => visited.current.has(w.uid)).map(w => <div key={w.uid} hidden={w !== current}>
@@ -102,6 +103,14 @@ function ConversationPane({
   // The skill attached to the next message, and the skills this folder can use (null: loading or unreadable).
   const [skill, setSkill] = useState<AttachedSkill | null>(null)
   const [skills, setSkills] = useState<SkillSummary[] | null>(null)
+  // The model and approval mode chosen on the start screen, applied when the first message creates the Conversation.
+  const [heldModel, setHeldModel] = useState('')
+  const [heldMode, setHeldMode] = useState<SettableMode>('normal')
+  const held = useRef({ model: heldModel, mode: heldMode })
+  held.current = { model: heldModel, mode: heldMode }
+  // Whether this KiroCrew draws the composer row (null until known). Older hosts ignore composerControls,
+  // so the pickers then sit in a row above the composer instead.
+  const [hostControls, setHostControls] = useState<boolean | null>(null)
   const skillReads = useRef(0)
   const latest = useRef({ workspace, stored, note, skill, skills })
   useLayoutEffect(() => { latest.current = { workspace, stored, note, skill, skills } })
@@ -116,6 +125,7 @@ function ConversationPane({
   }, [api])
 
   useEffect(() => () => turnWait.current?.abort(), [])
+
 
   const loadSkills = useCallback(async () => {
     const at = ++skillReads.current
@@ -157,6 +167,18 @@ function ConversationPane({
   const view = conversationView(stored, workspace, status)
   const key = stored && !needsFreshConversation(stored, workspace) ? stored.key : null
   const known = status?.key === key ? status : null
+
+  // Look for the composer row once the embed has drawn; if it never appears, show the fallback row.
+  useEffect(() => {
+    if (view !== 'embed' || !key || hostControls !== null) return
+    const found = () => !!region.current?.querySelector('[data-qz-composer-controls]')
+    if (found()) { setHostControls(true); return }
+    const observer = typeof MutationObserver === 'undefined' ? null
+      : new MutationObserver(() => { if (found()) { setHostControls(true); observer?.disconnect() } })
+    if (region.current) observer?.observe(region.current, { childList: true, subtree: true })
+    const timer = window.setTimeout(() => { if (!found()) setHostControls(false) }, HOST_CONTROLS_WAIT_MS)
+    return () => { observer?.disconnect(); window.clearTimeout(timer) }
+  }, [view, key, hostControls])
 
   const persist = useCallback((conversation: StoredConversation) => {
     // Visible to the next queued send before the preference change renders.
@@ -254,6 +276,18 @@ function ConversationPane({
         workspace: { ...target, skills: usable ?? undefined }, stored: conversation, message, meta,
         note: path === undefined ? undefined : absoluteNotePath(target.path, path),
         skill: picked ?? undefined,
+        prepare: async key => {
+          const { model, mode } = held.current
+          if (!model && mode === 'normal') return
+          try {
+            if (model) await writeModel(api, key, model)
+            if (mode !== 'normal') await writeMode(api, key, mode)
+          } catch {
+            setNotice('Quartizo couldn’t apply the model or approval mode you chose. Choose it again below the message box.')
+          }
+          setHeldModel('')
+          setHeldMode('normal')
+        },
         openTurn: usesTurns
           ? key => openTurn(api, target.id, key, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }).then(result => result.turnId)
           : undefined,
@@ -376,9 +410,18 @@ function ConversationPane({
   const skillPicker = (onPicked?: () => void) => <SkillPicker api={api} active={active && visible} skills={skills} attached={skill}
     onOpen={() => void loadSkills()} onAttach={setSkill} onPicked={onPicked} onManage={onManageSkills} />
   const unsaved = note !== undefined && unsavedNotes.has(`${workspace.id}:${note}`)
-  const tooltip = `The Notes agent is given this folder’s path, ${workspace.path}, and its board columns.`
+  const pickers = (slot: string | null, onPicked?: () => void) => <>
+    <ModelPicker api={api} slot={slot} active={active && visible} running={slot ? known?.running ?? null : null} onPicked={onPicked}
+      pending={heldModel} onPending={setHeldModel} />
+    <ApprovalPicker api={api} slot={slot} active={active && visible} running={slot ? known?.running ?? null : null}
+      unsavedNotes={unsavedNotes.size > 0} onPicked={onPicked} pending={heldMode} onPending={setHeldMode} />
+  </>
 
   const above = <div className="qz-chat-above">
+    {view === 'embed' && key && hostControls === false && <div className="qz-chat-controls" role="group" aria-label="Conversation settings">
+      {skillPicker(focusComposer)}
+      {pickers(key, focusComposer)}
+    </div>}
     {review && <div className="qz-notice qz-chat-message qz-chat-changes" role="status">
       <span>
         Changed {review.data.changes.length} {review.data.changes.length === 1 ? 'note' : 'notes'}
@@ -425,14 +468,15 @@ function ConversationPane({
     <div className="qz-view-heading qz-chat-heading">
       <div>
         <h2 className="qz-section-title">Chat</h2>
-        <p className="qz-section-description qz-chat-workspace" title={tooltip}>
-          Working in <strong>{workspace.name}</strong><span className="qz-visually-hidden">. {tooltip}</span>
+        <p className="qz-chat-workspace">
+          Working in <strong>{workspace.name}</strong>
+          <span className="qz-mono qz-path qz-chat-workspace-path">{workspace.path}</span>
         </p>
       </div>
       {key && <button type="button" className="qz-button" data-variant="quiet" disabled={busy || checking || confirming}
         title={busy ? 'Wait for the agent to finish before starting a new chat' : 'Start a new Conversation in this Workspace'}
         onClick={() => setConfirming(true)}><Icon name="plus" />New chat</button>}
-      {confirming && key && <Dialog label="Start a new Conversation" className="qz-notice qz-stack qz-chat-confirm" onCancel={() => setConfirming(false)}>
+      {confirming && key && <Dialog label="Start a new Conversation" onCancel={() => setConfirming(false)}>
         <p>Start a new Conversation in {workspace.name}? The current one stays in KiroCrew’s chat list.</p>
         {unknown && <p role="status">Quartizo can’t check whether the agent is still working. If it is, it keeps working in the old Conversation.</p>}
         <div className="qz-actions">
@@ -452,17 +496,15 @@ function ConversationPane({
     </div> : unknown && <p className="qz-notice" role="status">
       Quartizo can’t check whether the agent is still working. You can start a new chat, but a running reply would continue in the old Conversation.
     </p>}
-    {view === 'checking' && <p className="qz-muted qz-loading" role="status">Loading Conversation…</p>}
+    {view === 'checking' && <Loading label="Loading Conversation…" />}
     {view === 'embed' && key && !permission && <div ref={region} className="qz-chat-embed qz-panel-surface" role="region"
       aria-label={`Conversation in ${workspace.name}`} tabIndex={-1}>
       <ChatEmbed key={key} slotKey={key} agent={NOTES_AGENT} frameless startAtBottom onFileOpen={openFile} aboveComposer={above}
         placeholder={`Message the Notes agent in ${workspace.name}`}
-        composerControls={<>
+        composerControls={<span className="qz-chat-composer-controls" data-qz-composer-controls="">
           {skillPicker(focusComposer)}
-          <ModelPicker api={api} slot={key} active={active && visible} running={known?.running ?? null} onPicked={focusComposer} />
-          <ApprovalPicker api={api} slot={key} active={active && visible} running={known?.running ?? null}
-            unsavedNotes={unsavedNotes.size > 0} onPicked={focusComposer} />
-        </>}
+          {pickers(key, focusComposer)}
+        </span>}
         onSend={(message, meta) => send(message, meta, key)} />
     </div>}
     {view === 'start' && <div className="qz-chat-start">
@@ -485,6 +527,7 @@ function ConversationPane({
           onChange={event => setDraft(event.target.value)} onKeyDown={onBoxKey} />
         <div className="qz-actions">
           {skillPicker(() => box.current?.focus())}
+          {pickers(null, () => box.current?.focus())}
           <span id={`qz-chat-keys-${workspace.id}`} className="qz-muted qz-note-message qz-chat-keys">Enter sends · Shift+Enter adds a line</span>
           <span className="qz-muted qz-note-message" role="status">{sending ? 'Sending…' : ''}</span>
           <button type="submit" className="qz-button" data-variant="primary" disabled={sending || !draft.trim()}>Send</button>

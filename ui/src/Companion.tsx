@@ -41,7 +41,7 @@ import {
 import { KIRO_NOTES_ROUTE, type NoteLocation, noteName } from './noteNav'
 import { headingColorCss } from './noteAppearance'
 import type { Preferences } from './preferences'
-import { ConnectFolder, Dialog, ErrorLine, Icon, Menu, usePageVisible } from './ui'
+import { ConnectFolder, Dialog, ErrorLine, Icon, Menu, usePageVisible, Loading } from './ui'
 
 /** Visible views poll SQLite results. Only an explicit Refresh requests a full scan. */
 export const SCANNING_MS = 1500
@@ -260,20 +260,17 @@ export function TasksView(props: CompanionViewProps & { onBoardSettings?: () => 
   const current = companions?.find(c => c.workspace.id === props.workspaceId)?.workspace
 
   if (failure && !companions) return <ErrorLine failure={failure} />
-  if (!companions) return <p className="qz-muted qz-loading" role="status">Loading folders…</p>
+  if (!companions) return <Loading label="Loading Workspaces…" />
   return (
     <div className="qz-stack qz-tasks-view">
       <ErrorLine failure={failure} />
       <div className="qz-view-heading">
-        <div>
-          <h2 className="qz-section-title">Tasks</h2>
-          <p className="qz-section-description">Plan and track tickets stored in your notes.</p>
-        </div>
+        <h2 className="qz-section-title">Tasks</h2>
       </div>
       {companions.length === 0 && <ConnectFolder onSettings={props.onSettings}>
-        Tickets are Markdown notes. Connect a folder of Markdown files to plan and track them here.
+        Tickets are Markdown notes. Connect a Workspace, a folder of Markdown files, to plan and track them here.
       </ConnectFolder>}
-      {companions.length > 0 && !current && !failure && <p className="qz-muted qz-loading" role="status">Loading the selected folder…</p>}
+      {companions.length > 0 && !current && !failure && <Loading label="Loading the selected Workspace…" />}
       {companions.map(({ workspace }) => <div key={workspace.uid} hidden={workspace.id !== current?.id}>
         <TicketBoard api={props.api} workspace={workspace} active={active && workspace.id === current?.id}
           preferences={props.preferences} onPreferencesChange={props.onPreferencesChange}
@@ -402,7 +399,10 @@ function TicketBoard(props: Omit<CompanionViewProps, 'workspaceId' | 'active'> &
     return result
   }, [columns, data, laneSort, wsId])
   const [showView, setShowView] = useState(false)
-  const viewButton = useRef<HTMLButtonElement>(null)
+  const toolbarRef = useRef<HTMLDivElement>(null)
+  const focusMenu = () => toolbarRef.current?.querySelector<HTMLButtonElement>('.qz-menu-trigger')?.focus()
+  // The keyboard tip shows only while a card title has keyboard focus, which is when it helps.
+  const [keyboardOnCard, setKeyboardOnCard] = useState(false)
   const [showEmpty, setShowEmpty] = useState(false)
   useEffect(() => { setShowEmpty(false) }, [hideEmptyLanes])
   const emptyCount = columns.filter(column => lanes[column.id].length === 0).length
@@ -517,28 +517,29 @@ function TicketBoard(props: Omit<CompanionViewProps, 'workspaceId' | 'active'> &
 
   return (
     <div className="qz-stack">
-      <div className="qz-toolbar">
+      <div ref={toolbarRef} className="qz-toolbar">
         <div className="qz-actions">
           <button type="button" className="qz-button" data-variant="primary" aria-expanded={form === 'create'}
             onClick={() => { setShowView(false); setForm(form === 'create' ? null : 'create') }} disabled={action.pending || formPending}><Icon name="plus" />New ticket</button>
-          <button type="button" className="qz-button" aria-expanded={form === 'promote'}
-            onClick={() => { setShowView(false); setForm(form === 'promote' ? null : 'promote') }} disabled={action.pending || formPending}><Icon name="note" />Use existing note</button>
-        </div>
-        <div className="qz-actions">
-          <button ref={viewButton} type="button" className="qz-button" data-variant="quiet" aria-expanded={showView} aria-controls={`qz-board-view-${wsId}`}
-            onClick={() => { setForm(null); setShowView(value => !value) }}
-            onKeyDown={e => { if (e.key === 'Escape' && showView) { e.stopPropagation(); setShowView(false) } }}><Icon name="settings" />View</button>
-          <Menu label="More actions">{close => <>
+          <Menu label="More board actions">{close => <>
+            <button type="button" className="qz-button" data-variant="quiet" aria-pressed={form === 'promote'} disabled={action.pending || formPending}
+              onClick={() => { close(); setShowView(false); setForm(form === 'promote' ? null : 'promote') }}><Icon name="note" />Use existing note</button>
+            <button type="button" className="qz-button" data-variant="quiet" aria-pressed={showView} aria-controls={`qz-board-view-${wsId}`}
+              onClick={() => { close(); setForm(null); setShowView(value => !value) }}><Icon name="settings" />View options</button>
             <button type="button" className="qz-button" data-variant="quiet" onClick={() => { close(); props.onSettings() }}>Customize columns</button>
-            <button type="button" className="qz-button" data-variant="quiet" disabled={blocked}
-              onClick={() => { close(); setShowMaintenance(true) }}>Rebalance…</button>
-            <button type="button" className="qz-button" data-variant="quiet" onClick={() => { close(); navigate(KIRO_NOTES_ROUTE) }}><Icon name="external" />Open Kiro Notes</button>
+            <hr />
             <AskAgentButton workspace={data?.workspace ?? workspace} variant="quiet" onAsk={() => { close(); props.onAskChat(data?.workspace ?? workspace) }} />
+            <button type="button" className="qz-button" data-variant="quiet" onClick={() => { close(); navigate(KIRO_NOTES_ROUTE) }}><Icon name="external" />Open Kiro Notes</button>
           </>}</Menu>
         </div>
       </div>
       <section id={`qz-board-view-${wsId}`} className="qz-panel-surface qz-board-view-panel" aria-label="Board view settings" hidden={!showView}
-        onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setShowView(false); viewButton.current?.focus() } }}>
+        onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setShowView(false); focusMenu() } }}>
+        <div className="qz-board-view-heading">
+          <h3>View options</h3>
+          <button type="button" className="qz-button qz-icon-button" data-variant="quiet" aria-label="Close view options"
+            onClick={() => { setShowView(false); focusMenu() }}><Icon name="close" /></button>
+        </div>
         <BoardViewSettings preferences={preferences} onPreferencesChange={props.onPreferencesChange} workspace={data?.workspace ?? workspace} />
       </section>
       {(['create', 'promote'] as const).map(mode => <div key={mode} hidden={form !== mode}>
@@ -550,7 +551,8 @@ function TicketBoard(props: Omit<CompanionViewProps, 'workspaceId' | 'active'> &
           {data && hideEmptyLanes && emptyCount > 0 && <button type="button" className="qz-button" data-variant="quiet" aria-expanded={showEmpty}
             onClick={() => setShowEmpty(value => !value)}>{showEmpty ? 'Hide empty columns' : `Show empty columns (${emptyCount})`}</button>}
           <IndexStatusLine statuses={indexes} />
-          <button type="button" className="qz-button" data-variant="quiet" aria-label="Refresh" title="Refresh" onClick={() => void refresh()} disabled={busy || action.pending}><Icon name="refresh" /><span className="qz-narrow-hide">Refresh</span></button>
+          {/* The board refreshes itself; the button is only for getting past a failed load. */}
+          {failure && <button type="button" className="qz-button" data-variant="quiet" aria-label="Refresh" onClick={() => void refresh()} disabled={busy || action.pending}><Icon name="refresh" />Try again</button>}
         </div>
       </div>
       <IndexWarnings statuses={indexes} names={[workspace.name]} onSettings={props.onSettings} />
@@ -559,28 +561,29 @@ function TicketBoard(props: Omit<CompanionViewProps, 'workspaceId' | 'active'> &
       {notice && !action.failure && <p className="qz-success" role="status"><Icon name="check" />{notice}</p>}
       {mutationProblem(data?.index) && data && <div role="note" className="qz-notice">{mutationProblem(data.index)}</div>}
       {showMaintenance || action.failure?.code === 'rank_exhausted' || action.failure?.code === 'maintenance_pending' || data?.index.maintenance?.length ? (
-        <div className="qz-notice qz-stack">
-          <p>Rebalance a column to restore space between card positions. Progress is saved if interrupted.</p>
+        <section className="qz-notice qz-stack" aria-labelledby={`qz-repair-order-${wsId}`}>
+          <h3 id={`qz-repair-order-${wsId}`} className="qz-notice-title">Repair card order</h3>
+          <p>A column ran out of room between card positions, so cards can’t move there until it’s repaired. Progress is saved if interrupted.</p>
           <div className="qz-actions">
-            <select className="qz-input" aria-label="Column to rebalance" value={maintenanceStatus} onChange={e => setMaintenanceStatus(e.target.value)}>
+            <select className="qz-input" aria-label="Column to repair" value={maintenanceStatus} onChange={e => setMaintenanceStatus(e.target.value)}>
               {columns.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
-            <button type="button" className="qz-button" onClick={() => setConfirmMaintenance(true)} disabled={!active || action.pending || !!data?.index.writeBlocked}>Review column…</button>
+            <button type="button" className="qz-button" onClick={() => setConfirmMaintenance(true)} disabled={!active || action.pending || !!data?.index.writeBlocked}>Repair column…</button>
           </div>
-          {confirmMaintenance && <Dialog label="Rebalance column" className="qz-stack" onCancel={() => setConfirmMaintenance(false)}>
-            <p>Update ordering in each note of this column? Other editors may see progress before all files finish.</p>
+          {confirmMaintenance && <Dialog label="Repair card order" onCancel={() => setConfirmMaintenance(false)}>
+            <p>Update the card order in each note of this column? Other editors may see progress before all files finish.</p>
             {!!data?.index.maintenance?.includes(maintenanceStatus) && <label className="qz-check-label">
               <input type="checkbox" checked={reconcileMaintenance} onChange={e => setReconcileMaintenance(e.target.checked)} disabled={action.pending} />
               Keep the latest note contents and resume ordering after an external edit
             </label>}
             <div className="qz-actions">
-              <button type="button" className="qz-button" disabled={!active || action.pending || !!data?.index.writeBlocked} onClick={() => void action.run(() => rebalanceTickets(api, wsId, maintenanceStatus, reconcileMaintenance)).then(ok => { if (ok) { setConfirmMaintenance(false); setReconcileMaintenance(false) } })}>Rebalance column</button>
+              <button type="button" className="qz-button" disabled={!active || action.pending || !!data?.index.writeBlocked} onClick={() => void action.run(() => rebalanceTickets(api, wsId, maintenanceStatus, reconcileMaintenance)).then(ok => { if (ok) { setConfirmMaintenance(false); setReconcileMaintenance(false); setShowMaintenance(false) } })}>Repair column</button>
               <button type="button" className="qz-button" data-variant="quiet" disabled={action.pending} onClick={() => setConfirmMaintenance(false)}>Cancel</button>
             </div>
           </Dialog>}
-        </div>
+        </section>
       ) : null}
-      {confirmDemote && <Dialog label="Remove ticket" className="qz-notice qz-stack" onCancel={() => setConfirmDemote(null)}>
+      {confirmDemote && <Dialog label="Remove ticket" onCancel={() => setConfirmDemote(null)}>
         <p>Remove “{confirmDemote.title}” from the board? Its note and TODOs will remain.</p>
         <div className="qz-actions">
           <button type="button" className="qz-button qz-destructive" disabled={action.pending}
@@ -588,7 +591,7 @@ function TicketBoard(props: Omit<CompanionViewProps, 'workspaceId' | 'active'> &
           <button type="button" className="qz-button" data-variant="quiet" onClick={() => setConfirmDemote(null)}>Cancel</button>
         </div>
       </Dialog>}
-      {!data && !failure && <p className="qz-muted qz-loading" role="status">Loading the board…</p>}
+      {!data && !failure && <Loading label="Loading the board…" />}
       {data && data.tickets.length === 0 && data.index.state !== 'scanning' && <div className="qz-empty">
         <span className="qz-empty-icon"><Icon name="board" /></span>
         <h3>No tickets in “{workspace.name}” yet</h3>
@@ -598,10 +601,12 @@ function TicketBoard(props: Omit<CompanionViewProps, 'workspaceId' | 'active'> &
           <button type="button" className="qz-button" disabled={action.pending || formPending} onClick={() => setForm('promote')}><Icon name="note" />Use existing note</button>
         </div>
       </div>}
-      {data && shown.length > 0 && <p className="qz-muted qz-board-hint">Tip: focus a card title, then use the arrow keys to move between cards.{(edges.start || edges.end) && ' Scroll sideways for more columns.'}</p>}
+      {data && shown.length > 0 && keyboardOnCard && <p className="qz-muted qz-board-hint" role="status">Arrow keys move between cards.{(edges.start || edges.end) && ' More columns are to the side.'}</p>}
       {data && shown.length > 0 && (
         <div className="qz-board-wrap" data-more-start={edges.start || undefined} data-more-end={edges.end || undefined}>
-        <div ref={boardRef} className="qz-board" data-density={preferences.boardDensity} tabIndex={0} onKeyDown={onKey} aria-label={`Board of ${workspace.name}`} role="group">
+        <div ref={boardRef} className="qz-board" data-density={preferences.boardDensity} tabIndex={0} onKeyDown={onKey} aria-label={`Board of ${workspace.name}`} role="group"
+          onFocus={e => setKeyboardOnCard(e.target instanceof HTMLElement && e.target.hasAttribute('data-lane') && e.target.matches(':focus-visible'))}
+          onBlur={e => { if (!(e.relatedTarget instanceof HTMLElement && e.relatedTarget.hasAttribute('data-lane'))) setKeyboardOnCard(false) }}>
           {shown.map(({ id: lane, label, color }, li) => (
             <section key={lane} aria-label={label} className="qz-lane" data-lane-status={lane} style={laneColorStyle(color)}
               data-drop-target={dropTarget?.lane === lane || undefined}
@@ -791,14 +796,15 @@ function TicketCard(props: {
       </div>}
     </div>
     <div className="qz-ticket-footer">
-      <div className="qz-ticket-status">
+      {/* Only a ticket with an unknown status asks for a column on the card; everyone else moves by drag or the ⋯ menu. */}
+      {!status && <div className="qz-ticket-status">
         <select className="qz-input" aria-label={`Move ${t.title} to column`} value={status} disabled={props.disabled}
-          title={!status && t.status ? `Status “${t.status}” has no column. Move it to one.` : 'Move to column'}
+          title={t.status ? `Status “${t.status}” has no column. Move it to one.` : 'Move to column'}
           onChange={e => props.onMove(e.target.value)}>
-          {!status && <option value="" disabled>Choose…</option>}
+          <option value="" disabled>Choose a column…</option>
           {props.columns.map(c => <option key={c.id} value={c.id} disabled={props.maintenance.includes(c.id)}>{c.label}</option>)}
         </select>
-      </div>
+      </div>}
       <details ref={actions} className="qz-ticket-actions" onKeyDown={event => {
         if (event.key !== 'Escape' || !actions.current?.open) return
         event.stopPropagation()
@@ -807,6 +813,12 @@ function TicketCard(props: {
       }}>
         <summary className="qz-button qz-icon-button" data-variant="quiet" aria-label={`Actions for ${t.title}`} title="Ticket actions"><Icon name="more" /></summary>
         <div className="qz-ticket-action-list">
+          {status && <div role="group" aria-label={`Move ${t.title} to`} className="qz-ticket-move">
+            <span className="qz-muted qz-ticket-move-label">Move to</span>
+            {props.columns.filter(c => c.id !== status).map(c => <button key={c.id} type="button" className="qz-button" data-variant="quiet"
+              aria-label={`Move ${t.title} to ${c.label}`} data-lane-status={c.id} disabled={props.disabled || props.maintenance.includes(c.id)}
+              onClick={() => { if (actions.current) actions.current.open = false; props.onMove(c.id) }}><span className="qz-dot" aria-hidden="true" style={laneColorStyle(c.color)} />{c.label}</button>)}
+          </div>}
           <CopyName path={t.path} />
           {props.canReorder && <>
             <button type="button" className="qz-button" data-variant="quiet" aria-label={`Move ${t.title} up`} disabled={props.disabled || props.index === 0 || !status} onClick={() => props.onMove(status, props.index - 1)}><Icon name="up" />Move up</button>
@@ -835,6 +847,8 @@ export function TodoView(props: CompanionViewProps) {
   const [search, setSearch] = useState('')
   const searchField = useRef<HTMLInputElement>(null)
   const [selectedFilter, setSelectedFilter] = useState('')
+  const [showFilters, setShowFilters] = useState(false)
+  const filterCount = (preferences.todoScope !== 'all' ? 1 : 0) + (preferences.todoState !== 'open' ? 1 : 0)
   const [filterName, setFilterName] = useState('')
   const matchingName = todoFilters.find(filter => filter.name.toLocaleLowerCase() === filterName.trim().toLocaleLowerCase())
   const canSaveFilter = !!filterName.trim() && (todoFilters.length < MAX_SAVED_FILTERS || !!matchingName)
@@ -891,33 +905,39 @@ export function TodoView(props: CompanionViewProps) {
   }
 
   if (statusFailure) return <ErrorLine failure={statusFailure} />
-  if (!companions) return <p className="qz-muted qz-loading" role="status">Loading folders…</p>
-  const heading = <div>
-    <h2 className="qz-section-title">TODOs</h2>
-    <p className="qz-section-description">Find and complete Markdown TODOs across your connected folders.</p>
-  </div>
+  if (!companions) return <Loading label="Loading Workspaces…" />
+  const heading = <h2 className="qz-section-title">TODOs</h2>
   if (companions.length === 0) return <div className="qz-stack qz-todos">
     <div className="qz-view-heading">{heading}</div>
-    <ConnectFolder onSettings={props.onSettings}>Connect a folder of Markdown files to find and complete its TODOs.</ConnectFolder>
+    <ConnectFolder onSettings={props.onSettings}>Connect a Workspace, a folder of Markdown files, to find and complete its TODOs.</ConnectFolder>
   </div>
   return (
     <div className="qz-stack qz-todos">
       <div className="qz-view-heading">
         {heading}
-        <button type="button" className="qz-button" data-variant="quiet" onClick={() => navigate(KIRO_NOTES_ROUTE)}><Icon name="external" />Open Kiro Notes</button>
+        <Menu label="More TODO actions">{close => <>
+          <button type="button" className="qz-button" data-variant="quiet" onClick={() => { close(); navigate(KIRO_NOTES_ROUTE) }}><Icon name="external" />Open Kiro Notes</button>
+        </>}</Menu>
       </div>
-      <div className="qz-todo-filters qz-panel-surface">
-        <label className="qz-field">Search
+      <div className="qz-todo-search-row">
+        <label className="qz-field qz-todo-search">
+          <span className="qz-visually-hidden">Search</span>
           <span className="qz-search">
             <Icon name="search" />
             <input className="qz-input" ref={searchField} type="search" placeholder="Search TODOs or notes…"
               value={search} maxLength={MAX_FILTER_SEARCH} onChange={e => setSearch(e.target.value)} />
           </span>
         </label>
-        <label className="qz-field">Folder scope
+        <button type="button" className="qz-button" data-variant="quiet" aria-expanded={showFilters} aria-controls="qz-todo-filters"
+          aria-label={filterCount ? `Filter, ${filterCount} active` : 'Filter'} onClick={() => setShowFilters(value => !value)}>
+          <Icon name="filter" />Filter{filterCount > 0 && <span className="qz-count" aria-hidden="true">{filterCount}</span>}
+        </button>
+      </div>
+      <div id="qz-todo-filters" className="qz-todo-filters qz-panel-surface" hidden={!showFilters}>
+        <label className="qz-field">Search in
           <select className="qz-input" value={scope} onChange={e => onPreferencesChange({ todoScope: e.target.value === 'workspace' ? 'workspace' : 'all' })}>
-            <option value="all">All folders</option>
-            <option value="workspace">{currentFolder ? `Current folder (${currentFolder})` : 'Current folder'}</option>
+            <option value="all">All Workspaces</option>
+            <option value="workspace">{currentFolder ? `This Workspace (${currentFolder})` : 'This Workspace'}</option>
           </select>
         </label>
         <label className="qz-field">Show
@@ -953,7 +973,7 @@ export function TodoView(props: CompanionViewProps) {
         {data && <span className="qz-result-count" role="status">{itemCount} {itemCount === 1 ? 'item' : 'items'} in {groups.length} {groups.length === 1 ? 'note' : 'notes'}</span>}
         <div className="qz-actions">
           <IndexStatusLine statuses={indexes} />
-          <button type="button" className="qz-button" data-variant="quiet" onClick={() => void refresh()} disabled={busy || action.pending}><Icon name="refresh" />Refresh</button>
+          {failure && <button type="button" className="qz-button" data-variant="quiet" aria-label="Refresh" onClick={() => void refresh()} disabled={busy || action.pending}><Icon name="refresh" />Try again</button>}
         </div>
       </div>
       <IndexWarnings statuses={indexes} names={indexNames} onSettings={props.onSettings} />
@@ -961,14 +981,14 @@ export function TodoView(props: CompanionViewProps) {
       <ErrorLine failure={action.failure} />
       {data?.truncated && (
         <div role="note" className="qz-notice">
-          Only the first items are listed. Narrow the list by folder or completion status.
+          Only the first items are listed. Narrow the list with Filter.
         </div>
       )}
-      {!data && !failure && <p className="qz-muted qz-loading" role="status">Loading TODOs…</p>}
+      {!data && !failure && <Loading label="Loading TODOs…" />}
       {data && groups.length === 0 && <div className="qz-empty">
         <span className="qz-empty-icon"><Icon name={search.trim() ? 'search' : 'checklist'} /></span>
         <h3>{search.trim() ? 'No matching TODOs' : 'No TODOs to show'}</h3>
-        <p>{search.trim() ? 'Try a different search or clear the filter.' : 'Choose a different folder or completion status to see more.'}</p>
+        <p>{search.trim() ? 'Try a different search or clear the filter.' : 'Choose a different Workspace or completion status to see more.'}</p>
         {search.trim() && <button type="button" className="qz-button" onClick={() => { setSearch(''); searchField.current?.focus() }}>Clear search</button>}
       </div>}
       <div className="qz-stack">
@@ -993,15 +1013,13 @@ export function TodoView(props: CompanionViewProps) {
                       disabled={savingKey === rowKey(g, item) || !!failure || !!mutationProblem(data?.index[String(g.workspaceId)], g) || item.markerStart === undefined}
                       aria-busy={savingKey === rowKey(g, item) || undefined}
                       onChange={e => toggle(g, item, e.target.checked)} />
-                    <span>{todoLabel(item.text)}{item.heading && <span className="qz-todo-heading"> · {item.heading}</span>}</span>
                   </label>
-                  <button
-                    type="button"
-                    title={`Open note · ${g.path}:${item.line}:${item.column}${item.heading ? ` · ${item.heading}` : ''}`}
-                    aria-label={`Open note: ${todoLabel(item.text)}`}
-                    onClick={() => props.onOpenNote({ workspaceId: g.workspaceId, path: g.path })}
-                    className="qz-button qz-icon-button" data-variant="quiet"
-                  ><Icon name="external" /></button>
+                  {/* The text opens the note; the round checkbox completes the TODO. Where it is shows as text, not a tooltip. */}
+                  <button type="button" className="qz-todo-open" aria-label={`Open note: ${todoLabel(item.text)}`}
+                    onClick={() => props.onOpenNote({ workspaceId: g.workspaceId, path: g.path })}>
+                    <span className="qz-todo-text">{todoLabel(item.text)}</span>
+                    <span className="qz-todo-where">{item.heading ? `${item.heading} · ` : ''}line {item.line}</span>
+                  </button>
                 </li>
               ))}
             </ul>

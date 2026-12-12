@@ -34,11 +34,17 @@ export interface ConversationPreference {
   context: string
 }
 
+export const SETTINGS_SECTION_IDS = ['defaults', 'appearance', 'notes', 'board', 'folders', 'skills', 'agents'] as const
+export type SettingsSectionId = typeof SETTINGS_SECTION_IDS[number]
+
 export interface Preferences {
   appearance: NoteAppearance
   accent: HeadingColor
   highContrast: boolean
+  /** Kept for older Quartizo versions; `interfaceText` is the setting. */
   largerInterfaceText: boolean
+  /** Interface text size: 1×, 1.25× or 1.5× of KiroCrew's text size. */
+  interfaceText: 'default' | 'large' | 'largest'
   motion: 'system' | 'reduced'
   startOn: 'last' | Tab
   lastTab: Tab
@@ -58,6 +64,8 @@ export interface Preferences {
   todoScope: 'all' | 'workspace'
   todoState: TodoState
   todoFilters: TodoFilter[]
+  /** The Settings section last opened, or null to pick one from what is connected. */
+  settingsSection: SettingsSectionId | null
   /** By workspace uid. */
   conversations: Record<string, ConversationPreference>
 }
@@ -70,6 +78,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   accent: 'theme',
   highContrast: false,
   largerInterfaceText: false,
+  interfaceText: 'default',
   motion: 'system',
   startOn: 'chat',
   lastTab: 'tasks',
@@ -89,6 +98,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   todoScope: 'all',
   todoState: 'open',
   todoFilters: [],
+  settingsSection: null,
   conversations: {},
 }
 
@@ -157,6 +167,9 @@ export function normalizePreferences(value: unknown): Preferences {
     accent: accent === 'accent' ? 'theme' : accent,
     highContrast: fields.highContrast === true,
     largerInterfaceText: fields.largerInterfaceText === true,
+    // Before 0.18 this was one switch; its "on" is the 1.25× size.
+    interfaceText: oneOf(fields.interfaceText, ['default', 'large', 'largest'],
+      fields.largerInterfaceText === true ? 'large' : 'default'),
     motion: oneOf(fields.motion, ['system', 'reduced'], 'system'),
     startOn: oneOf(fields.startOn, ['last', ...TABS], 'chat'),
     lastTab: oneOf(fields.lastTab, TABS, 'tasks'),
@@ -196,6 +209,8 @@ export function normalizePreferences(value: unknown): Preferences {
         search: typeof entry.search === 'string' ? entry.search.slice(0, 200) : '',
       }]
     }).slice(0, 20) : [],
+    settingsSection: SETTINGS_SECTION_IDS.includes(fields.settingsSection as SettingsSectionId)
+      ? fields.settingsSection as SettingsSectionId : null,
     conversations: conversations(fields.conversations),
   }
 }

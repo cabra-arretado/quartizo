@@ -22,6 +22,17 @@ describe('start tab', () => {
   })
 })
 
+describe('interface text and Settings section', () => {
+  it('reads the old switch as the 125% size and keeps a known section', () => {
+    expect(normalizePreferences({}).interfaceText).toBe('default')
+    expect(normalizePreferences({ largerInterfaceText: true }).interfaceText).toBe('large')
+    expect(normalizePreferences({ largerInterfaceText: true, interfaceText: 'largest' }).interfaceText).toBe('largest')
+    expect(normalizePreferences({ interfaceText: 'huge' }).interfaceText).toBe('default')
+    expect(normalizePreferences({ settingsSection: 'skills' }).settingsSection).toBe('skills')
+    expect(normalizePreferences({ settingsSection: 'bots' }).settingsSection).toBeNull()
+  })
+})
+
 describe('conversations', () => {
   it('keeps well-formed entries, including a workspace with no current conversation', () => {
     const conversations = { [uid]: conversation(), [other]: { key: '', path: '', context: '' } }

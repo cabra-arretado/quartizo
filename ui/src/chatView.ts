@@ -86,6 +86,12 @@ export interface Delivery {
    * never blocks the message (see `sendMessage`).
    */
   openTurn?: (key: string) => Promise<string>
+  /**
+   * Runs once, right after this delivery created a new Conversation and before the message goes
+   * out: the start screen's held model and approval mode are applied here. It handles its own
+   * failures, so the message is sent either way.
+   */
+  prepare?: (key: string) => Promise<void>
 }
 
 export interface Delivered extends StoredConversation {
@@ -94,7 +100,7 @@ export interface Delivered extends StoredConversation {
 }
 
 export async function deliver(api: AppApi, options: Delivery): Promise<Delivered> {
-  const { workspace, message, meta, note, skill, onConversation, openTurn } = options
+  const { workspace, message, meta, note, skill, onConversation, openTurn, prepare } = options
   const { uid, path } = workspace
   let step: DeliveryStep = 'create'
   const tracked = trackedApi(api, next => { step = next })
@@ -104,6 +110,7 @@ export async function deliver(api: AppApi, options: Delivery): Promise<Delivered
     if (!conversation || needsFreshConversation(conversation, workspace)) {
       conversation = { key: await createConversation(tracked, uid), path, context: '' }
       onConversation(conversation)
+      if (prepare) await prepare(conversation.key).catch(() => {})
     }
     const { key } = conversation
     // Every attempt queues its context again: a restarted gateway drops what an earlier one queued, and a
