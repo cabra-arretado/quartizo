@@ -604,7 +604,17 @@
   box-shadow: var(--shadow-md, 0 6px 20px rgb(0 0 0 / .18));
 }
 .qz-menu-list .qz-button { justify-content: start; width: 100%; text-align: start; }
-.qz-menu-list .qz-button[aria-pressed="true"]::after { content: "✓"; margin-inline-start: auto; padding-inline-start: var(--qz-space-3); }
+/* The tick is drawn, not written: text in ::after would become part of the button's name. */
+.qz-menu-list .qz-button[aria-pressed="true"]::after {
+  content: "";
+  flex: none;
+  width: .55em;
+  height: .3em;
+  margin-inline-start: auto;
+  border-inline-start: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: translateY(-.1em) rotate(-45deg);
+}
 .qz-menu-list .qz-button[aria-disabled="true"] { opacity: .55; cursor: default; }
 .qz-menu-list hr { width: 100%; margin: var(--qz-space-1) 0; border: 0; border-top: 1px solid var(--qz-border); }
 
