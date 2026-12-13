@@ -14,7 +14,7 @@ layout.
   moved into one **⋯** menu. A single click no longer opens a block's
   Markdown; double-click it or use its pencil, which now sits inside the block.
   Tags moved under the search box, the pinned list is headed **Pinned**, and an
-  empty Workspace offers **New note**.
+  empty note pane offers **Create a note**.
 - **Quieter Tasks.** Board actions other than **New ticket** are in a **⋯**
   menu. Cards lose the per-card column selector (it stays for tickets with no
   column); move a card by dragging it or from its actions. Refresh appears only

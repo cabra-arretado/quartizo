@@ -13669,14 +13669,13 @@ function vg({ api: e, active: t, workspaceId: n, request: a, preferences: r, onP
           {
             type: "button",
             className: "qz-button",
-            "data-variant": "primary",
             disabled: F || !!ee,
             onClick: () => {
               k(!0), A(null);
             },
             children: [
               /* @__PURE__ */ l(Q, { name: "plus" }),
-              "New note"
+              "Create a note"
             ]
           }
         )

@@ -424,8 +424,9 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
             <span className="qz-empty-icon"><Icon name="note" /></span>
             <h3>Open a note</h3>
             <p>Choose one from the list, or start a new one.</p>
-            <button type="button" className="qz-button" data-variant="primary" disabled={creating || !!writeBlocked}
-              onClick={() => { setAdding(true); setCreateFailure(null) }}><Icon name="plus" />New note</button>
+            {/* A different name from the heading's New note, so the two buttons can be told apart. */}
+            <button type="button" className="qz-button" disabled={creating || !!writeBlocked}
+              onClick={() => { setAdding(true); setCreateFailure(null) }}><Icon name="plus" />Create a note</button>
           </div>
         )}
       </div>
