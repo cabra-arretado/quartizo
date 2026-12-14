@@ -149,6 +149,10 @@ async function selfDropRegression(page, fixture) {
     const box = node.getBoundingClientRect()
     return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('button') === node.closest('button')
   }), 'The actions menu covers the open-note icon')
+  const openIcon = await icon.boundingBox()
+  const menuIcon = await page.locator('summary[aria-label="Actions for First"] svg').boundingBox()
+  assert.ok(Math.abs(openIcon.y + openIcon.height / 2 - menuIcon.y - menuIcon.height / 2) < 1, 'Card icons are misaligned')
+  assert.ok(menuIcon.x - openIcon.x - openIcon.width >= 12, 'Card icons are too close together')
   const before = readFileSync(path.join(fixture.vault, 'second.md'))
   let moves = 0
   const countMove = request => { if (request.url().endsWith('/tickets/move')) moves++ }

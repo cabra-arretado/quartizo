@@ -29,7 +29,8 @@
 .qz-board[data-density="compact"] .qz-cards { gap: var(--qz-space-1); }
 .qz-board[data-density="compact"] .qz-ticket-content { gap: 2px; padding: var(--qz-space-2); }
 .qz-board[data-density="compact"] .qz-ticket-footer { padding-block: 2px; }
-.qz-board[data-density="compact"] .qz-ticket-actions summary { inset-block-start: 2px; }
+.qz-board[data-density="compact"] .qz-ticket { --qz-ticket-inset: var(--qz-space-1); }
+.qz-board[data-density="compact"] .qz-ticket-status + .qz-ticket-actions summary { inset-block-start: 2px; }
 .qz-lane-help { margin: 0 2px var(--qz-space-2); font-size: calc(var(--qz-font-footnote) * var(--qz-scale, 1)); }
 
 .qz-folder-label {
@@ -106,10 +107,31 @@
 }
 
 /* Quieter cards: no footer bar. The ⋯ menu sits in the card's corner and holds Move to. */
-.qz-ticket { position: relative; }
+.qz-ticket { position: relative; --qz-ticket-inset: var(--qz-space-2); }
 .qz-ticket-footer:not(:has(.qz-ticket-status)) { position: static; padding: 0; border-top: 0; }
-.qz-ticket:not(:has(.qz-ticket-status)) .qz-ticket-content { padding-inline-end: calc(var(--qz-action-size) + var(--qz-space-1)); }
-.qz-ticket-footer:not(:has(.qz-ticket-status)) .qz-ticket-actions summary { color: var(--qz-muted); }
+/* Keep both icons centered on the first line, including when the title wraps. */
+.qz-ticket:not(:has(.qz-ticket-status)) .qz-ticket-content {
+  padding-block-start: var(--qz-ticket-inset);
+  padding-inline-end: calc(var(--qz-action-size) + var(--qz-space-4));
+}
+.qz-ticket:not(:has(.qz-ticket-status)) .qz-note-link {
+  min-height: var(--qz-action-size);
+  align-items: center;
+  padding-block: 0;
+}
+.qz-ticket:not(:has(.qz-ticket-status)) .qz-note-link .qz-icon {
+  width: 16px;
+  height: 16px;
+  align-self: flex-start;
+  margin-top: calc((var(--qz-action-size) - 16px) / 2);
+}
+.qz-ticket-footer:not(:has(.qz-ticket-status)) .qz-ticket-actions summary {
+  inset-block-start: var(--qz-ticket-inset);
+  inset-inline-end: var(--qz-space-2);
+  width: var(--qz-action-size);
+  padding: 0;
+  color: var(--qz-muted);
+}
 .qz-ticket-footer:not(:has(.qz-ticket-status)) .qz-ticket-actions[open] .qz-ticket-action-list { margin: 0 var(--qz-space-1) var(--qz-space-1); }
 .qz-ticket-move { display: grid; gap: 1px; padding-bottom: var(--qz-space-1); border-bottom: 1px solid var(--qz-border); }
 .qz-ticket-move-label { padding: var(--qz-space-1) var(--qz-space-2) 0; font-size: calc(var(--qz-font-caption) * var(--qz-scale, 1)); }
