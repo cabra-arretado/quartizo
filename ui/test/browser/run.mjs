@@ -57,8 +57,43 @@ async function startFixture(hostVersion = '0.13.1', flags = []) {
   }
 }
 
+/** A card's Move to buttons live in its ⋯ menu; a ticket without a column keeps a column picker on the card. */
+const moveButtons = (page, name) => page.getByRole('button', { name: new RegExp(`^Move ${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} to (?!column$)`), includeHidden: true })
+
 async function ready(page, name = 'First') {
-  await eventually(() => select(page, `Move ${name} to column`).isEnabled().catch(() => false), `Ticket ${name} did not become editable`)
+  const controls = select(page, `Move ${name} to column`).or(moveButtons(page, name))
+  await eventually(async () => await controls.count() > 0 && await controls.first().isEnabled().catch(() => false),
+    `Ticket ${name} did not become editable`)
+}
+
+/** Opens a card's ⋯ menu and moves it to the column with this label. */
+async function moveTicket(page, name, column) {
+  await page.locator(`summary[aria-label="Actions for ${name}"]`).click()
+  await button(page, `Move ${name} to ${column}`).click()
+}
+
+/** The board refreshes by itself; before, the tests pressed Refresh, which now shows only after a failed load. */
+async function refreshBoard(page) {
+  const refresh = button(page, 'Refresh')
+  if (await refresh.count()) await refresh.click()
+}
+
+/** Note actions other than Rendered/Raw and Done are in the note's ⋯ menu. */
+async function noteAction(page, name) {
+  await button(page, 'More note actions').click()
+  await button(page, name).click()
+}
+
+/** The TODO filters sit behind the Filter button, whose name carries the count of active filters. */
+async function openTodoFilters(page) {
+  const toggle = page.getByRole('button', { name: /^Filter(, \d+ active)?$/ })
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
+}
+
+/** Board actions other than New ticket are in the board's ⋯ menu. */
+async function boardAction(page, name) {
+  await button(page, 'More board actions').click()
+  await button(page, name).click()
 }
 
 async function draftAndRequestRegression(page, fixture) {
@@ -73,7 +108,7 @@ async function draftAndRequestRegression(page, fixture) {
   await tab(page, 'Tasks').click()
   assert.equal(await textbox(page, 'Title').inputValue(), 'Draft title')
   assert.equal(await textbox(page, /^Description/).inputValue(), 'Important unsaved description')
-  await button(page, 'Use existing note').click()
+  await boardAction(page, 'Use existing note')
   await textbox(page, /^Note path in /).fill('ordinary.md')
   await button(page, 'New ticket').click()
   assert.equal(await textbox(page, 'Title').inputValue(), 'Draft title')
@@ -109,6 +144,15 @@ async function draftAndRequestRegression(page, fixture) {
 
 async function selfDropRegression(page, fixture) {
   await ready(page)
+  const icon = button(page, 'Open note: First').locator('svg')
+  assert.ok(await icon.evaluate(node => {
+    const box = node.getBoundingClientRect()
+    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('button') === node.closest('button')
+  }), 'The actions menu covers the open-note icon')
+  const openIcon = await icon.boundingBox()
+  const menuIcon = await page.locator('summary[aria-label="Actions for First"] svg').boundingBox()
+  assert.ok(Math.abs(openIcon.y + openIcon.height / 2 - menuIcon.y - menuIcon.height / 2) < 1, 'Card icons are misaligned')
+  assert.ok(menuIcon.x - openIcon.x - openIcon.width >= 12, 'Card icons are too close together')
   const before = readFileSync(path.join(fixture.vault, 'second.md'))
   let moves = 0
   const countMove = request => { if (request.url().endsWith('/tickets/move')) moves++ }
@@ -137,13 +181,13 @@ async function cancelledPreviewRegression(page, fixture) {
     await route.continue()
   }, { times: 1 })
   const form = page.getByRole('region', { name: 'Use existing note', exact: true })
-  await button(page, 'Use existing note').click()
+  await boardAction(page, 'Use existing note')
   await textbox(page, /^Note path in /).fill('ordinary.md')
   const response = page.waitForResponse(value => new URL(value.url()).pathname.endsWith('/source'))
   await button(page, 'Preview note').click()
   await entered
   await button(page, 'Cancel').click()
-  await button(page, 'Use existing note').click()
+  await boardAction(page, 'Use existing note')
   release()
   assert.equal((await response).status(), 200)
   await delay(150)
@@ -157,32 +201,33 @@ async function cancelledPreviewRegression(page, fixture) {
 }
 
 async function rebalance(page) {
-  await button(page, 'Review column…').click()
-  await button(page, 'Rebalance column').click()
-  await eventually(() => button(page, 'Rebalance column').count().then(count => count === 0), 'Rebalance did not finish')
+  await button(page, 'Repair column…').click()
+  await button(page, 'Repair column').click()
+  await eventually(() => button(page, 'Repair column').count().then(count => count === 0), 'Repair did not finish')
 }
 
 async function exhaustionRegression(page, fixture) {
   const first = path.join(fixture.vault, 'first.md')
   const exhausted = 'f'.repeat(31) + 'e'
   writeFileSync(first, readFileSync(first, 'utf8').replace('status: ready', 'status: backlog').replace(/order: "[a-f0-9]{32}"/, `order: "${exhausted}"`))
-  await button(page, 'Refresh').click()
-  await eventually(async () => await select(page, 'Move First to column').isEnabled() && await select(page, 'Move First to column').inputValue() === 'backlog', 'Exhaustion fixture did not refresh')
+  await refreshBoard(page)
+  await eventually(async () => await button(page.getByRole('region', { name: 'Backlog', exact: true }), 'Open note: First').count() > 0, 'Exhaustion fixture did not refresh')
+  await ready(page)
   await button(page, 'New ticket').click()
   await textbox(page, /^Note path in /).fill('exhaustion.md')
   await textbox(page, 'Title').fill('Recovered creation')
   await button(page, 'Create ticket').click()
   await page.getByRole('alert').filter({ hasText: 'rebalancing' }).waitFor()
-  await button(page, 'Review column…').waitFor()
+  await button(page, 'Repair column…').waitFor()
   await rebalance(page)
   await button(page, 'Create ticket').click()
   await ready(page, 'Recovered creation')
 
   const created = path.join(fixture.vault, 'exhaustion.md')
   writeFileSync(created, readFileSync(created, 'utf8').replace(/order: "[a-f0-9]{32}"/, `order: "${exhausted}"`))
-  await button(page, 'Refresh').click()
+  await refreshBoard(page)
   await ready(page, 'Recovered creation')
-  await button(page, 'Use existing note').click()
+  await boardAction(page, 'Use existing note')
   assert.equal(await textbox(page, /^Note path in /).inputValue(), 'ordinary.md', 'Promotion draft was not retained')
   await button(page, 'Preview note').click()
   await eventually(() => button(page, 'Add to board').isEnabled(), 'Promotion preview did not load')
@@ -199,7 +244,7 @@ async function exhaustionRegression(page, fixture) {
 
 async function migrationRegression(page, fixture) {
   await tab(page, 'Settings').click()
-  await settingsSection(page, 'Folders').click()
+  await settingsSection(page, 'Workspaces').click()
   await page.getByRole('region', { name: 'Browser vault', exact: true }).locator('summary').filter({ hasText: /^Advanced$/ }).click()
   await button(page, 'Preview migration').click()
   await button(page, 'Back up and migrate').click()
@@ -237,7 +282,7 @@ async function customColumnsRegression(page, fixture) {
   await button(folder, 'Add column').click()
   await button(folder, 'Save columns').click()
   await folder.getByText('Board columns saved.', { exact: true }).waitFor()
-  await settingsSection(page, 'Folders').click()
+  await settingsSection(page, 'Workspaces').click()
   await disclosure('Agent instructions').click()
   const prompt = await textbox(folder, 'Agent prompt').inputValue()
   assert.ok(prompt.includes(fixture.vault))
@@ -250,8 +295,8 @@ async function customColumnsRegression(page, fixture) {
   // The agent is reached from the Chat tab and Ask in Chat; Settings keeps no Ask button.
   assert.equal(await page.getByRole('button', { name: /^Ask / }).count(), 0, 'Settings still offers an Ask button')
 
-  await settingsSection(page, 'Bots & agents').click()
-  const agents = page.getByRole('region', { name: 'Bots & agents', exact: true })
+  await settingsSection(page, 'Agents').click()
+  const agents = page.getByRole('region', { name: 'Agents', exact: true })
   await agents.getByText('Browser vault', { exact: true }).waitFor()
   await button(agents, 'Copy commands').click()
   await agents.getByText('Commands copied.', { exact: true }).waitFor()
@@ -329,7 +374,7 @@ async function notesRegression(page, fixture) {
     await preview.getByRole('heading', { name: 'First', exact: true }).waitFor()
     assert.equal(await preview.evaluate(element => getComputedStyle(element).fontSize), '16px')
     const readingWidth = await preview.evaluate(element => element.getBoundingClientRect().width)
-    await button(page, 'Full width').click()
+    await noteAction(page, 'Full width')
     assert.ok(await preview.evaluate(element => element.getBoundingClientRect().width) > readingWidth)
     await noteView(page, 'Raw').click()
     await eventually(async () => (await editor.inputValue().catch(() => '')).includes('# First'), 'Task did not open its source note')
@@ -374,6 +419,21 @@ async function notesRegression(page, fixture) {
     await eventually(() => readFileSync(notePath, 'utf8') === saved, 'Clicking away from Raw did not save the note')
     await tab(page, 'Notes').click()
     assert.equal(await editor.inputValue(), saved)
+    for (const choice of ['Replace draft', 'Keep draft']) {
+      await editor.fill(saved + 'Pending edit')
+      await noteAction(page, 'Reload from disk')
+      await button(page, choice).waitFor()
+      await delay(1000)
+      assert.equal(readFileSync(notePath, 'utf8'), saved, 'Autosave ran during reload confirmation')
+      await button(page, choice).click()
+      if (choice === 'Replace draft') {
+        await eventually(async () => await editor.inputValue() === saved && await editor.isEditable(), 'Reload did not restore disk text')
+      } else {
+        await eventually(() => readFileSync(notePath, 'utf8') === saved + 'Pending edit', 'Keeping the draft did not resume autosave')
+        await editor.fill(saved)
+        await eventually(() => readFileSync(notePath, 'utf8') === saved, 'Autosave did not resume')
+      }
+    }
     await noteView(page, 'Rendered').click()
     await page.getByRole('heading', { name: 'Notes regression', exact: true }).waitFor()
     assert.equal(await page.locator('img').count(), 0, 'Preview rendered a remote image')
@@ -415,7 +475,10 @@ async function notesRegression(page, fixture) {
     await preview.getByRole('heading', { name: 'Notes regression', exact: true }).waitFor()
 
     const blockEditor = textbox(page, 'Block Markdown')
+    // A single click reads; a double-click opens the block's Markdown.
     await preview.getByText('Editable body.', { exact: true }).click()
+    assert.equal(await blockEditor.count(), 0)
+    await preview.getByText('Editable body.', { exact: true }).dblclick()
     assert.equal(await blockEditor.inputValue(), 'Editable body.')
     await blockEditor.fill('Discard this block edit.')
     await button(preview, 'Cancel').click()
@@ -435,7 +498,7 @@ async function notesRegression(page, fixture) {
     await eventually(() => readFileSync(notePath, 'utf8') === saved, 'Block edit changed other lines or failed to save')
 
     // A pristine inline editor must not reuse its old source range after a refresh.
-    await preview.getByText('Updated body.', { exact: true }).click()
+    await preview.getByText('Updated body.', { exact: true }).dblclick()
     await blockEditor.waitFor()
     await tab(page, 'Settings').click()
     saved = saved.replace('Second paragraph.', 'Refreshed by a Bot.')
@@ -477,13 +540,14 @@ async function prerequisiteRegression(browser) {
     await page.goto(fixture.origin)
     await tab(page, 'Tasks').click()
     await page.getByRole('button', { name: 'Open note: First', exact: true }).waitFor()
-    assert.equal(await select(page, 'Move First to column').isDisabled(), true)
+    assert.equal(await moveButtons(page, 'First').first().isDisabled(), true)
     await button(page, 'New ticket').click()
     await textbox(page, /^Note path in /).fill('blocked.md')
     await textbox(page, 'Title').fill('Must not write')
     assert.equal(await button(page, 'Create ticket').isDisabled(), true)
-    await button(page, 'More actions').click()
-    assert.equal(await button(page, 'Rebalance…').isDisabled(), true)
+    await button(page, 'More board actions').click()
+    assert.equal(await button(page, 'Use existing note').isDisabled(), false)
+    await page.keyboard.press('Escape')
     await tab(page, 'TODOs').click()
     await page.getByRole('checkbox', { name: 'Complete First TODO', exact: true }).waitFor()
     assert.equal(await page.getByRole('checkbox', { name: 'Complete First TODO', exact: true }).isDisabled(), true)
@@ -494,7 +558,7 @@ async function prerequisiteRegression(browser) {
     assert.equal(await noteTask.isDisabled(), true)
     assert.equal(await preview.getByRole('button', { name: /Edit block/ }).count(), 0)
     await tab(page, 'Settings').click()
-    await settingsSection(page, 'Folders').click()
+    await settingsSection(page, 'Workspaces').click()
     await page.getByRole('region', { name: 'Browser vault', exact: true }).locator('summary').filter({ hasText: /^Advanced$/ }).click()
     await button(page, 'Preview migration').click()
     assert.equal(await button(page, 'Back up and migrate').isDisabled(), true)
@@ -520,7 +584,9 @@ async function wikilinkRegression(page, fixture) {
   const editor = textbox(page, 'Note Markdown')
   // The earlier visit switched notes to Raw from the toolbar and Find; that must not change the saved default.
   assert.equal(await noteView(page, 'Rendered').getAttribute('aria-checked'), 'true', 'A toolbar view switch changed the default')
+  await button(page, 'More note actions').click()
   assert.equal(await button(page, 'Full width').getAttribute('aria-pressed'), 'true')
+  await page.keyboard.press('Escape')
   await noteView(page, 'Raw').click()
   const updated = source + '\nSaved on view change\n'
   await editor.fill(updated)
@@ -586,7 +652,7 @@ async function notesFeaturesRegression(page, fixture) {
   await page.keyboard.press('Enter')
   await notesList.waitFor({ state: 'hidden' })
   assert.equal(await editor.inputValue(), `${source}\n[[Project proposal]]`)
-  await page.keyboard.press('Control+z')
+  await page.keyboard.press('ControlOrMeta+z')
   await eventually(async () => (await editor.inputValue()) === `${source}\n[[pro`, 'Undo did not restore the typed text')
   await editor.fill(`${source}\n[[Project proposal]]`)
   await page.keyboard.press('Control+End')
@@ -613,7 +679,7 @@ async function notesFeaturesRegression(page, fixture) {
   await page.getByRole('button', { name: 'Clear tag filter #roadmap' }).click()
 
   // 5d: Find and Replace all from Rendered switches to Raw and makes one draft change.
-  await button(page, 'Find in note').click()
+  await noteAction(page, 'Find in note')
   assert.equal(await noteView(page, 'Raw').getAttribute('aria-checked'), 'true')
   const finder = page.getByRole('search', { name: 'Find in note' })
   await textbox(finder, 'Find').fill('body')
@@ -624,7 +690,7 @@ async function notesFeaturesRegression(page, fixture) {
   const [markBox, editorBox] = [await mark.boundingBox(), await editor.boundingBox()]
   assert.ok(markBox.width > 10 && markBox.y >= editorBox.y && markBox.y + markBox.height <= editorBox.y + editorBox.height, 'Find mark is not over the editor')
   // Opening History narrows the editor; the mark follows the text instead of staying where it was.
-  await button(page, 'History').click()
+  await noteAction(page, 'History')
   const historyPanel = page.getByRole('complementary', { name: 'History' })
   await historyPanel.waitFor()
   await eventually(async () => {
@@ -636,16 +702,16 @@ async function notesFeaturesRegression(page, fixture) {
   await button(finder, 'Replace all').click()
   assert.equal(await editor.inputValue(), linked.replace('Body', 'Text'))
   await button(finder, 'Close find').click()
-  await button(page, 'Save note').click()
+  await button(page, 'Done').click()
   await eventually(() => readFileSync(sourcePath, 'utf8') === linked.replace('Body', 'Text'), 'Replace all did not save')
 
   // 1.6: restore an earlier version from History; the bytes on disk match it.
   await openNote('history-note', /History note/)
   await eventually(async () => (await editor.inputValue().catch(() => '')) === firstVersion, 'History note did not open')
   await editor.fill('# History note\n\nSecond version\n')
-  await button(page, 'Save note').click()
+  await button(page, 'Done').click()
   await eventually(() => readFileSync(historyPath, 'utf8').includes('Second version'), 'History note did not save')
-  await button(page, 'History').click()
+  await noteAction(page, 'History')
   const panel = page.getByRole('complementary', { name: 'History' })
   const versions = panel.getByRole('list', { name: 'Versions' }).getByRole('button')
   await eventually(async () => (await versions.count()) >= 2, 'History did not list two versions')
@@ -657,7 +723,7 @@ async function notesFeaturesRegression(page, fixture) {
 
   // 6: rename with link updates, then open the new path.
   await openNote('move-target', /Move target/)
-  await button(page, 'Rename or move…').click()
+  await noteAction(page, 'Rename or move…')
   const dialog = page.getByRole('dialog', { name: 'Rename or move note' })
   await textbox(dialog, 'New path').fill('moved/renamed-target.md')
   const update = dialog.getByRole('checkbox', { name: 'Update 1 link in other notes' })
@@ -672,7 +738,7 @@ async function notesFeaturesRegression(page, fixture) {
   assert.equal(readFileSync(linkerPath, 'utf8'), '# Move linker\n\nSee [[moved/renamed-target]] here.\n')
   // Delete asks first, then Undo puts the same bytes back.
   const renamedPath = path.join(vault, 'moved', 'renamed-target.md')
-  await button(page, 'Delete…').click()
+  await noteAction(page, 'Delete…')
   const confirm = page.getByRole('alertdialog', { name: 'Delete note' })
   await confirm.getByText('You can undo it right after.').waitFor()
   await button(confirm, 'Delete note').click()
@@ -769,10 +835,10 @@ async function personalizationRegression(browser) {
     await settingsSection(page, 'Defaults').click()
     await select(page, 'Start on').selectOption('last')
     await synced({ startOn: 'last' })
-    await settingsSection(page, 'Folders').click()
+    await settingsSection(page, 'Workspaces').click()
     await textbox(page, 'Folder path').fill(`${fixture.vault}-missing`)
     await page.getByRole('status').filter({ hasText: 'workspace path does not exist' }).waitFor()
-    assert.equal(await button(page, 'Add folder').isDisabled(), true)
+    assert.equal(await button(page, 'Add Workspace').isDisabled(), true)
     await page.getByRole('region', { name: 'Browser vault', exact: true }).getByLabel('Folder emoji').fill('📌')
     assert.equal(await select(page, 'Workspace').count(), 0, 'Workspace selector should not crowd Settings')
     await tab(page, 'Tasks').click()
@@ -792,7 +858,7 @@ async function personalizationRegression(browser) {
     await button(page, 'Reset heading text color').click()
 
     await tab(page, 'Tasks').click()
-    await button(page, 'View').click()
+    await boardAction(page, 'View options')
     const view = page.getByRole('region', { name: 'Board view settings' })
     await select(view, 'Card density').selectOption('compact')
     await view.getByRole('checkbox', { name: 'Note path' }).uncheck()
@@ -807,8 +873,8 @@ async function personalizationRegression(browser) {
     const editor = textbox(page, 'Note Markdown')
     await editor.waitFor()
     assert.equal(await editor.evaluate(element => getComputedStyle(element).fontSize), '14px')
-    await button(page, 'Pin note').click()
-    await page.getByRole('region', { name: 'Pinned notes' }).getByRole('button', { name: 'First' }).waitFor()
+    await noteAction(page, 'Pin note')
+    await page.getByRole('region', { name: 'Pinned' }).getByRole('button', { name: 'First' }).waitFor()
     await noteView(page, 'Rendered').click()
     const preview = page.getByLabel('Markdown preview')
     await preview.waitFor()
@@ -823,7 +889,8 @@ async function personalizationRegression(browser) {
     await board.waitFor()
 
     await tab(page, 'TODOs').click()
-    await select(page, 'Folder scope').selectOption('workspace')
+    await openTodoFilters(page)
+    await select(page, 'Search in').selectOption('workspace')
     await select(page, 'Show').selectOption('open')
     await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('first')
     await page.locator('summary').filter({ hasText: /^Saved filters$/ }).click()
@@ -839,14 +906,15 @@ async function personalizationRegression(browser) {
     try {
       await second.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw Error('Blocked by the browser') } }))
       await second.goto(fixture.origin)
-      await select(second, 'Folder scope').waitFor()
+      await second.getByRole('button', { name: 'Filter, 1 active' }).waitFor()
       assert.equal(await tab(second, 'TODOs').getAttribute('aria-selected'), 'true')
-      assert.equal(await select(second, 'Folder scope').inputValue(), 'workspace')
+      await openTodoFilters(second)
+      assert.equal(await select(second, 'Search in').inputValue(), 'workspace')
       await second.locator('summary').filter({ hasText: /^Saved filters$/ }).click()
       await select(second, 'Saved filter').selectOption('First in this folder')
       assert.equal(await second.getByRole('searchbox', { name: 'Search', exact: true }).inputValue(), 'first')
       await tab(second, 'Notes').click()
-      await second.getByRole('region', { name: 'Pinned notes' }).getByRole('button', { name: 'First' }).waitFor()
+      await second.getByRole('region', { name: 'Pinned' }).getByRole('button', { name: 'First' }).waitFor()
       // Opens in the saved default (Raw), not the first visit's toolbar choice.
       await textbox(second, 'Note Markdown').waitFor()
       await second.route(preferencesUrl, route => route.abort())
@@ -886,23 +954,23 @@ async function onboardingRegression(browser) {
   try {
     await page.goto(fixture.origin)
     assert.equal(await tab(page, 'Chat').getAttribute('aria-selected'), 'true')
-    await page.getByRole('heading', { name: 'Connect a notes folder', exact: true }).waitFor()
-    await button(page, 'Connect a folder').click()
-    await page.getByRole('form', { name: 'Add a folder' }).waitFor()
+    await page.getByRole('heading', { name: 'Connect a Workspace', exact: true }).waitFor()
+    await button(page, 'Connect a Workspace').click()
+    await page.getByRole('form', { name: 'Add a Workspace' }).waitFor()
     await tab(page, 'Tasks').click()
-    await button(page, 'Connect a folder').click()
-    const add = page.getByRole('form', { name: 'Add a folder' })
+    await button(page, 'Connect a Workspace').click()
+    const add = page.getByRole('form', { name: 'Add a Workspace' })
     await add.waitFor()
-    assert.equal(await settingsSection(page, 'Folders').getAttribute('aria-current'), 'true')
+    assert.equal(await settingsSection(page, 'Workspaces').getAttribute('aria-current'), 'true')
     const checklist = page.getByRole('region', { name: 'Get started' })
     await checklist.waitFor()
     assert.equal(await checklist.getByRole('listitem').count(), 3)
     await textbox(add, 'Folder path').fill(fixture.vault)
-    await add.getByRole('status').filter({ hasText: 'Folder is ready to connect.' }).waitFor()
-    await button(add, 'Add folder').click()
+    await add.getByRole('status').filter({ hasText: 'Ready to connect.' }).waitFor()
+    await button(add, 'Add Workspace').click()
     await page.getByRole('region', { name: 'vault', exact: true }).waitFor()
     await page.getByText('Added vault.', { exact: true }).waitFor()
-    assert.equal(await settingsSection(page, 'Folders').getAttribute('aria-current'), 'true', 'Adding a folder left Folders')
+    assert.equal(await settingsSection(page, 'Workspaces').getAttribute('aria-current'), 'true', 'Adding a Workspace left Workspaces')
     await tab(page, 'Notes').click()
     await select(page, 'Workspace').locator('option:checked').filter({ hasText: /^vault$/ }).waitFor({ state: 'attached' })
     await button(page, 'New note').waitFor()
@@ -1040,7 +1108,7 @@ class ChatMock {
       return json(200, { ok: true, queued: 1 })
     }
     // Like the real endpoint, a send to a missing slot recreates it.
-    const target = slot ?? { messages: [], running: false, stopping: false, pending_approval: false }
+    const target = this.slots.get(body.slot) ?? { messages: [], running: false, stopping: false, pending_approval: false }
     this.slots.set(body.slot, target)
     target.messages.push({ role: 'user', content: body.message })
     if (this.runAfterSend) target.running = true
@@ -1372,8 +1440,7 @@ async function chatHandOffRegression(browser) {
 
     // From Tasks there is no note to hand off.
     await tab(page, 'Tasks').click()
-    await button(page, 'More actions').click()
-    await button(page, 'Ask in Chat about Browser vault').click()
+    await boardAction(page, 'Ask in Chat about Browser vault')
     assert.equal(await tab(page, 'Chat').getAttribute('aria-selected'), 'true')
     assert.equal(await page.getByRole('button', { name: /^Remove .* from the next message$/ }).count(), 0)
     console.log('PASS Ask in Chat hands a note to the next message once, warns about unsaved edits, and sends no note from Tasks')
@@ -1849,12 +1916,44 @@ async function chatSettingsRegression(browser) {
     const options = await select(page, 'Start on').locator('option').allTextContents()
     assert.ok(options.includes('Chat'), options.join(', '))
     assert.equal(await select(page, 'Start on').inputValue(), 'chat')
-    for (const section of ['Folders', 'Bots & agents']) {
+    for (const section of ['Workspaces', 'Agents']) {
       await settingsSection(page, section).click()
       assert.equal(await page.getByRole('button', { name: /^Ask / }).count(), 0, `${section} offers an Ask button`)
     }
     console.log('PASS Settings offers Chat in Start on and no Ask button')
   })
+}
+
+async function chatChoicesRegression(browser) {
+  for (const rejected of ['model', 'approval mode']) {
+    await withChat(browser, {}, async ({ page, mock }) => {
+      const choose = async (name, value) => {
+        await button(page, name).click()
+        await page.getByRole('menuitemradio', { name: value, exact: true }).click()
+      }
+      await choose('Model: Auto', 'deep-2')
+      await choose('Approval mode: Normal', 'Reads')
+      if (rejected === 'model') mock.modelFailure = { status: 400, body: { error: 'unavailable' } }
+      else mock.modeFailure = { status: 403, code: 'session_approval_not_granted' }
+      await startBox(page).fill('Review my notes')
+      await button(page, 'Send').click()
+      await page.getByRole('alert').filter({ hasText: `apply the ${rejected}` }).waitFor()
+      assert.equal(mock.modelCalls.length, 1)
+      assert.equal(mock.modeCalls.length, 1)
+      assert.equal(mock.of('send').length, 0)
+      assert.equal(await startBox(page).inputValue(), 'Review my notes')
+      mock.modelFailure = mock.modeFailure = null
+      if (rejected === 'model') await choose('Approval mode: Reads', 'Normal')
+      else await choose('Model: deep-2', 'Auto')
+      await button(page, 'Retry').click()
+      await embed(page).waitFor()
+      assert.equal(mock.keys.length, 1)
+      assert.equal(mock.of('send').length, 1)
+      assert.equal(mock.slot(mock.keys[0]).model, rejected === 'model' ? 'deep-2' : '')
+      assert.equal(mock.slot(mock.keys[0]).trust_reads, rejected !== 'model')
+    })
+  }
+  console.log('PASS rejected first-message settings keep the draft and retry on the same Conversation')
 }
 
 async function chatNarrowRegression(browser) {
@@ -1872,6 +1971,8 @@ async function chatNarrowRegression(browser) {
       for (const item of result.tabs) assert.ok(item.left >= 0 && item.right <= 320, `${label}: ${item.name} is cut off`)
     }
     await startHeading(page).waitFor()
+    // Exercise a long path even on runners with short temporary directory names.
+    await page.locator('.qz-chat-workspace-path').evaluate(node => { node.textContent = '/workspace'.repeat(15) })
     await fits('start screen')
     await startBox(page).fill('Hello')
     await button(page, 'Send').click()
@@ -1881,6 +1982,21 @@ async function chatNarrowRegression(browser) {
     for (const name of ['Tasks', 'TODOs', 'Notes', 'Settings']) {
       await tab(page, name).click()
       await fits(name)
+    }
+    await settingsSection(page, 'Appearance').click()
+    for (const size of ['large', 'largest']) {
+      await select(page, 'Interface text size').selectOption(size)
+      await tab(page, 'Chat').click()
+      for (const width of [320, 390, 768, 960]) {
+        await page.setViewportSize({ width, height: 800 })
+        assert.ok(await page.locator('.qz-header').evaluate(header => {
+          const boxes = [...header.querySelectorAll('.qz-brand, [role=tab], select')].map(node => node.getBoundingClientRect())
+          return boxes.every((box, i) => box.left >= 0 && box.right <= innerWidth &&
+            boxes.slice(i + 1).every(other => box.right <= other.left || other.right <= box.left ||
+              box.bottom <= other.top || other.bottom <= box.top))
+        }), `Header controls overlap at ${width}px with ${size} text`)
+      }
+      await tab(page, 'Settings').click()
     }
     console.log('PASS five tabs fit at 320px without horizontal overflow')
   })
@@ -1954,6 +2070,7 @@ try {
   await chatModelPickerRegression(browser)
   await chatSkillsRegression(browser)
   await chatSettingsRegression(browser)
+  await chatChoicesRegression(browser)
   await chatNarrowRegression(browser)
   if (process.env.QUARTIZO_SCREENSHOT_DIR) await chatScreenshots(browser, process.env.QUARTIZO_SCREENSHOT_DIR)
   assert.deepEqual(errors, [])

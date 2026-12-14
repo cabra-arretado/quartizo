@@ -40,7 +40,7 @@ export default function SkillPicker({ api, active, skills, attached, onOpen, onA
     { id: NONE, label: 'No skill', description: 'The agent uses one of your skills only when it clearly fits.', checked: !attached, held: false },
     ...list.map(s => ({
       id: skillId(s), label: s.name, checked: attached?.id === skillId(s), held: false,
-      description: `${s.description}${s.workspaceId === null ? '' : ' · This folder’s skill'}`,
+      description: `${s.description}${s.workspaceId === null ? '' : ' · This Workspace’s skill'}`,
     })),
   ]
   const checked = rows.findIndex(r => r.checked)

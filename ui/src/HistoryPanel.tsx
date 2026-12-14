@@ -183,7 +183,7 @@ export default function HistoryPanel({ api, workspaceId, path, currentContent, c
         onClick={onClose}><Icon name="close" /></button>
     </div>
     <ErrorLine failure={failure} />
-    {!enabled && <p className="qz-notice" role="note">Note history is off for this folder. Turn on Keep note history in Settings to keep versions.</p>}
+    {!enabled && <p className="qz-notice" role="note">Note history is off for this Workspace. Turn on Keep note history in Settings to keep versions.</p>}
     {versions === null && !failure && <p className="qz-muted" role="status">Loading versions…</p>}
     {versions !== null && entries.length === 0 && enabled && <p className="qz-muted">No versions kept yet. Quartizo keeps one each time this note changes.</p>}
     {entries.length > 0 && <ul className="qz-version-list" aria-label="Versions">

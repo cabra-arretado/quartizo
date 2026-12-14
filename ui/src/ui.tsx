@@ -17,6 +17,7 @@ const icons = {
   more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
   copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 4H6a2 2 0 0 0-2 2v10" /></>,
   search: <><circle cx="10.5" cy="10.5" r="5.5" /><path d="m15 15 5 5" /></>,
+  filter: <path d="M4 6h16M7 12h10M10 18h4" />,
   up: <path d="m6 14 6-6 6 6" />,
   down: <path d="m6 10 6 6 6-6" />,
   check: <path d="m5 12 4 4L19 6" />,
@@ -39,9 +40,9 @@ export function ConnectFolder({ children, onSettings }: { children: ReactNode; o
   return (
     <div className="qz-empty">
       <span className="qz-empty-icon"><Icon name="folder" /></span>
-      <h2>Connect a notes folder</h2>
+      <h2>Connect a Workspace</h2>
       <p>{children}</p>
-      <button type="button" className="qz-button" data-variant="primary" onClick={onSettings}>Connect a folder</button>
+      <button type="button" className="qz-button" data-variant="primary" onClick={onSettings}>Connect a Workspace</button>
     </div>
   )
 }
@@ -106,22 +107,37 @@ export function inDialog(target: EventTarget | null): boolean {
  * Inline confirmation. Takes focus when it opens, cancels on Escape, and gives focus
  * back to the control that opened it, so keyboard and screen-reader users land on it.
  */
-export function Dialog({ label, onCancel, className = 'qz-notice qz-stack', children }: {
+export function Dialog({ label, onCancel, className = 'qz-stack', children }: {
   label: string
   onCancel: () => void
   className?: string
   children: ReactNode
 }) {
-  const root = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLDialogElement>(null)
   const cancel = useRef(onCancel)
   cancel.current = onCancel
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    root.current?.focus()
-    return () => { if (opener?.isConnected) opener.focus() }
+    const node = root.current
+    // A real modal: the page behind is inert and the sheet sits above it, centered.
+    // Where showModal is missing (old engines, jsdom), it still opens in place.
+    if (node && !node.open) {
+      try { node.showModal() } catch { node.setAttribute('open', '') }
+    }
+    node?.focus()
+    return () => {
+      try { if (node?.open) node.close() } catch { /* already closed */ }
+      if (opener?.isConnected) opener.focus()
+    }
   }, [])
   return (
-    <div ref={root} role="alertdialog" aria-label={label} tabIndex={-1} className={className}
+    <dialog ref={root} role="alertdialog" aria-modal="true" aria-label={label} tabIndex={-1}
+      className={`qz-dialog ${className.replace(/\bqz-notice\b/g, '').trim()}`}
+      onCancel={event => {
+        // Escape and other close requests go through onCancel, so the caller's state decides.
+        event.preventDefault()
+        cancel.current()
+      }}
       onKeyDown={event => {
         if (event.key !== 'Escape') return
         event.preventDefault()
@@ -129,9 +145,28 @@ export function Dialog({ label, onCancel, className = 'qz-notice qz-stack', chil
         cancel.current()
       }}>
       {children}
-    </div>
+    </dialog>
   )
 }
+
+/**
+ * A loading placeholder. Short loads show nothing; after a moment, a few quiet bars in the shape of
+ * the content take the place of a line of text. Screen readers hear the label either way.
+ */
+export function Loading({ label, rows = 3 }: { label: string; rows?: number }) {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShown(true), LOADING_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
+  return <div className="qz-loading" role="status">
+    <span className="qz-visually-hidden">{label}</span>
+    {shown && <div className="qz-skeleton" aria-hidden="true">
+      {Array.from({ length: rows }, (_, index) => <span key={index} className="qz-skeleton-bar" />)}
+    </div>}
+  </div>
+}
+const LOADING_DELAY_MS = 300
 
 /** localStorage, or nothing where the browser refuses it. */
 export function storage(): Storage | undefined {

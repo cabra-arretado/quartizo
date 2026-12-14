@@ -5,7 +5,7 @@ import {
   type SkillLimits, type SkillList, type SkillSummary, SLUG_RE, slugify,
 } from './chatSkills'
 import { type ApiFailure, toFailure, type Workspace } from './companionApi'
-import { Dialog, ErrorLine, Icon } from './ui'
+import { Dialog, ErrorLine, Icon, Loading } from './ui'
 
 /** What the editor shows: a new skill (with where to save it) or an existing one. */
 type Editing =
@@ -97,7 +97,7 @@ export default function SkillsSettings({ api, workspaces }: { api: AppApi; works
         {!editing && <ErrorLine failure={failure} />}
       </section>
 
-      {!list && !loadFailure && <p className="qz-muted qz-loading" role="status">Loading skills…</p>}
+      {!list && !loadFailure && <Loading label="Loading skills…" />}
       {list && places.map(place => {
         const own = list.skills.filter(s => s.workspaceId === place.workspaceId)
         const problem = place.workspaceId === null ? undefined : list.problems.find(p => p.workspaceId === place.workspaceId)
@@ -105,7 +105,7 @@ export default function SkillsSettings({ api, workspaces }: { api: AppApi; works
         return <section key={place.workspaceId ?? 'personal'} className="qz-panel-surface qz-settings-panel qz-skills-place"
           aria-label={place.workspaceId === null ? 'Personal skills' : `Skills in ${place.label}`}>
           <div className="qz-settings-heading"><h3>{place.workspaceId === null ? 'Personal skills' : `In ${place.label}`}</h3></div>
-          {problem && <p className="qz-notice qz-error" role="alert">Quartizo couldn’t read this folder’s skills: {problem.error}</p>}
+          {problem && <p className="qz-notice qz-error" role="alert">Quartizo couldn’t read this Workspace’s skills: {problem.error}</p>}
           {!own.length && !problem && <p className="qz-muted">No personal skills yet. Use New skill to write one.</p>}
           {!!own.length && <ul className="qz-skills-list">
             {own.map(skill => {
@@ -119,7 +119,7 @@ export default function SkillsSettings({ api, workspaces }: { api: AppApi; works
                   <p className="qz-muted">{skill.description || 'No description'}</p>
                   {!!skill.triggers.length && <p className="qz-muted qz-skills-triggers">Trigger words: {skill.triggers.join(', ')}</p>}
                   {skill.problem && <p className="qz-notice" role="status">{skill.problem}</p>}
-                  {!!shadowed.length && <p className="qz-muted">Replaced in {shadowed.join(', ')} by that folder’s skill.</p>}
+                  {!!shadowed.length && <p className="qz-muted">Replaced in {shadowed.join(', ')} by that Workspace’s skill.</p>}
                 </div>
                 <div className="qz-settings-actions">
                   <label className="qz-settings-check">
@@ -195,10 +195,10 @@ function SkillEditor({ editing, places, limits, existing, busy, failure, onCance
         {isNew ? <label className="qz-field">Where
           <select className="qz-input" value={where ?? ''} onChange={e => setWhere(e.currentTarget.value ? Number(e.currentTarget.value) : null)}>
             {places.map(p => <option key={p.workspaceId ?? ''} value={p.workspaceId ?? ''}>
-              {p.workspaceId === null ? 'Personal: every folder' : `Only in ${p.label}`}
+              {p.workspaceId === null ? 'Personal: every Workspace' : `Only in ${p.label}`}
             </option>)}
           </select>
-        </label> : <p className="qz-muted">{where === null ? 'Personal skill, used in every folder.' : `Saved in ${place}.`}</p>}
+        </label> : <p className="qz-muted">{where === null ? 'Personal skill, used in every Workspace.' : `Saved in ${place}.`}</p>}
         <label className="qz-field">Name
           <input className="qz-input" value={name} maxLength={limits.name} required onChange={e => setName(e.currentTarget.value)}
             placeholder="Weekly review" />

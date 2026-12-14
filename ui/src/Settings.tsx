@@ -27,7 +27,7 @@ import { DEFAULT_FOLDER_APPEARANCE, folderEmoji, NOTE_WIDTHS, type Preferences }
 import { keepHistoryControl } from './settingsHistory'
 import SettingsColor from './SettingsColor'
 import SkillsSettings from './SkillsSettings'
-import { Dialog, ErrorLine, Icon } from './ui'
+import { Dialog, ErrorLine, Icon, Loading } from './ui'
 import type { PreferenceStatus } from './usePreferences'
 
 function useAction() {
@@ -54,9 +54,9 @@ const SECTIONS = {
   appearance: 'Appearance',
   notes: 'Notes',
   board: 'Board',
-  folders: 'Folders',
+  folders: 'Workspaces',
   skills: 'Skills',
-  agents: 'Bots & agents',
+  agents: 'Agents',
 } as const
 
 export type SettingsSection = keyof typeof SECTIONS
@@ -151,9 +151,10 @@ export default function Settings({
           aria-current={selectedSection === key ? 'true' : undefined}
           onClick={() => onSectionChange(key)}>{SECTIONS[key]}</button>)}
       </nav>
+      <div className="qz-settings-body">
       <ErrorLine failure={loadFailure} />
       <ErrorLine failure={writeBlocked} />
-      {!selectedSection && <p className="qz-muted qz-loading" role="status">Loading settings…</p>}
+      {!selectedSection && <Loading label="Loading settings…" />}
 
       {selectedSection === 'defaults' && <SettingsPanel title="Defaults">
         <div className="qz-settings-fields">
@@ -162,14 +163,14 @@ export default function Settings({
           <label className="qz-field">Default workspace
             <select className="qz-input" value={preferences.workspaceId && enabled.some(w => w.id === preferences.workspaceId)
               ? String(preferences.workspaceId) : ''} onChange={e => onWorkspaceChange(Number(e.currentTarget.value) || null)}>
-              <option value="">First connected folder</option>
+              <option value="">First connected Workspace</option>
               {enabled.map(w => <option key={w.id} value={w.id}>
                 {[preferences.folderAppearance[w.id]?.emoji, w.name].filter(Boolean).join(' ')}
               </option>)}
             </select>
           </label>
         </div>
-        <p className="qz-muted">Changing the workspace here or in the header remembers that folder for your next visit.</p>
+        <p className="qz-muted">Changing the Workspace here or in the header remembers it for your next visit.</p>
       </SettingsPanel>}
 
       {selectedSection === 'appearance' && <SettingsPanel title="Appearance">
@@ -179,8 +180,9 @@ export default function Settings({
           <div className="qz-stack">
             <label className="qz-settings-check"><input className="qz-settings-toggle" type="checkbox" role="switch" checked={preferences.highContrast}
               onChange={e => onPreferencesChange({ highContrast: e.currentTarget.checked })} />High contrast</label>
-            <label className="qz-settings-check"><input className="qz-settings-toggle" type="checkbox" role="switch" checked={preferences.largerInterfaceText}
-              onChange={e => onPreferencesChange({ largerInterfaceText: e.currentTarget.checked })} />Larger interface text</label>
+            <Choice label="Interface text size" value={preferences.interfaceText}
+              options={{ default: 'Default', large: 'Larger (125%)', largest: 'Largest (150%)' }}
+              onChange={interfaceText => onPreferencesChange({ interfaceText, largerInterfaceText: interfaceText !== 'default' })} />
             <Choice label="Motion" value={preferences.motion} options={{ system: 'Follow system', reduced: 'Reduce motion' }}
               onChange={motion => onPreferencesChange({ motion })} />
           </div>
@@ -196,9 +198,9 @@ export default function Settings({
         <SettingsPanel title="Board columns">
           {/* Same folder as the Workspace picker above and the Column order setting, not every folder at once. */}
           <p className="qz-muted">{boardFolder
-            ? <>Columns for <strong>{boardFolder.name}</strong>. Choose another folder with the Workspace picker. Use Save columns to apply your changes.</>
-            : 'Connect a folder to customize its board columns.'}</p>
-          {!enabled.length && <button className="qz-button" type="button" onClick={() => onSectionChange('folders')}>Manage folders</button>}
+            ? <>Columns for <strong>{boardFolder.name}</strong>. Choose another with the Workspace picker. Use Save columns to apply your changes.</>
+            : 'Connect a Workspace to customize its board columns.'}</p>
+          {!enabled.length && <button className="qz-button" type="button" onClick={() => onSectionChange('folders')}>Manage Workspaces</button>}
           {/* Folders already opened here stay mounted (hidden), so switching the picker keeps unsaved column edits. */}
           {enabled.filter(w => w === boardFolder || boardVisited.current.has(w.id)).map(w => <section key={w.id} aria-label={w.name}
             className="qz-settings-board-folder" hidden={w !== boardFolder}>
@@ -213,14 +215,14 @@ export default function Settings({
 
       {selectedSection === 'skills' && <SkillsSettings api={api} workspaces={enabled} />}
 
-      {selectedSection === 'agents' && <SettingsPanel title="Bots & agents">
+      {selectedSection === 'agents' && <SettingsPanel title="Agents">
         <BotSetup defaultFolder={(enabled.find(w => w.id === preferences.workspaceId) ?? enabled[0])?.name ?? null} />
       </SettingsPanel>}
 
       {selectedSection === 'folders' && <div className="qz-settings-grid" data-empty={workspaces?.length === 0 || undefined}>
         {workspaces?.length !== 0 && <section className="qz-settings-folders" aria-labelledby="qz-settings-folders">
-          <div className="qz-settings-heading"><h3 id="qz-settings-folders">Connected folders</h3></div>
-          {!workspaces && !loadFailure && <p className="qz-muted" role="status">Loading folders…</p>}
+          <div className="qz-settings-heading"><h3 id="qz-settings-folders">Connected Workspaces</h3></div>
+          {!workspaces && !loadFailure && <p className="qz-muted" role="status">Loading Workspaces…</p>}
           {workspaces?.map(w => (
             <WorkspaceItem key={w.id} api={api} workspace={w} writeBlocked={writeBlocked} missing={missing.has(w.id)} onChanged={changed}
               preferences={preferences} onPreferencesChange={onPreferencesChange} />
@@ -235,12 +237,13 @@ export default function Settings({
         }} />
         {workspaces?.length === 0 && <SettingsPanel title="Get started">
           <ol className="qz-onboarding">
-            <li>Add a folder that contains or will hold Markdown files.</li>
+            <li>Add a Workspace: a local folder that contains or will hold Markdown files.</li>
             <li>Open Notes and create your first note.</li>
             <li>Open Tasks and create a ticket or turn an existing note into one.</li>
           </ol>
         </SettingsPanel>}
       </div>}
+      </div>
     </div>
   )
 }
@@ -310,7 +313,7 @@ function AddFolder({ api, onAdded }: { api: AppApi; onAdded: (w: Workspace) => v
       if (absolute && !pathError && !busy) void add()
     }}>
     <div>
-      <h3 id="qz-settings-add">Add a folder</h3>
+      <h3 id="qz-settings-add">Add a Workspace</h3>
       <p className="qz-muted">Enter the path to a local folder. To use the same files in Kiro Notes, attach it there too.</p>
     </div>
     <div>
@@ -320,14 +323,14 @@ function AddFolder({ api, onAdded }: { api: AppApi; onAdded: (w: Workspace) => v
           onChange={e => { setPath(e.target.value); setValidation(null); setAdded('') }} />
       </label>
       <p className="qz-muted" id="qz-folder-path-check" role="status">
-        {pathError || (currentCheck ? 'Folder is ready to connect.' : added)}
+        {pathError || (currentCheck ? 'Ready to connect.' : added)}
       </p>
     </div>
     <label className="qz-field">
       <span>Name <span className="qz-muted">(optional)</span></span>
       <input className="qz-input" placeholder="e.g. Project notes" value={name} disabled={busy} onChange={e => setName(e.target.value)} />
     </label>
-    <button className="qz-button" data-variant="primary" type="submit" disabled={busy || !absolute || !!pathError}>Add folder</button>
+    <button className="qz-button" data-variant="primary" type="submit" disabled={busy || !absolute || !!pathError}>Add Workspace</button>
     <ErrorLine failure={failure} />
   </form>
 }
@@ -426,7 +429,7 @@ function WorkspaceItem(props: PreferenceControls & {
         </div>
       </div>
       {props.missing && <div role="note" className="qz-notice qz-error qz-settings-missing">
-        <strong>This folder is missing.</strong> {w.path} no longer exists on disk. Restore or reconnect it, or remove it here.
+        <strong>This Workspace’s folder is missing.</strong> {w.path} no longer exists on disk. Restore or reconnect it, or remove it here.
         {w.companion && ' Turn off “Use in Chat, Tasks, Notes, and TODOs” to hide it from the other views.'}
       </div>}
       <div className="qz-settings-folder-controls">
@@ -473,7 +476,7 @@ function WorkspaceItem(props: PreferenceControls & {
           <input className="qz-input" placeholder="Optional" value={appearance.emoji} maxLength={16}
             onChange={e => personalize({ emoji: folderEmoji(e.currentTarget.value) })} />
         </label>
-        <SettingsColor label="Folder color" value={appearance.color} onChange={color => personalize({ color })} />
+        <SettingsColor label="Workspace color" value={appearance.color} onChange={color => personalize({ color })} />
       </div>
       <AgentPrompt workspace={w} />
       <details className="qz-settings-disclosure">
@@ -483,17 +486,17 @@ function WorkspaceItem(props: PreferenceControls & {
             <p className="qz-muted">Rescan all notes if Tasks, Notes, or TODOs is missing recent changes.</p>
             <div><button className="qz-button" data-variant="quiet" type="button" disabled={busy}
               onClick={() => void run(() => requestRefresh(api, { workspaceId: w.id, manual: true, rebuild: true }))
-                .then(ok => ok && setMessage('Folder rescan requested.'))}>Rescan folder</button></div>
+                .then(ok => ok && setMessage('Rescan requested.'))}>Rescan</button></div>
           </div>}
           {!!w.oldTasks && <LegacyMigration api={api} workspace={w} writeBlocked={props.writeBlocked} onChanged={props.onChanged} />}
         </div>
       </details>
       {confirmRemove && (
-        <Dialog label="Remove folder" className="qz-notice qz-settings-notice" onCancel={() => setConfirmRemove(false)}>
+        <Dialog label="Remove Workspace" className="qz-notice qz-settings-notice" onCancel={() => setConfirmRemove(false)}>
           <p>
             Stop showing “{w.name}” in Quartizo? Your folder and files stay on disk.
             {!!w.oldTasks &&
-              ` Removing this folder also deletes its ${w.oldTasks} saved task(s) from the old Quartizo board.`}
+              ` Removing this Workspace also deletes its ${w.oldTasks} saved task(s) from the old Quartizo board.`}
           </p>
           <div className="qz-settings-actions">
             <button
@@ -640,9 +643,9 @@ function BotSetup({ defaultFolder }: { defaultFolder: string | null }) {
     <p>Quartizo installs the <strong>quartizo-notes</strong> agent. Use it from the <strong>Chat</strong> tab,{' '}
       <strong>Ask in Chat</strong> on Tasks and Notes, the KiroCrew Command Bar, or the chat agent picker.</p>
     <p className="qz-muted">{defaultFolder
-      ? <>When you don’t name a folder, it works in your default workspace, now <strong>{defaultFolder}</strong>. Change it under Defaults.</>
-      : 'Connect a folder under Folders so the agent has somewhere to work.'}{' '}
-      Add an <code>AGENTS.md</code> at a folder’s root to tell it how that vault works.</p>
+      ? <>When you don’t name a Workspace, it works in your default Workspace, now <strong>{defaultFolder}</strong>. Change it under Defaults.</>
+      : 'Connect a Workspace under Workspaces so the agent has somewhere to work.'}{' '}
+      Add an <code>AGENTS.md</code> at a Workspace’s root to tell it how that Workspace works.</p>
     <h4>Keep it as a Bot</h4>
     <p className="qz-muted">A Bot built on this agent has its own chat, memory and name, and stays current when Quartizo updates.
       In KiroCrew, open <strong>Customize → Bots</strong> and choose <strong>New Bot</strong>. Once it’s created, click
@@ -671,7 +674,7 @@ function AgentPrompt({ workspace }: { workspace: Workspace }) {
       setMessage('Copy the selected text to use the prompt.')
     }
   }
-  if (!workspace.companion) return <p className="qz-muted">Turn on “Use in Chat, Tasks, Notes, and TODOs” to ask a Bot about this folder’s notes and tickets.</p>
+  if (!workspace.companion) return <p className="qz-muted">Turn on “Use in Chat, Tasks, Notes, and TODOs” to ask a Bot about this Workspace’s notes and tickets.</p>
   // Copy sits on the card; the full text stays folded until asked for.
   return <div className="qz-stack">
     <div className="qz-settings-actions">
@@ -681,7 +684,7 @@ function AgentPrompt({ workspace }: { workspace: Workspace }) {
     <details ref={disclosure} className="qz-settings-disclosure">
       <summary>Agent instructions</summary>
       <div className="qz-stack">
-        <p className="qz-muted">Paste the prompt into another tool or chat, then add your request. Or pick a Bot in the KiroCrew chat composer. The agent needs access to this folder.</p>
+        <p className="qz-muted">Paste the prompt into another tool or chat, then add your request. Or pick a Bot in the KiroCrew chat composer. The agent needs access to this Workspace’s folder.</p>
         <textarea ref={field} className="qz-input qz-mono qz-agent-prompt" aria-label="Agent prompt" value={prompt} rows={8} readOnly />
       </div>
     </details>

@@ -167,9 +167,8 @@ while deleting the data directory also loses registrations and audit state.
   changes the mode of the Conversation the picker is drawn in. It can't turn
   YOLO on; KiroCrew refuses that from any app.
 
-The picker needs the KiroCrew release that ships kirodotdev/KiroCrew#48821
-(expected 0.16.0), the first whose embedded chat takes it in the composer row. On older KiroCrew the Chat tab
-works as before, without the picker, but the grant is still requested.
+When KiroCrew supports embedded composer controls, Quartizo puts the pickers
+in the composer row. Older hosts show them above the message box instead.
 
 `backend.signedPrincipal: true` makes the gateway send a signed claim naming
 the caller, and the backend refuses requests without one. Nothing else is
@@ -190,17 +189,21 @@ See the [threat model](docs/threat-model.md) for what the chat grants share.
 
 ## Using it
 
-1. In **Settings → Folders**, add the absolute path of a local Markdown folder.
-   Use the **Workspace** selector in the header to switch folders. Open
+1. In **Settings → Workspaces**, add the absolute path of a local Markdown
+   folder; Quartizo calls a connected folder a **Workspace**. Use the
+   **Workspace** selector in the header to switch. Open
    **Notes** to browse its subfolders, search by title or path, edit Markdown,
    or create a file at a path such as `Projects/launch.md`. If you also use
    native Kiro Notes, attach the same folder there separately.
 
    Existing notes open in **Rendered** view by default (change it in
-   **Settings → Notes**). Click a block to edit it in place, or choose **Raw**
-   to edit the whole file; that choice lasts until you reopen Quartizo. Edits
-   save when you leave the editor. Checking or unchecking a task saves
-   immediately. **Delete…** removes a note after you confirm, and **Undo**
+   **Settings → Notes**). Double-click a block (or use its pencil) to edit it
+   in place, or choose **Raw** to edit the whole file; that choice lasts until
+   you reopen Quartizo. Edits save by themselves shortly after you stop typing,
+   and **Done** saves and closes the editor. Checking or unchecking a task
+   saves immediately. Pin, Full width, Find in note, History, Rename or move,
+   Reload and **Delete…** are in the note's **⋯** menu. **Delete…** removes a
+   note after you confirm, and **Undo**
    brings it back while note history is on.
    Use **Settings → Notes** to set reading width, text size, line spacing,
    editor size, and heading styles. Pin notes to keep them at the top of the
@@ -234,16 +237,17 @@ See the [threat model](docs/threat-model.md) for what the chat grants share.
    The [phase 1 format contract](docs/markdown-tickets-phase1.md) describes
    the original format and rank rules.
 3. **Tasks** groups tickets by status and defaults to manual rank order.
-   Use **View** to change card density, choose visible fields, hide empty
+   Use **⋯ → View options** to change card density, choose visible fields, hide empty
    columns, or sort a column alphabetically.
    Tickets without a configured status go to **Needs a column**. Diagnostic
    badges explain metadata problems such as invalid YAML or duplicate ticket
    IDs. Two notes with the same `id` are shown separately. Arrow keys move
-   between cards.
-   **New ticket** creates a Markdown note; **Use existing note** previews a
-   note before adding ticket properties. Change the status selector, drag a
-   card into a column or before another card, or choose **Move up** or
-   **Move down** from the card’s actions. **Remove ticket…** in the same
+   between cards once one has keyboard focus.
+   **New ticket** creates a Markdown note; **⋯ → Use existing note** previews a
+   note before adding ticket properties. Drag a card into a column or before
+   another card, or open the card’s actions to move it to another column or
+   choose **Move up** or **Move down**. A card with no column shows a column
+   selector. **Remove ticket…** in the same
    menu removes ticket properties and keeps the note and TODOs.
    Open the card in **Notes** to edit its title and body.
 4. **TODOs** lists exactly the checkboxes Kiro Notes shows, grouped by note,
@@ -256,12 +260,13 @@ See the [threat model](docs/threat-model.md) for what the chat grants share.
    while an indented line is one. Each ticket card and checklist shows the
    Markdown path below the note title.
    Check or uncheck an item here to update that exact source marker.
-   Quartizo remembers the selected folder scope and completion state. Use
-   **Saved filters** to keep a named combination of scope, state, and search.
+   **Filter** next to the search box holds **Search in** (all Workspaces or
+   this one) and **Show**; Quartizo remembers both. Use **Saved filters** to keep a named combination of scope, state, and search.
 5. The backend batches filesystem changes and updates the affected notes.
    Periodic reconciliation reads and hashes each note to catch missed changes.
-   **Refresh** runs reconciliation immediately. **Rescan folder**, under
-   **Settings → Folders → Advanced**, also re-parses every note. An incomplete scan or an unreadable note preserves last-known
+   Tasks and TODOs refresh by themselves; **Try again** appears only after a
+   failed load. **Rescan**, under **Settings → Workspaces → Advanced**, runs
+   reconciliation now and re-parses every note. An incomplete scan or an unreadable note preserves last-known
    state and shows a warning.
 6. Turning off **Use in Chat, Tasks, Notes, and TODOs** drops the folder's index. **Remove**
    forgets the folder. Nothing on disk changes either way. A folder that still
@@ -300,9 +305,11 @@ The **model** button in the composer row picks the model this Conversation runs
 on. **Auto**, the default, lets KiroCrew choose. Any other model in the list
 applies to this Conversation only, from the next reply on, and stays until you
 change it. The list is KiroCrew's, with each model's credit cost when KiroCrew
-reports one. You can't switch while the agent is replying. The model picker
-works on KiroCrew 0.13.1 but, like the approval picker, appears only on the
-KiroCrew release that ships kirodotdev/KiroCrew#48821.
+reports one. You can't switch while the agent is replying.
+
+You can choose a model and approval mode before the first message. If either
+setting fails, Quartizo keeps your draft and tells you which setting failed.
+Change the selection or retry to send the message.
 
 **Ask in Chat** in the Notes header and the Tasks **More actions** menu opens
 the Chat tab for that Workspace and sends nothing. From Notes it adds the open
@@ -423,7 +430,8 @@ choose to keep their latest contents when resuming. An identity collision must
 be repaired before proceeding. Edits to the workspace remain paused until the
 conversion is verified. The backup location is shown after completion.
 
-If repeated insertions exhaust the 128-bit ordering gap, **Rebalance…** updates
+If repeated insertions exhaust the 128-bit ordering gap, **Repair column…**
+(under **Repair card order** in Tasks) updates
 one column with progress saved under `ticket-maintenance/`. Resume it after an
 interruption; an external edit stops it. The confirmation can explicitly keep
 the latest note contents and continue changing only ordering. This is a series

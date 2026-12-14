@@ -39,6 +39,26 @@ describe('deliver', () => {
     expect(new Set(t.saved.map(c => c.key)).size).toBe(1)
   })
 
+  it('applies the start screen choices once, after creating the Conversation and before sending', async () => {
+    const t = setup()
+    const prepared: string[] = []
+    await t.run(undefined, { prepare: async key => { prepared.push(key); t.calls.push('prepare') } })
+    expect(t.calls).toEqual(['create', 'prepare', 'check', 'context', 'send'])
+    expect(prepared).toEqual([t.saved[0].key])
+    t.calls.length = 0
+    await t.run(t.saved[1], { prepare: async () => { t.calls.push('prepare') } })
+    expect(t.calls).not.toContain('prepare')
+  })
+
+  it('stops before sending and retries settings on the same empty conversation', async () => {
+    const t = setup()
+    await expect(t.run(undefined, { prepare: async () => { throw new Error('refused') } }))
+      .rejects.toMatchObject({ step: 'prepare' })
+    expect(t.calls).toEqual(['create'])
+    await t.run(t.saved[0], { prepare: async () => { t.calls.push('prepare') } })
+    expect(t.calls).toEqual(['create', 'prepare', 'check', 'context', 'send'])
+  })
+
   it('reuses the saved conversation when the first send failed', async () => {
     const t = setup({ send: http(500) })
     await expect(t.run(undefined)).rejects.toBeInstanceOf(DeliveryError)

@@ -24,7 +24,7 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ]
 
-const textSize = { small: '14px', medium: '16px', large: '19px' }
+const textSize = { small: '.875rem', medium: '1rem', large: '1.1875rem' }
 const lineHeight = { compact: 1.45, normal: 1.65, relaxed: 1.9 }
 
 const returnLabel = { chat: 'Back to Chat', tasks: 'Back to board', todos: 'Back to TODOs' }
@@ -39,7 +39,13 @@ export default function Quartizo() {
   const api = useAppApi()
   const { preferences, status, ready, update } = usePreferences(api)
   const [activeTab, setActiveTab] = useState<Tab | null>(null)
-  const [section, setSection] = useState<SettingsSection | null>(null)
+  const [chosenSection, setChosenSection] = useState<SettingsSection | null>(null)
+  // Settings reopens where it was last left, also after a reload.
+  const section = chosenSection ?? preferences.settingsSection
+  const setSection = (next: SettingsSection) => {
+    setChosenSection(next)
+    if (next !== preferences.settingsSection) update({ settingsSection: next })
+  }
   const [noteRequest, setNoteRequest] = useState<NoteLocation | null>(null)
   const [returnLocation, setReturnLocation] = useState<ReturnLocation | null>(null)
   const [workspaces, setWorkspaces] = useState<Workspace[] | null>(null)
@@ -164,7 +170,7 @@ export default function Quartizo() {
   return (
     <div className="qz-app" data-note-heading-lines={appearance.headingLines} style={appStyle}
       data-contrast={preferences.highContrast ? 'high' : undefined} data-motion={preferences.motion}
-      data-interface-text={preferences.largerInterfaceText ? 'large' : undefined}
+      data-interface-text={preferences.interfaceText === 'default' ? undefined : preferences.interfaceText}
       data-accent={preferences.accent !== 'theme' ? 'custom' : undefined}>
       <style>{styles}</style>
       <style>{chatStyles}</style>
@@ -188,14 +194,14 @@ export default function Quartizo() {
         </div>
         {/* Hidden, not removed, so the header (and the tabs under it on phones) keeps its height. */}
         <div className="qz-workspace-slot">
-        {!showWorkspace && tab === 'todos' && <span className="qz-muted qz-workspace-note">Showing all folders</span>}
+        {!showWorkspace && tab === 'todos' && <span className="qz-muted qz-workspace-note">Showing all Workspaces</span>}
         <label className="qz-workspace qz-inline-field" data-hidden={showWorkspace ? undefined : ''}>
           {folder?.color && folder.color !== 'theme' && <span aria-hidden="true" className="qz-folder-dot"
             style={{ backgroundColor: headingColorCss(folder.color) }} />}
-          <span>Workspace</span>
+          <span className="qz-workspace-label">Workspace</span>
           <select className="qz-input" value={workspaceId ?? ''} disabled={!enabled.length || !ready} title={workspace?.name}
             onChange={e => changeWorkspace(Number(e.currentTarget.value))}>
-            {!workspace && <option value="">{workspaces === null ? 'Loading folders…' : 'No folders connected'}</option>}
+            {!workspace && <option value="">{workspaces === null ? 'Loading Workspaces…' : 'No Workspace connected'}</option>}
             {enabled.map(w => {
               const emoji = preferences.folderAppearance[w.id]?.emoji
               return <option key={w.id} value={w.id}>{emoji ? `${emoji} ${w.name}` : w.name}</option>

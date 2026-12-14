@@ -1,7 +1,7 @@
 import type { AppApi } from '@kirocrew/app-sdk'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  AUTO, describeModelFailure, type ModelList, modelChoices, modelLabel, readModels, readModelState, writeModel,
+  AUTO, describeModelFailure, type ModelList, modelChoices, modelLabel, type ModelState, readModels, readModelState, writeModel,
 } from './chatModel'
 import ComposerMenu, { type PickResult } from './ComposerMenu'
 import { Icon } from './ui'
@@ -12,9 +12,14 @@ import { useGuardedState } from './useGuardedState'
  * picker. Auto leaves the choice to KiroCrew; any other row pins that model for this Conversation
  * only. KiroCrew refuses a switch while a reply runs, so the choices are held until it ends.
  */
-export default function ModelPicker({ api, slot, active, running, onPicked }: {
+export default function ModelPicker({ api, slot, active, running, onPicked, pending, onPending }: {
   api: AppApi
-  slot: string
+  /** The Conversation, or null before one exists: the pick is then held in `pending` and applied
+   *  by the caller once the first message creates the Conversation. */
+  slot: string | null
+  /** The held pin before a Conversation exists (`''` is Auto). */
+  pending?: string
+  onPending?: (pin: string) => void
   /** This pane is the one on screen and the page is visible. */
   active: boolean
   /** The Conversation's last polled running state. Each change re-reads the model. */
@@ -22,8 +27,10 @@ export default function ModelPicker({ api, slot, active, running, onPicked }: {
   /** Gives focus back to the composer after a pick, so Enter sends instead of reopening the menu. */
   onPicked?: () => void
 }) {
-  const read = useCallback(() => readModelState(api, slot), [api, slot])
-  const { state, refresh, save } = useGuardedState(read)
+  const read = useCallback(() => slot ? readModelState(api, slot) : Promise.resolve(heldModel(pending)), [api, slot, pending])
+  const guarded = useGuardedState(read)
+  const { refresh, save } = guarded
+  const state = slot ? guarded.state : heldModel(pending)
   const [list, setList] = useState<ModelList | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -38,13 +45,14 @@ export default function ModelPicker({ api, slot, active, running, onPicked }: {
 
   // Read when the pane comes on screen and whenever a turn starts or ends (KiroCrew can fall back to
   // another model during a reply); a hidden pane reads nothing.
-  useEffect(() => { if (active) void refresh() }, [active, running, refresh])
+  useEffect(() => { if (active && slot) void refresh() }, [active, running, refresh, slot])
 
   const { rows, tabStop } = modelChoices(state, list, running)
 
   const pick = async (id: string): Promise<PickResult> => {
     const pin = id === AUTO ? '' : id
     if (state && pin === state.pin) return 'picked'
+    if (!slot) { onPending?.(pin); return 'picked' }
     setBusy(true)
     setError('')
     try {
@@ -72,7 +80,7 @@ export default function ModelPicker({ api, slot, active, running, onPicked }: {
       rows={rows}
       tabStop={tabStop}
       // Re-read on open: the list can change (sign-in, plan) and so can the model, from KiroCrew.
-      onOpenChange={open => { setError(''); if (open) { void refresh(); void refreshList() } }}
+      onOpenChange={open => { setError(''); if (open) { if (slot) void refresh(); void refreshList() } }}
       onPick={pick} onPicked={onPicked}
       notes={<>
         {running === true && <p className="qz-picker-note">You can switch models when the agent finishes this reply.</p>}
@@ -86,4 +94,9 @@ export default function ModelPicker({ api, slot, active, running, onPicked }: {
         {!state && <p className="qz-picker-note">Quartizo couldn’t read this Conversation’s model.</p>}
       </>} />
   )
+}
+
+/** The choice held on the start screen, shown as if it were a Conversation's. */
+function heldModel(pin: string | undefined): ModelState {
+  return { pin: pin ?? '', served: '', withheld: null }
 }

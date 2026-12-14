@@ -2,7 +2,7 @@ import { type AppApi, useNavigate } from '@kirocrew/app-sdk'
 import { useCallback, useEffect, useState } from 'react'
 import {
   APPROVAL_MODES, type ApprovalMode, approvalChoices, describeModeFailure, readApproval, type SettableMode,
-  shownMode, writeMode, YOLO_SETTINGS_PATH,
+  readStatusFlags, shownMode, writeMode, YOLO_SETTINGS_PATH,
 } from './approvalMode'
 import ComposerMenu, { type PickResult } from './ComposerMenu'
 import { Icon, type IconName } from './ui'
@@ -19,9 +19,13 @@ const RUNNING_REFRESH_MS = 5000
  * KiroCrew's app-wide switch, which an app may not turn on, so choosing it opens KiroCrew's
  * approval settings, and while it is on the per-Conversation choices are held.
  */
-export default function ApprovalPicker({ api, slot, active, running, unsavedNotes, onPicked }: {
+export default function ApprovalPicker({ api, slot, active, running, unsavedNotes, onPicked, pending, onPending }: {
   api: AppApi
-  slot: string
+  /** The Conversation, or null before one exists: the pick is then held in `pending` and applied
+   *  by the caller once the first message creates the Conversation. */
+  slot: string | null
+  pending?: SettableMode
+  onPending?: (mode: SettableMode) => void
   /** This pane is the one on screen and the page is visible. */
   active: boolean
   /** The Conversation's last polled running state. Each change re-reads the mode, and so does a
@@ -34,9 +38,13 @@ export default function ApprovalPicker({ api, slot, active, running, unsavedNote
   onPicked?: () => void
 }) {
   const navigate = useNavigate()
-  const read = useCallback(() => readApproval(api, slot), [api, slot])
+  const read = useCallback(() => slot ? readApproval(api, slot)
+    : readStatusFlags(api).then(flags => ({ ...flags, slot: 'normal' as SettableMode })), [api, slot])
   // A failed read leaves the trigger reading "Approval mode" rather than guessing Normal.
-  const { state, refresh, save } = useGuardedState(read)
+  const guarded = useGuardedState(read)
+  const { refresh, save } = guarded
+  // Before a Conversation exists, the app-wide flags are read and the held mode is shown.
+  const state = !slot && guarded.state ? { ...guarded.state, slot: pending ?? 'normal' } : guarded.state
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -44,7 +52,7 @@ export default function ApprovalPicker({ api, slot, active, running, unsavedNote
   useEffect(() => { if (active) void refresh() }, [active, running, refresh])
   // While a turn runs, keep reading: a Trust on the embed's approval card changes the mode mid-turn.
   useEffect(() => {
-    if (!active || running !== true) return
+    if (!active || running !== true || !slot) return
     const timer = window.setInterval(() => { void refresh() }, RUNNING_REFRESH_MS)
     return () => window.clearInterval(timer)
   }, [active, running, refresh])
@@ -60,6 +68,7 @@ export default function ApprovalPicker({ api, slot, active, running, unsavedNote
       navigate(YOLO_SETTINGS_PATH)
       return 'close'
     }
+    if (!slot) { onPending?.(next as SettableMode); return 'picked' }
     setBusy(true)
     setError('')
     try {
