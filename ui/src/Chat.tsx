@@ -104,8 +104,8 @@ function ConversationPane({
   const [skill, setSkill] = useState<AttachedSkill | null>(null)
   const [skills, setSkills] = useState<SkillSummary[] | null>(null)
   // The model and approval mode chosen on the start screen, applied when the first message creates the Conversation.
-  const [heldModel, setHeldModel] = useState('')
-  const [heldMode, setHeldMode] = useState<SettableMode>('normal')
+  const [heldModel, setHeldModel] = useState<string>()
+  const [heldMode, setHeldMode] = useState<SettableMode>()
   const held = useRef({ model: heldModel, mode: heldMode })
   held.current = { model: heldModel, mode: heldMode }
   // Whether this KiroCrew draws the composer row (null until known). Older hosts ignore composerControls,
@@ -276,17 +276,21 @@ function ConversationPane({
         workspace: { ...target, skills: usable ?? undefined }, stored: conversation, message, meta,
         note: path === undefined ? undefined : absoluteNotePath(target.path, path),
         skill: picked ?? undefined,
-        prepare: async key => {
+        prepare: expected ? undefined : async key => {
           const { model, mode } = held.current
-          if (!model && mode === 'normal') return
-          try {
-            if (model) await writeModel(api, key, model)
-            if (mode !== 'normal') await writeMode(api, key, mode)
-          } catch {
-            setNotice('Quartizo couldn’t apply the model or approval mode you chose. Choose it again below the message box.')
+          // An explicit Auto or Normal can undo a successful write from a previous attempt.
+          const [modelResult, modeResult] = await Promise.allSettled([
+            model === undefined ? undefined : writeModel(api, key, model),
+            mode === undefined ? undefined : writeMode(api, key, mode),
+          ])
+          const refused = []
+          if (modelResult.status === 'rejected') refused.push('model')
+          if (modeResult.status === 'rejected') refused.push('approval mode')
+          if (refused.length) {
+            throw new Error(`Message not sent. Couldn’t apply the ${refused.join(' and ')}. Change your selection or retry.`)
           }
-          setHeldModel('')
-          setHeldMode('normal')
+          setHeldModel(undefined)
+          setHeldMode(undefined)
         },
         openTurn: usesTurns
           ? key => openTurn(api, target.id, key, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }).then(result => result.turnId)
@@ -527,7 +531,7 @@ function ConversationPane({
           onChange={event => setDraft(event.target.value)} onKeyDown={onBoxKey} />
         <div className="qz-actions">
           {skillPicker(() => box.current?.focus())}
-          {pickers(null, () => box.current?.focus())}
+          {pickers(heldModel === undefined && heldMode === undefined ? key : null, () => box.current?.focus())}
           <span id={`qz-chat-keys-${workspace.id}`} className="qz-muted qz-note-message qz-chat-keys">Enter sends · Shift+Enter adds a line</span>
           <span className="qz-muted qz-note-message" role="status">{sending ? 'Sending…' : ''}</span>
           <button type="submit" className="qz-button" data-variant="primary" disabled={sending || !draft.trim()}>Send</button>

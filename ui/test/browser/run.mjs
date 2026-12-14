@@ -61,8 +61,9 @@ async function startFixture(hostVersion = '0.13.1', flags = []) {
 const moveButtons = (page, name) => page.getByRole('button', { name: new RegExp(`^Move ${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} to (?!column$)`), includeHidden: true })
 
 async function ready(page, name = 'First') {
-  await eventually(async () => await select(page, `Move ${name} to column`).isEnabled().catch(() => false)
-    || await moveButtons(page, name).first().isEnabled().catch(() => false), `Ticket ${name} did not become editable`)
+  const controls = select(page, `Move ${name} to column`).or(moveButtons(page, name))
+  await eventually(async () => await controls.count() > 0 && await controls.first().isEnabled().catch(() => false),
+    `Ticket ${name} did not become editable`)
 }
 
 /** Opens a card's ⋯ menu and moves it to the column with this label. */
@@ -143,6 +144,11 @@ async function draftAndRequestRegression(page, fixture) {
 
 async function selfDropRegression(page, fixture) {
   await ready(page)
+  const icon = button(page, 'Open note: First').locator('svg')
+  assert.ok(await icon.evaluate(node => {
+    const box = node.getBoundingClientRect()
+    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('button') === node.closest('button')
+  }), 'The actions menu covers the open-note icon')
   const before = readFileSync(path.join(fixture.vault, 'second.md'))
   let moves = 0
   const countMove = request => { if (request.url().endsWith('/tickets/move')) moves++ }
@@ -409,6 +415,21 @@ async function notesRegression(page, fixture) {
     await eventually(() => readFileSync(notePath, 'utf8') === saved, 'Clicking away from Raw did not save the note')
     await tab(page, 'Notes').click()
     assert.equal(await editor.inputValue(), saved)
+    for (const choice of ['Replace draft', 'Keep draft']) {
+      await editor.fill(saved + 'Pending edit')
+      await noteAction(page, 'Reload from disk')
+      await button(page, choice).waitFor()
+      await delay(1000)
+      assert.equal(readFileSync(notePath, 'utf8'), saved, 'Autosave ran during reload confirmation')
+      await button(page, choice).click()
+      if (choice === 'Replace draft') {
+        await eventually(async () => await editor.inputValue() === saved && await editor.isEditable(), 'Reload did not restore disk text')
+      } else {
+        await eventually(() => readFileSync(notePath, 'utf8') === saved + 'Pending edit', 'Keeping the draft did not resume autosave')
+        await editor.fill(saved)
+        await eventually(() => readFileSync(notePath, 'utf8') === saved, 'Autosave did not resume')
+      }
+    }
     await noteView(page, 'Rendered').click()
     await page.getByRole('heading', { name: 'Notes regression', exact: true }).waitFor()
     assert.equal(await page.locator('img').count(), 0, 'Preview rendered a remote image')
@@ -627,7 +648,7 @@ async function notesFeaturesRegression(page, fixture) {
   await page.keyboard.press('Enter')
   await notesList.waitFor({ state: 'hidden' })
   assert.equal(await editor.inputValue(), `${source}\n[[Project proposal]]`)
-  await page.keyboard.press('Control+z')
+  await page.keyboard.press('ControlOrMeta+z')
   await eventually(async () => (await editor.inputValue()) === `${source}\n[[pro`, 'Undo did not restore the typed text')
   await editor.fill(`${source}\n[[Project proposal]]`)
   await page.keyboard.press('Control+End')
@@ -1083,7 +1104,7 @@ class ChatMock {
       return json(200, { ok: true, queued: 1 })
     }
     // Like the real endpoint, a send to a missing slot recreates it.
-    const target = slot ?? { messages: [], running: false, stopping: false, pending_approval: false }
+    const target = this.slots.get(body.slot) ?? { messages: [], running: false, stopping: false, pending_approval: false }
     this.slots.set(body.slot, target)
     target.messages.push({ role: 'user', content: body.message })
     if (this.runAfterSend) target.running = true
@@ -1899,6 +1920,38 @@ async function chatSettingsRegression(browser) {
   })
 }
 
+async function chatChoicesRegression(browser) {
+  for (const rejected of ['model', 'approval mode']) {
+    await withChat(browser, {}, async ({ page, mock }) => {
+      const choose = async (name, value) => {
+        await button(page, name).click()
+        await page.getByRole('menuitemradio', { name: value, exact: true }).click()
+      }
+      await choose('Model: Auto', 'deep-2')
+      await choose('Approval mode: Normal', 'Reads')
+      if (rejected === 'model') mock.modelFailure = { status: 400, body: { error: 'unavailable' } }
+      else mock.modeFailure = { status: 403, code: 'session_approval_not_granted' }
+      await startBox(page).fill('Review my notes')
+      await button(page, 'Send').click()
+      await page.getByRole('alert').filter({ hasText: `apply the ${rejected}` }).waitFor()
+      assert.equal(mock.modelCalls.length, 1)
+      assert.equal(mock.modeCalls.length, 1)
+      assert.equal(mock.of('send').length, 0)
+      assert.equal(await startBox(page).inputValue(), 'Review my notes')
+      mock.modelFailure = mock.modeFailure = null
+      if (rejected === 'model') await choose('Approval mode: Reads', 'Normal')
+      else await choose('Model: deep-2', 'Auto')
+      await button(page, 'Retry').click()
+      await embed(page).waitFor()
+      assert.equal(mock.keys.length, 1)
+      assert.equal(mock.of('send').length, 1)
+      assert.equal(mock.slot(mock.keys[0]).model, rejected === 'model' ? 'deep-2' : '')
+      assert.equal(mock.slot(mock.keys[0]).trust_reads, rejected !== 'model')
+    })
+  }
+  console.log('PASS rejected first-message settings keep the draft and retry on the same Conversation')
+}
+
 async function chatNarrowRegression(browser) {
   await withChat(browser, { viewport: { width: 320, height: 700 } }, async ({ page, mock }) => {
     const fits = async label => {
@@ -1914,6 +1967,8 @@ async function chatNarrowRegression(browser) {
       for (const item of result.tabs) assert.ok(item.left >= 0 && item.right <= 320, `${label}: ${item.name} is cut off`)
     }
     await startHeading(page).waitFor()
+    // Exercise a long path even on runners with short temporary directory names.
+    await page.locator('.qz-chat-workspace-path').evaluate(node => { node.textContent = '/workspace'.repeat(15) })
     await fits('start screen')
     await startBox(page).fill('Hello')
     await button(page, 'Send').click()
@@ -1923,6 +1978,21 @@ async function chatNarrowRegression(browser) {
     for (const name of ['Tasks', 'TODOs', 'Notes', 'Settings']) {
       await tab(page, name).click()
       await fits(name)
+    }
+    await settingsSection(page, 'Appearance').click()
+    for (const size of ['large', 'largest']) {
+      await select(page, 'Interface text size').selectOption(size)
+      await tab(page, 'Chat').click()
+      for (const width of [320, 390, 768, 960]) {
+        await page.setViewportSize({ width, height: 800 })
+        assert.ok(await page.locator('.qz-header').evaluate(header => {
+          const boxes = [...header.querySelectorAll('.qz-brand, [role=tab], select')].map(node => node.getBoundingClientRect())
+          return boxes.every((box, i) => box.left >= 0 && box.right <= innerWidth &&
+            boxes.slice(i + 1).every(other => box.right <= other.left || other.right <= box.left ||
+              box.bottom <= other.top || other.bottom <= box.top))
+        }), `Header controls overlap at ${width}px with ${size} text`)
+      }
+      await tab(page, 'Settings').click()
     }
     console.log('PASS five tabs fit at 320px without horizontal overflow')
   })
@@ -1996,6 +2066,7 @@ try {
   await chatModelPickerRegression(browser)
   await chatSkillsRegression(browser)
   await chatSettingsRegression(browser)
+  await chatChoicesRegression(browser)
   await chatNarrowRegression(browser)
   if (process.env.QUARTIZO_SCREENSHOT_DIR) await chatScreenshots(browser, process.env.QUARTIZO_SCREENSHOT_DIR)
   assert.deepEqual(errors, [])

@@ -167,9 +167,8 @@ while deleting the data directory also loses registrations and audit state.
   changes the mode of the Conversation the picker is drawn in. It can't turn
   YOLO on; KiroCrew refuses that from any app.
 
-The picker needs the KiroCrew release that ships kirodotdev/KiroCrew#48821
-(expected 0.16.0), the first whose embedded chat takes it in the composer row. On older KiroCrew the Chat tab
-works as before, without the picker, but the grant is still requested.
+When KiroCrew supports embedded composer controls, Quartizo puts the pickers
+in the composer row. Older hosts show them above the message box instead.
 
 `backend.signedPrincipal: true` makes the gateway send a signed claim naming
 the caller, and the backend refuses requests without one. Nothing else is
@@ -306,9 +305,11 @@ The **model** button in the composer row picks the model this Conversation runs
 on. **Auto**, the default, lets KiroCrew choose. Any other model in the list
 applies to this Conversation only, from the next reply on, and stays until you
 change it. The list is KiroCrew's, with each model's credit cost when KiroCrew
-reports one. You can't switch while the agent is replying. The model picker
-works on KiroCrew 0.13.1 but, like the approval picker, appears only on the
-KiroCrew release that ships kirodotdev/KiroCrew#48821.
+reports one. You can't switch while the agent is replying.
+
+You can choose a model and approval mode before the first message. If either
+setting fails, Quartizo keeps your draft and tells you which setting failed.
+Change the selection or retry to send the message.
 
 **Ask in Chat** in the Notes header and the Tasks **More actions** menu opens
 the Chat tab for that Workspace and sends nothing. From Notes it adds the open

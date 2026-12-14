@@ -522,9 +522,9 @@
   .qz-board { grid-auto-columns: clamp(170px, 65cqi, 244px); }
 }
 
-/* Narrow panes: the brand keeps its mark, the picker drops its visible label, and the tabs stay on one row. */
+/* Narrow panes keep the brand mark and drop the visible workspace label. */
 @container qz-app (max-width: 820px) {
-  .qz-header { flex-wrap: nowrap; gap: var(--qz-space-3); }
+  .qz-header { gap: var(--qz-space-3); }
   .qz-brand h1, .qz-workspace-label {
     position: absolute;
     width: 1px;
@@ -534,12 +534,19 @@
     white-space: nowrap;
   }
   .qz-tabs { flex: 1 1 auto; justify-content: center; }
-  .qz-workspace .qz-input { width: min(200px, 30cqi); }
+  .qz-header .qz-workspace .qz-input { width: min(200px, 30cqi); max-width: 100%; }
+}
+
+/* Give enlarged labels a separate row before they crowd the workspace picker. */
+@container qz-app (max-width: 1200px) {
+  .qz-app[data-interface-text] .qz-header { display: flex; }
+  .qz-app[data-interface-text] .qz-tabs { width: 100%; order: 1; flex-wrap: wrap; justify-content: center; }
+  .qz-app[data-interface-text] .qz-tabs button { padding-inline: var(--qz-space-1); }
 }
 
 @container qz-app (max-width: 520px) {
   .qz-header { flex-wrap: wrap; gap: var(--qz-space-3); padding-bottom: var(--qz-space-3); }
-  .qz-workspace .qz-input { width: auto; }
+  .qz-header .qz-workspace .qz-input { width: auto; }
   .qz-tabs { width: 100%; order: 1; }
   .qz-tabs button { flex: 1; gap: var(--qz-space-1); padding-inline: var(--qz-space-1); }
   .qz-content { padding-top: var(--qz-space-4); }
@@ -568,8 +575,9 @@
   .qz-tabs .qz-icon { display: none; }
 }
 @container qz-app (max-width: 360px) {
-  .qz-tabs button { padding-inline: 2px; }
-  .qz-workspace .qz-input { max-width: min(140px, 40vw); }
+  .qz-tabs { gap: 0; padding-inline: 1px; flex-wrap: wrap; }
+  .qz-tabs button { padding-inline: 1px; }
+  .qz-header .qz-workspace .qz-input { max-width: min(190px, 60vw); }
 }
 
 /* One scale drives every interface font size, so larger text keeps the visual hierarchy. */

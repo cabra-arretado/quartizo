@@ -597,7 +597,7 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
     restoreFocus.current = null
     const target = previewRef.current?.querySelector<HTMLElement>(selector) ?? previewRef.current
     target?.focus({ preventScroll: true })
-  }, [blocks])
+  }, [blocks, blockEdit])
 
   // Keep the reading position across Rendered/Raw (best effort).
   useLayoutEffect(() => {
@@ -656,10 +656,11 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
   const failed = !!edits?.failure
   useEffect(() => {
     // A block edit saves on Done or when focus leaves it, and Cancel must still be able to drop it.
-    if (!active || !draft || draft.conflict || readOnly || saving || failed || blockEdit) return
+    if (!draft && confirmReload) setConfirmReload(false)
+    if (confirmReload || !active || !draft || draft.conflict || readOnly || saving || failed || blockEdit) return
     const timer = window.setTimeout(onSave, AUTOSAVE_DELAY_MS)
     return () => window.clearTimeout(timer)
-  }, [active, draft, readOnly, saving, failed, blockEdit])
+  }, [active, draft, readOnly, saving, failed, blockEdit, confirmReload])
 
   const reload = async (confirmed = false, message = 'Note reloaded.') => {
     if (loading || saving || reloading) return

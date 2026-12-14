@@ -10,7 +10,7 @@ import {
 
 const TIMEOUT_MS = 30000
 
-export type DeliveryStep = 'create' | 'check' | 'context' | 'send'
+export type DeliveryStep = 'create' | 'prepare' | 'check' | 'context' | 'send'
 
 /** A failed delivery and the request that failed. */
 export class DeliveryError extends Error {
@@ -46,6 +46,9 @@ const UNCERTAIN_MESSAGE = 'KiroCrew didn’t confirm this message, so it may alr
 
 export function describeFailure(error: unknown): SendFailure {
   const step = error instanceof DeliveryError ? error.step : undefined
+  if (error instanceof DeliveryError && step === 'prepare') {
+    return { kind: 'unknown', uncertain: false, message: error.message }
+  }
   const failure = classifyChatError(error instanceof DeliveryError ? error.reason : error, { missingIsNotFound: step !== 'create' })
   const uncertain = step === 'send' && failure.kind !== 'permission'
     && (failure.status === undefined || failure.status === 408 || failure.status >= 500)
@@ -86,11 +89,7 @@ export interface Delivery {
    * never blocks the message (see `sendMessage`).
    */
   openTurn?: (key: string) => Promise<string>
-  /**
-   * Runs once, right after this delivery created a new Conversation and before the message goes
-   * out: the start screen's held model and approval mode are applied here. It handles its own
-   * failures, so the message is sent either way.
-   */
+  /** Apply start-screen choices before the first send, including retries on an empty slot. */
   prepare?: (key: string) => Promise<void>
 }
 
@@ -110,7 +109,10 @@ export async function deliver(api: AppApi, options: Delivery): Promise<Delivered
     if (!conversation || needsFreshConversation(conversation, workspace)) {
       conversation = { key: await createConversation(tracked, uid), path, context: '' }
       onConversation(conversation)
-      if (prepare) await prepare(conversation.key).catch(() => {})
+    }
+    if (!conversation.context && prepare) {
+      step = 'prepare'
+      await prepare(conversation.key)
     }
     const { key } = conversation
     // Every attempt queues its context again: a restarted gateway drops what an earlier one queued, and a

@@ -50,10 +50,13 @@ describe('deliver', () => {
     expect(t.calls).not.toContain('prepare')
   })
 
-  it('still sends when applying the start screen choices fails', async () => {
+  it('stops before sending and retries settings on the same empty conversation', async () => {
     const t = setup()
-    await t.run(undefined, { prepare: () => Promise.reject(new Error('refused')) })
-    expect(t.calls).toEqual(['create', 'check', 'context', 'send'])
+    await expect(t.run(undefined, { prepare: async () => { throw new Error('refused') } }))
+      .rejects.toMatchObject({ step: 'prepare' })
+    expect(t.calls).toEqual(['create'])
+    await t.run(t.saved[0], { prepare: async () => { t.calls.push('prepare') } })
+    expect(t.calls).toEqual(['create', 'prepare', 'check', 'context', 'send'])
   })
 
   it('reuses the saved conversation when the first send failed', async () => {

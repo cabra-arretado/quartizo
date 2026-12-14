@@ -108,7 +108,7 @@
 /* Quieter cards: no footer bar. The ⋯ menu sits in the card's corner and holds Move to. */
 .qz-ticket { position: relative; }
 .qz-ticket-footer:not(:has(.qz-ticket-status)) { position: static; padding: 0; border-top: 0; }
-.qz-ticket:has(.qz-ticket-footer:not(:has(.qz-ticket-status))) .qz-ticket-content { padding-inline-end: calc(var(--qz-action-size) + var(--qz-space-1)); }
+.qz-ticket:not(:has(.qz-ticket-status)) .qz-ticket-content { padding-inline-end: calc(var(--qz-action-size) + var(--qz-space-1)); }
 .qz-ticket-footer:not(:has(.qz-ticket-status)) .qz-ticket-actions summary { color: var(--qz-muted); }
 .qz-ticket-footer:not(:has(.qz-ticket-status)) .qz-ticket-actions[open] .qz-ticket-action-list { margin: 0 var(--qz-space-1) var(--qz-space-1); }
 .qz-ticket-move { display: grid; gap: 1px; padding-bottom: var(--qz-space-1); border-bottom: 1px solid var(--qz-border); }

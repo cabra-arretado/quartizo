@@ -1,5 +1,6 @@
 .qz-chat { width: 100%; max-width: var(--qz-reading-width); }
 .qz-chat-heading { position: relative; }
+.qz-chat-heading > div:first-child { min-width: 0; max-width: 100%; }
 .qz-chat-workspace { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--qz-space-2); min-width: 0; margin: var(--qz-space-1) 0 0; color: var(--qz-muted); overflow-wrap: anywhere; }
 .qz-chat-workspace strong { color: var(--qz-text); }
 .qz-chat-workspace-path { font-size: calc(var(--qz-font-footnote) * var(--qz-scale, 1)); }
