@@ -1,40 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.18.0 - 2026-12-14
 
-A pass over every finding in the v0.17.0 UI/UX review, for a calmer desktop
-layout.
+Quartizo 0.18.0 simplifies the desktop layout and adds autosave for Markdown notes.
 
-- **One word for a connected folder: Workspace.** The header, Settings
-  (**Settings → Workspaces**), Chat, Notes, Tasks and TODOs all say Workspace.
-  **Chat agents** is now **Agents**, and **Rescan folder** is **Rescan**.
-- **Notes saves by itself.** Edits save shortly after you stop typing; the
-  toolbar shows Saving…, Saved or Not saved, and **Done** closes the editor.
-  Pin, Full width, Find in note, History, Rename or move, Reload and Delete
-  moved into one **⋯** menu. A single click no longer opens a block's
-  Markdown; double-click it or use its pencil, which now sits inside the block.
-  Tags moved under the search box, the pinned list is headed **Pinned**, and an
-  empty note pane offers **Create a note**.
-- **Quieter Tasks.** Board actions other than **New ticket** are in a **⋯**
-  menu. Cards lose the per-card column selector (it stays for tickets with no
-  column); move a card by dragging it or from its actions. Refresh appears only
-  after a failed load, the keyboard tip only while a card has focus, and
-  **Rebalance** is now **Repair card order**. In progress has its own purple.
-- **Simpler TODOs.** Filters sit behind a **Filter** button with a count of
-  active filters. Each item is a round checkbox plus a button that opens the
-  note at its line, with the heading and line number underneath.
-- **Chat.** The model and approval pickers show on the start screen too, so
-  you can choose before the first message; the choice applies when the
-  Conversation is created. The heading says which Workspace the agent works
-  in, with its path. When KiroCrew offers a row beside the message box, the
-  pickers sit there; otherwise they show in a row above it.
-- **Settings** has a sidebar on wide windows and remembers the section you
-  last opened. **Interface text size** offers Default, Large (125%) and
-  Largest (150%).
-- **Everywhere.** Dialogs are real modal sheets (Escape cancels, focus comes
-  back). Loading shows a skeleton after a moment instead of plain text. Text
-  sizes, spacing and corner radii come from one set of tokens, and on a narrow
-  window the header hides its labels instead of wrapping.
+- **Notes** saves after a short pause. Autosave waits while you decide whether to reload from disk. Double-click a block or use its pencil to edit Markdown. The **⋯** menu holds pinning, search, history, rename, reload and delete.
+- **Tasks** lets you drag cards or move them from the **⋯** menu. The open-note and menu icons have separate, aligned click targets in both board densities. Tickets without a matching column keep their column picker.
+- **TODOs** groups search options and saved filters under **Filter**. Each item shows its heading and line number. Click the text to open the note or the checkbox to mark it complete.
+- **Chat** lets you choose a model and approval mode before the first message. If either setting fails, your draft stays unsent so you can change the selection or retry.
+- **Settings** remembers your last section and adds 125% and 150% interface text sizes. Navigation adapts to larger text, and long workspace paths fit narrow windows.
+- **Across the app**, connected folders are called Workspaces. Dialogs support Escape and restore focus. Longer loads show placeholders.
 
 ## 0.17.0 - 2026-12-09
 
