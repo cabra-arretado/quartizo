@@ -47,6 +47,9 @@ _ID = re.compile(r"(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"
 SNAPSHOT_SECONDS = 5.0
 
 
+TICKET_FIELDS = ("id", "type", "status", "order")
+
+
 class Snapshot(list):
     """One live identity inventory with constant-time duplicate checks."""
 
@@ -60,9 +63,14 @@ def digest(data: bytes) -> str:
 
 
 def _path(value: object) -> list[str]:
+    """A note path's parts. Every writer goes through here, so every writer shares the
+    depth limit: a note nested deeper than the scan reaches would mark the scan incomplete
+    and pause ticket writes until someone removed it by hand."""
     parts = validate_relpath(value)
     if not parts[-1].endswith(".md") or parts[-1] == ".md":
         raise ApiError(400, "not_markdown", "Only Markdown (.md) notes are supported.")
+    if len(parts) > companion.MAX_DEPTH + 1:
+        raise ApiError(400, "bad_path", "note folders are nested too deeply to index")
     return parts
 
 
@@ -565,8 +573,7 @@ class CompanionWriter:
         exist there). A mismatch is 409 ``conflict``, like a save.
         """
         path, target, expected = body.get("path"), body.get("hash"), body.get("expectedHash")
-        if len(_path(path)) > companion.MAX_DEPTH + 1:
-            raise ApiError(400, "bad_path", "note folders are nested too deeply to index")
+        _path(path)
         if target is None and expected is None:
             raise ApiError(400, "bad_restore", "hash and expectedHash cannot both be null")
         history = self.index.history
@@ -607,9 +614,20 @@ class CompanionWriter:
     def create_note(self, ws: Workspace, body: dict) -> dict:
         with self.lock:
             path = body.get("path")
-            if len(_path(path)) > companion.MAX_DEPTH + 1:
-                raise ApiError(400, "bad_path", "note folders are nested too deeply to index")
-            return self._write_source(ws, path, _note_data(body.get("content", "")), None)
+            _path(path)
+            data = _note_data(body.get("content", ""))
+            plain = body.get("plain", False)
+            if not isinstance(plain, bool):
+                raise ApiError(400, "bad_content", "plain must be true or false")
+            if plain and mdsource.parse_metadata(data).ticket:
+                # Notes' "Save as new note": the copy of a ticket is a plain note. The same
+                # YAML reading as Demote decides what a ticket is, quoted keys included.
+                data = frontmatter_patch.patch(path, data, unset=list(TICKET_FIELDS), allow_protected=True)
+            # A copy of a ticket must not reuse its ID.
+            ticket_id = mdsource.parse_metadata(data).ticket_id
+            if ticket_id and self._snapshot().identities[ticket_id]:
+                raise ApiError(409, "duplicate_id", "this ticket ID is already used by another note")
+            return self._write_source(ws, path, data, None)
 
     def save_note(self, ws: Workspace, body: dict) -> dict:
         with self.lock:
@@ -701,8 +719,7 @@ class CompanionWriter:
     def _move_paths(self, body: dict) -> tuple[str, str]:
         old, new = body.get("path"), body.get("newPath")
         for value in (old, new):
-            if len(_path(value)) > companion.MAX_DEPTH + 1:
-                raise ApiError(400, "bad_path", "note folders are nested too deeply to index")
+            _path(value)
         if old == new:
             raise ApiError(400, "same_path", "the new path is the note's current path")
         return old, new

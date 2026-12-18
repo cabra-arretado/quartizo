@@ -596,9 +596,12 @@ writes to its skill store, so nothing is installed into KiroCrew.
 - **Who can change them.** Only the dashboard owner, through the backend's
   owner-only routes. The agent is told not to create or edit skill files, and
   the helper's `skills` and `skill` commands only read. Anyone who can write the
-  folder (a shared vault, a cloned repository) can add a folder skill. That is
-  the same trust as the folder's `AGENTS.md`: whoever writes the folder already
-  steers the agent through the notes.
+  folder (a shared vault, a cloned repository) can add a folder skill, but it
+  stays off until the owner turns it on in Settings. Turning it on (or saving it
+  in Quartizo) records the file's SHA-256 in `<data>/skill-approvals.json`,
+  outside the folder; a folder skill whose file no longer matches is off again
+  and hides no personal skill. The backend's list and the helper both apply
+  this.
 - **What is shared.** The folder context sent with the first message (and when
   it changes) lists each enabled skill's short name, name, description, trigger
   words and file path, at most 30. A skill picked in Chat is sent in full with
@@ -612,8 +615,9 @@ writes to its skill store, so nothing is installed into KiroCrew.
   This is guidance to a model, not enforcement.
 
 **Residual.** A hostile skill (from a shared folder, or pasted from elsewhere)
-is a prompt injection the owner opted into by keeping it on. Settings warns to
-add only trusted skills and lists every folder skill with an **On** switch.
+is a prompt injection the owner opted into by turning it on. Settings warns to
+add only trusted skills and lists every folder skill with an **On** switch,
+marking the ones that wait for approval.
 
 ## 12. Note history
 

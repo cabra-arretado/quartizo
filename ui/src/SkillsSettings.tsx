@@ -111,7 +111,7 @@ export default function SkillsSettings({ api, workspaces }: { api: AppApi; works
             {own.map(skill => {
               const id = skillId(skill)
               const shadowed = place.workspaceId === null
-                ? workspaces.filter(w => list.skills.some(s => s.workspaceId === w.id && s.slug === skill.slug)).map(w => w.name)
+                ? workspaces.filter(w => list.skills.some(s => s.workspaceId === w.id && s.slug === skill.slug && !s.needsApproval)).map(w => w.name)
                 : []
               return <li key={id} className="qz-skills-item" data-skill={id}>
                 <div className="qz-skills-text">
@@ -119,6 +119,9 @@ export default function SkillsSettings({ api, workspaces }: { api: AppApi; works
                   <p className="qz-muted">{skill.description || 'No description'}</p>
                   {!!skill.triggers.length && <p className="qz-muted qz-skills-triggers">Trigger words: {skill.triggers.join(', ')}</p>}
                   {skill.problem && <p className="qz-notice" role="status">{skill.problem}</p>}
+                  {skill.needsApproval && !skill.problem && <p className="qz-notice" role="status">
+                    This skill came with the Workspace or was changed outside Quartizo, so the agent doesn’t use it.
+                    Read it with Edit, then turn it on if you trust it.</p>}
                   {!!shadowed.length && <p className="qz-muted">Replaced in {shadowed.join(', ')} by that Workspace’s skill.</p>}
                 </div>
                 <div className="qz-settings-actions">

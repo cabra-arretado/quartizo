@@ -35,6 +35,12 @@ describe('companion API client', () => {
     expect(put).toHaveBeenCalledWith(`${B}/workspaces/3/source`, { path: 'projects/demo.md', content: '# Demo\n', expectedHash: 'hash' })
   })
 
+  it('asks the backend for a plain note when saving a draft as a new note', async () => {
+    const { api, post } = mockApi()
+    await createNote(api, 3, 'a (my copy).md', '---\n"type": ticket\n---\n', { plain: true })
+    expect(post).toHaveBeenCalledWith(`${B}/workspaces/3/notes`, { path: 'a (my copy).md', content: '---\n"type": ticket\n---\n', plain: true })
+  })
+
   it('reads through the companion and board routes', async () => {
     const { api, get } = mockApi()
     await companionStatus(api)

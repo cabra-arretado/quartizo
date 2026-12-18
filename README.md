@@ -369,7 +369,10 @@ instructions in Markdown, and an **On** switch.
 - A **folder's own** skills are files in that folder, in
   `.quartizo/skills/<short-name>.md`, so they travel with the vault (and with
   git). In that folder they replace a personal skill with the same short name.
-  Quartizo's note list skips them, as it skips every dot folder.
+  Quartizo's note list skips them, as it skips every dot folder. A folder skill
+  that arrives with the folder (a cloned repo, a shared vault) stays off until
+  you turn it on in Settings → Skills, and goes off again if its file changes
+  outside Quartizo.
 
 In Chat, the **Skill** button next to the message box attaches one skill to
 your next message; it shows as a chip until the message is sent. Without a pick,
@@ -486,7 +489,7 @@ Quartizo never deletes them as an automatic rollback.
 | `POST /api/workspaces/{id}/tickets/move` | `{path, expectedHash, status, before?: {path, hash}, after?: {path, hash}}`; `before` is the preceding destination neighbor, `after` the following one. Both omitted appends. Neighbor hashes and adjacency are checked |
 | `POST /api/workspaces/{id}/todos/toggle` | `{path, expectedHash, markerStart, line, column, checked}` validates the parsed marker and changes one byte; repeated target state is idempotent |
 | `POST /api/workspaces/{id}/tickets/rebalance` | `{status, reconcile?: boolean}` runs/resumes durable column maintenance. Explicit `reconcile: true` preserves newer note contents while applying the planned ranks |
-| `GET /api/skills` | `{skills, problems, limits}`. Each skill is `{slug, workspaceId, name, description, triggers, enabled, hash, path, problem?}`; `workspaceId` is null for a personal skill. `problems` lists enabled folders whose `.quartizo/skills` could not be read |
+| `GET /api/skills` | `{skills, problems, limits}`. Each skill is `{slug, workspaceId, name, description, triggers, enabled, hash, path, problem?, needsApproval?}`; `workspaceId` is null for a personal skill. `needsApproval` marks a folder skill that is on in its file but not yet approved by the owner (`enabled` is then false). `problems` lists enabled folders whose `.quartizo/skills` could not be read |
 | `GET /api/skills/item?slug=&workspace=` | One skill with its `body`. 404 `skill_not_found` |
 | `POST /api/skills` | `{workspaceId, slug, name, description, triggers?, body, enabled?}` -> 201 `{skill}`. 409 `skill_exists`, 400 `bad_skill`, 409 `workspace_disabled` |
 | `POST /api/skills/save` | `{workspaceId, slug, expectedHash, name, description, triggers?, body, enabled?}` -> `{skill}`. 409 `conflict` with `currentHash` when the file changed |

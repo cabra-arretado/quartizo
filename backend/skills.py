@@ -17,7 +17,14 @@ They live in two places:
 * **folder** skills in ``<folder>/.quartizo/skills/``, which travel with the folder (and
   its git history). Quartizo's note scan skips dot folders, so they never show as notes.
 
-When both have the same slug, the folder's skill wins for that folder. KiroCrew does not
+A folder skill arrives with the folder (a cloned repo, a shared vault), so it stays off
+until the owner turns it on in Settings → Skills. Turning it on records the file's hash in
+``<app data>/skill-approvals.json``, outside the folder; any later change to the file, by
+anyone but Quartizo's own editor, turns it off again until the owner looks at it. Skills
+the owner writes or saves in Quartizo are approved as they are saved.
+
+When both have the same slug, the folder's skill wins for that folder, unless it is
+still waiting for the owner's approval. KiroCrew does not
 let an app write its skill catalog (skill writes are owner only), so the agent gets these
 through the quartizo-notes helper (``skills`` / ``skill``) or as message context when
 the person picks one in Chat. See docs/chat-skills-research.md.
@@ -71,6 +78,8 @@ class Skill:
     body: str = ""
     hash: str = ""
     problem: str | None = None
+    # A folder skill that is on in its file, but whose current file the owner has not approved.
+    pending: bool = False
 
     def summary(self, workspace_id: int | None, directory: str = "") -> dict:
         out = {"slug": self.slug, "workspaceId": workspace_id, "name": self.name, "description": self.description,
@@ -78,6 +87,8 @@ class Skill:
                "path": os.path.join(directory, self.slug + SUFFIX) if directory else ""}
         if self.problem:
             out["problem"] = self.problem
+        if self.pending:
+            out["needsApproval"] = True
         return out
 
     def detail(self, workspace_id: int | None, directory: str = "") -> dict:
@@ -302,10 +313,79 @@ def read_one(dir_fd: int | None, slug: str) -> Skill:
 
 
 def merged(personal: list[Skill], folder: list[Skill]) -> list[tuple[str, Skill]]:
-    """(``"folder"`` | ``"personal"``, skill) by name; a folder skill hides a personal one of the same slug."""
-    seen = {s.slug for s in folder}
+    """(``"folder"`` | ``"personal"``, skill) by name; a folder skill hides a personal one of the
+    same slug, once the owner has approved it."""
+    seen = {s.slug for s in folder if not s.pending}
     rows = [("folder", s) for s in folder] + [("personal", s) for s in personal if s.slug not in seen]
     return sorted(rows, key=lambda r: (r[1].name.casefold(), r[1].slug))
+
+
+# --- Owner approval of folder skills ------------------------------------------------------
+
+APPROVALS_FILE = "skill-approvals.json"
+MAX_APPROVALS_BYTES = 4 << 20
+
+
+def load_approvals(data_dir: Path | str) -> dict[str, dict[str, str]]:
+    """``{workspace uid: {slug: approved file hash}}``; empty when missing or unreadable."""
+    try:
+        fd = open_root(os.path.realpath(str(data_dir)))
+    except (ApiError, OSError):
+        return {}
+    try:
+        file_fd, st = open_file_at(fd, APPROVALS_FILE)
+    except (ApiError, OSError):
+        os.close(fd)
+        return {}
+    try:
+        if not stat.S_ISREG(st.st_mode) or st.st_size > MAX_APPROVALS_BYTES:
+            return {}
+        chunks = []
+        while chunk := os.read(file_fd, 1 << 16):
+            chunks.append(chunk)
+        raw = json.loads(b"".join(chunks).decode("utf-8"))
+    except (OSError, ValueError):
+        return {}
+    finally:
+        os.close(file_fd)
+        os.close(fd)
+    if not isinstance(raw, dict):
+        return {}
+    return {uid: {slug: h for slug, h in slugs.items() if isinstance(h, str) and _HEX.fullmatch(h)}
+            for uid, slugs in raw.items() if isinstance(uid, str) and isinstance(slugs, dict)}
+
+
+def apply_approvals(found: list[Skill], approved: dict[str, str]) -> list[Skill]:
+    """Turn off each folder skill whose current file the owner has not approved."""
+    for skill in found:
+        if skill.enabled and approved.get(skill.slug) != skill.hash:
+            skill.enabled = False
+            skill.pending = True
+    return found
+
+
+def _save_approvals(data_dir: Path | str, approvals: dict[str, dict[str, str]]) -> None:
+    fd = open_root(os.path.realpath(str(data_dir)))
+    try:
+        data = json.dumps({uid: slugs for uid, slugs in approvals.items() if slugs}, sort_keys=True).encode()
+        temp = f".quartizo-{secrets.token_hex(12)}.tmp"
+        out = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=fd)
+        try:
+            try:
+                view = memoryview(data)
+                while view:
+                    view = view[os.write(out, view):]
+                os.fsync(out)
+            finally:
+                os.close(out)
+            os.replace(temp, APPROVALS_FILE, src_dir_fd=fd, dst_dir_fd=fd)
+        finally:
+            try:
+                os.unlink(temp, dir_fd=fd)
+            except FileNotFoundError:
+                pass
+    finally:
+        os.close(fd)
 
 
 # --- Writes --------------------------------------------------------------------------------
@@ -389,6 +469,25 @@ class SkillStore:
         except OSError as err:
             raise os_error(err) from None
 
+    def _approve(self, ws: Workspace | None, slug: str, approved_hash: str | None) -> None:
+        """Record (or, with None, forget) the owner's approval of a folder skill. Caller holds the lock."""
+        if ws is None:
+            return
+        approvals = load_approvals(self.data_dir)
+        slugs = approvals.setdefault(ws.uid, {})
+        if approved_hash is None:
+            if slugs.pop(slug, None) is None:
+                return
+        else:
+            slugs[slug] = approved_hash
+        try:
+            _save_approvals(self.data_dir, approvals)
+        except OSError as err:
+            raise os_error(err) from None
+
+    def _approved(self, ws: Workspace | None, found: list[Skill]) -> list[Skill]:
+        return found if ws is None else apply_approvals(found, load_approvals(self.data_dir).get(ws.uid, {}))
+
     def list(self) -> dict:
         skills: list[dict] = []
         problems: list[dict] = []
@@ -401,7 +500,7 @@ class SkillStore:
                     problems.append({"workspaceId": ws.id, "code": err.code, "error": err.message})
                 continue
             try:
-                skills += [s.summary(ws.id if ws else None, self._directory(ws)) for s in scan(fd)]
+                skills += [s.summary(ws.id if ws else None, self._directory(ws)) for s in self._approved(ws, scan(fd))]
             finally:
                 if fd is not None:
                     os.close(fd)
@@ -414,7 +513,8 @@ class SkillStore:
         slug = slug_for(slug)
         fd = self._open(ws)
         try:
-            return {"skill": read_one(fd, slug).detail(ws.id if ws else None, self._directory(ws))}
+            skill = self._approved(ws, [read_one(fd, slug)])[0]
+            return {"skill": skill.detail(ws.id if ws else None, self._directory(ws))}
         finally:
             if fd is not None:
                 os.close(fd)
@@ -432,6 +532,7 @@ class SkillStore:
                     _write_new(fd, slug + SUFFIX, data)
                 except OSError as err:
                     raise os_error(err) from None
+                self._approve(ws, slug, digest(data))  # the owner wrote it here
                 return {"skill": parse(slug, data).detail(ws.id if ws else None, self._directory(ws))}
             finally:
                 os.close(fd)
@@ -453,6 +554,8 @@ class SkillStore:
                     raise
                 except OSError as err:
                     raise os_error(err) from None
+                # Saving in Quartizo is the owner looking at this exact text.
+                self._approve(ws, slug, digest(data))
                 return {"skill": parse(slug, data).detail(ws.id if ws else None, self._directory(ws))}
             finally:
                 os.close(fd)
@@ -469,6 +572,7 @@ class SkillStore:
                 try:
                     _check_hash(_read(fd, name), body.get("expectedHash"))
                     os.unlink(name, dir_fd=fd)
+                    self._approve(ws, slug, None)
                 except ApiError as err:
                     if err.status == 404:
                         raise ApiError(404, "skill_not_found", "no such skill") from None

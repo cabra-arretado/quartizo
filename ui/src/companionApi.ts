@@ -43,6 +43,7 @@ export interface ApiFailure {
 /** Map anything AppApi throws to a displayable failure, keeping the backend's code. */
 export function toFailure(err: unknown): ApiFailure {
   const e = err as { name?: string; status?: unknown; body?: unknown; message?: unknown } | null
+  if (err instanceof RequestTimeout) return { code: 'timeout', message: err.message }
   if (e?.name === 'AppApiPermissionError') {
     return { code: 'permission_denied', message: 'Quartizo has not declared access to this API in app.json.' }
   }
@@ -62,11 +63,23 @@ export function toFailure(err: unknown): ApiFailure {
   return { status, code, message }
 }
 
-/** Reject if `p` has not settled within `ms`; the late result is ignored. */
-export function withTimeout<T>(p: Promise<T>, ms: number = REQUEST_TIMEOUT_MS): Promise<T> {
+/** What withTimeout rejects with; toFailure maps it to the code `timeout`. */
+export class RequestTimeout extends Error {
+  override name = 'RequestTimeout'
+}
+
+/**
+ * Reject if `p` has not settled within `ms`; the late result is ignored. With `abort`, the
+ * request is also cancelled, so a late save can't land after the caller has moved on. (The
+ * backend may still have written it: a caller that retries reads the note again first.)
+ */
+export function withTimeout<T>(p: Promise<T>, ms: number = REQUEST_TIMEOUT_MS, abort?: AbortController): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`request timed out after ${Math.round(ms / 1000)} s`)), ms)
+    timer = setTimeout(() => {
+      abort?.abort()
+      reject(new RequestTimeout(`request timed out after ${Math.round(ms / 1000)} s`))
+    }, ms)
   })
   return Promise.race([p, timeout]).finally(() => clearTimeout(timer))
 }
@@ -345,12 +358,16 @@ export function listBacklinks(api: AppApi, wsId: number, path: string): Promise<
   return api.get(workspacePath(wsId, 'backlinks') + query({ path }))
 }
 
-export function createNote(api: AppApi, wsId: number, path: string): Promise<MutationResult> {
-  return api.post(workspacePath(wsId, 'notes'), { path })
+/** A new note; refused (409 `exists`) if something is already at `path`. */
+/** `plain`: a ticket's text is saved as a plain note (its ticket properties dropped), as for "Save as new note". */
+export function createNote(api: AppApi, wsId: number, path: string, content?: string, options?: { plain?: boolean }): Promise<MutationResult> {
+  const body = content === undefined ? { path } : { path, content }
+  return api.post(workspacePath(wsId, 'notes'), options?.plain ? { ...body, plain: true } : body)
 }
 
-export function saveNote(api: AppApi, wsId: number, path: string, content: string, expectedHash: string): Promise<MutationResult> {
-  return api.put(workspacePath(wsId, 'source'), { path, content, expectedHash })
+export function saveNote(api: AppApi, wsId: number, path: string, content: string, expectedHash: string, signal?: AbortSignal): Promise<MutationResult> {
+  const body = { path, content, expectedHash }
+  return signal ? api.put(workspacePath(wsId, 'source'), body, { signal }) : api.put(workspacePath(wsId, 'source'), body)
 }
 
 export function createTicket(api: AppApi, wsId: number, body: { path: string; title: string; body?: string; status?: TaskStatus }): Promise<MutationResult> {

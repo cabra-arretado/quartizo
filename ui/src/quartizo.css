@@ -397,9 +397,9 @@
 .qz-ticket-actions summary::-webkit-details-marker { display: none; }
 .qz-ticket-action-list { display: grid; gap: 1px; margin-top: var(--qz-space-1); padding-top: var(--qz-space-1); border-top: 1px solid var(--qz-border); }
 .qz-ticket-action-list .qz-button { justify-content: start; min-height: 32px; text-align: start; }
-.qz-ticket-action-list .qz-destructive:not(:disabled),
-.qz-notice .qz-destructive:not(:disabled),
-.qz-settings-actions .qz-destructive:not(:disabled) { color: var(--qz-danger); }
+/* Anything that deletes or replaces is red wherever it sits: menus, settings, confirmation dialogs. */
+.qz-app .qz-destructive:not(:disabled),
+.qz-app .qz-destructive:not(:disabled):hover { color: var(--qz-danger); }
 .qz-app [role="alertdialog"]:focus-visible { outline: 2px solid var(--qz-accent); outline-offset: 2px; }
 /* Confirmations are modal sheets: centered over a dimmed page, one surface, one corner radius. */
 .qz-app dialog.qz-dialog {

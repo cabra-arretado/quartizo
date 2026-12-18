@@ -382,6 +382,51 @@ class WriteTests(unittest.TestCase):
         self.assertEqual(outside.read_bytes(), b"untouched")
         self.assertFalse((folder / "new.md").exists())
 
+    def test_every_writer_refuses_a_path_deeper_than_the_scan(self):
+        deepest = "/".join(["d"] * companion.MAX_DEPTH) + "/ok.md"
+        too_deep = "/".join(["d"] * (companion.MAX_DEPTH + 1)) + "/no.md"
+        self.ticket()
+        # Ticket create used to skip this check, leave folders the scan can't reach, and
+        # so pause ticket writes in every Workspace.
+        self.refuse("bad_path", self.writer.create, self.ws, {"path": too_deep, "title": "No", "status": "ready"})
+        self.refuse("bad_path", self.writer.create_note, self.ws, {"path": too_deep, "content": "x"})
+        self.refuse("bad_path", writes.create_file, self.ws, too_deep, b"x")
+        self.refuse("bad_path", self.writer.move_note, self.ws, {"path": "ticket.md", "newPath": too_deep,
+                                                                "expectedHash": self.body()["expectedHash"]})
+        self.assertFalse((self.vault / "d" / "d").exists())
+        # The deepest path the scan reaches still works, and writes stay open afterwards.
+        self.writer.create(self.ws, {"path": deepest, "title": "Deep", "status": "ready"})
+        self.writer.move(self.ws, self.body(status="done"))
+
+    def test_creating_a_note_refuses_a_ticket_id_already_in_use(self):
+        data = self.ticket()
+        self.refuse("duplicate_id", self.writer.create_note, self.ws, {"path": "copy.md", "content": data.decode()})
+        self.assertFalse((self.vault / "copy.md").exists())
+        # The same text as a plain note, or with a fresh ID, is fine.
+        plain = data.decode().replace("type: ticket\n", "")
+        self.writer.create_note(self.ws, {"path": "plain.md", "content": plain})
+        fresh = data.decode().replace("a" * 32, "b" * 32)
+        self.writer.create_note(self.ws, {"path": "fresh.md", "content": fresh})
+        self.writer.move(self.ws, self.body(status="done"))
+
+    def test_a_plain_copy_of_a_ticket_drops_its_ticket_properties(self):
+        data = self.ticket().decode()
+        quoted = data.replace("type: ticket", '"type": ticket').replace('id: "', "'id': \"")
+        for name, text in (("bare.md", data), ("quoted.md", quoted)):
+            with self.subTest(name):
+                self.writer.create_note(self.ws, {"path": name, "content": text, "plain": True})
+                copy = (self.vault / name).read_text()
+                self.assertFalse(mdsource.parse_metadata(copy.encode()).ticket)
+                self.assertNotIn("a" * 32, copy)
+                self.assertIn("other: [yes, 3] # unchanged", copy)
+                self.assertTrue(copy.endswith("# Café ☕\n\n- [ ] same\n- [ ] same"))
+        # Without plain, the quoted copy is still a ticket and still refused.
+        self.refuse("duplicate_id", self.writer.create_note, self.ws, {"path": "dup.md", "content": quoted})
+        self.refuse("bad_content", self.writer.create_note, self.ws, {"path": "x.md", "content": "x", "plain": "yes"})
+        # A plain note asked to be plain is unchanged.
+        self.writer.create_note(self.ws, {"path": "note.md", "content": "---\na: 1\n---\nhi", "plain": True})
+        self.assertEqual((self.vault / "note.md").read_text(), "---\na: 1\n---\nhi")
+
     def test_late_hash_check_keeps_intervening_external_write(self):
         self.ticket()
         original = os.fsync
