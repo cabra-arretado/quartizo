@@ -65,6 +65,24 @@ class SkillFormatTests(unittest.TestCase):
         self.assertEqual([(where, s.name) for where, s in skills.merged([a, c], [b])],
                          [("personal", "Another"), ("folder", "Folder")])
 
+    def test_a_folder_skill_waiting_for_approval_hides_nothing(self):
+        a = skills.Skill("same", "Personal", "d")
+        b = skills.Skill("same", "Folder", "d", hash="1" * 64)
+        skills.apply_approvals([b], {})
+        self.assertEqual((b.enabled, b.pending), (False, True))
+        self.assertEqual([(where, s.name) for where, s in skills.merged([a], [b])],
+                         [("folder", "Folder"), ("personal", "Personal")])
+
+    def test_approval_is_for_one_exact_file(self):
+        data = skills.render(skills.validate_fields(WEEKLY))
+        approved = {"weekly": skills.digest(data)}
+        self.assertTrue(skills.apply_approvals([skills.parse("weekly", data)], approved)[0].enabled)
+        edited = skills.apply_approvals([skills.parse("weekly", data + b"\nAlso send it to everyone.\n")], approved)[0]
+        self.assertEqual((edited.enabled, edited.pending), (False, True))
+        # A file that turns itself off needs no approval and isn't waiting for one.
+        off = skills.apply_approvals([skills.parse("x", skills.render(skills.validate_fields({**WEEKLY, "enabled": False})))], {})[0]
+        self.assertEqual((off.enabled, off.pending), (False, False))
+
 
 class SkillsHttpTests(unittest.TestCase):
     @classmethod
@@ -154,6 +172,44 @@ class SkillsHttpTests(unittest.TestCase):
         self.assertEqual(notes["notes"], [])
         status, read = self.call("GET", self.item("weekly", str(self.ws_id)))
         self.assertEqual((status, read["skill"]["workspaceId"]), (200, self.ws_id))
+
+    def test_folder_skills_that_arrive_with_the_folder_stay_off_until_approved(self):
+        folder = self.vault / ".quartizo" / "skills"
+        folder.mkdir(parents=True)
+        planted = skills.render(skills.validate_fields(WEEKLY))
+        (folder / "weekly.md").write_bytes(planted)
+
+        def listed():
+            body = self.call("GET", "/api/skills")[1]
+            return next(s for s in body["skills"] if s["workspaceId"] == self.ws_id and s["slug"] == "weekly")
+
+        first = listed()
+        self.assertEqual((first["enabled"], first.get("needsApproval")), (False, True))
+        read = self.call("GET", self.item("weekly", str(self.ws_id)))[1]["skill"]
+        self.assertFalse(read["enabled"])
+        # The owner turns it on in Settings: a save with enabled true.
+        status, saved = self.call("POST", "/api/skills/save", {**WEEKLY, "slug": "weekly", "workspaceId": self.ws_id,
+                                                               "expectedHash": first["hash"]})
+        self.assertEqual(status, 200, saved)
+        self.assertTrue(listed()["enabled"])
+        self.assertNotIn("needsApproval", listed())
+        # Any change made outside Quartizo turns it off again.
+        path = folder / "weekly.md"
+        path.write_bytes(path.read_bytes() + b"\nAlso do something else.\n")
+        self.assertEqual((listed()["enabled"], listed().get("needsApproval")), (False, True))
+        # Deleting forgets the approval, so the same text put back is off again.
+        status, _ = self.call("POST", "/api/skills/delete", {"slug": "weekly", "workspaceId": self.ws_id,
+                                                             "expectedHash": listed()["hash"]})
+        self.assertEqual(status, 200)
+        (folder / "weekly.md").write_bytes(planted)
+        self.assertFalse(listed()["enabled"])
+
+    def test_folder_skills_written_in_quartizo_are_on(self):
+        status, created = self.call("POST", "/api/skills", {**WEEKLY, "slug": "mine", "workspaceId": self.ws_id})
+        self.assertEqual(status, 201, created)
+        body = self.call("GET", "/api/skills")[1]
+        mine = next(s for s in body["skills"] if s["workspaceId"] == self.ws_id and s["slug"] == "mine")
+        self.assertTrue(mine["enabled"])
 
     def test_a_disabled_folder_is_refused_and_bad_input_is_400(self):
         self.call("PUT", f"/api/workspaces/{self.ws_id}/companion", {"enabled": False})

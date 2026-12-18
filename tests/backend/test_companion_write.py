@@ -382,6 +382,22 @@ class WriteTests(unittest.TestCase):
         self.assertEqual(outside.read_bytes(), b"untouched")
         self.assertFalse((folder / "new.md").exists())
 
+    def test_every_writer_refuses_a_path_deeper_than_the_scan(self):
+        deepest = "/".join(["d"] * companion.MAX_DEPTH) + "/ok.md"
+        too_deep = "/".join(["d"] * (companion.MAX_DEPTH + 1)) + "/no.md"
+        self.ticket()
+        # Ticket create used to skip this check, leave folders the scan can't reach, and
+        # so pause ticket writes in every Workspace.
+        self.refuse("bad_path", self.writer.create, self.ws, {"path": too_deep, "title": "No", "status": "ready"})
+        self.refuse("bad_path", self.writer.create_note, self.ws, {"path": too_deep, "content": "x"})
+        self.refuse("bad_path", writes.create_file, self.ws, too_deep, b"x")
+        self.refuse("bad_path", self.writer.move_note, self.ws, {"path": "ticket.md", "newPath": too_deep,
+                                                                "expectedHash": self.body()["expectedHash"]})
+        self.assertFalse((self.vault / "d" / "d").exists())
+        # The deepest path the scan reaches still works, and writes stay open afterwards.
+        self.writer.create(self.ws, {"path": deepest, "title": "Deep", "status": "ready"})
+        self.writer.move(self.ws, self.body(status="done"))
+
     def test_late_hash_check_keeps_intervening_external_write(self):
         self.ticket()
         original = os.fsync

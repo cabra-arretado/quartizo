@@ -23,6 +23,8 @@ export interface SkillSummary {
   path: string
   /** Why Quartizo can't use the file as it is (hand-edited or broken). */
   problem?: string
+  /** A folder skill that came with the folder (or changed outside Quartizo): off until the owner turns it on. */
+  needsApproval?: boolean
 }
 
 export interface Skill extends SkillSummary {
@@ -110,7 +112,8 @@ export function parseTriggers(text: string): string[] {
  */
 export function skillsFor(list: readonly SkillSummary[], workspaceId: number, usable = false): SkillSummary[] {
   const own = list.filter(s => s.workspaceId === workspaceId)
-  const hidden = new Set(own.map(s => s.slug))
+  // A folder skill waiting for the owner's approval doesn't replace the person's own.
+  const hidden = new Set(own.filter(s => !s.needsApproval).map(s => s.slug))
   return [...own, ...list.filter(s => s.workspaceId === null && !hidden.has(s.slug))]
     .filter(s => !usable || (s.enabled && !s.problem))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.slug.localeCompare(b.slug))

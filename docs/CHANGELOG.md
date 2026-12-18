@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **Notes** keeps what you type. A draft is saved when you leave the note or the page,
+  kept in the tab if that save can't finish, and offered back when you open the note
+  again. Leaving with unsaved text asks first.
+- **Notes** keeps autosaving after a failed save: it shows *Not saved* with **Retry**,
+  tries again on its own, and a save that times out is cancelled so it can't collide
+  with the next one. A save conflict now offers **Save as new note** beside reloading.
+- **Tasks**: no note or ticket can be created deeper than 32 folders, the limit the scan
+  reaches. Before, one such ticket paused ticket writes in every Workspace.
+- **Skills**: a folder's own skill that arrived with the folder stays off until you turn
+  it on in Settings → Skills, and goes off again if its file changes outside Quartizo.
+- **Notes helper**: writes only to Workspaces that are turned on, and respects a pending
+  card migration, an unfinished column rebalance and ticket IDs already in use.
+- Delete, Replace and Remove buttons in dialogs are red again.
+
 ## 0.18.0 - 2026-12-14
 
 Quartizo 0.18.0 simplifies the desktop layout and adds autosave for Markdown notes.

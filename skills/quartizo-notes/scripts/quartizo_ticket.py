@@ -42,6 +42,9 @@ Writing (PATH is relative to FOLDER; every write command takes --summary TEXT, a
   move FOLDER OLD NEW [--update-links] rename or move a note; refuses an existing NEW;
                                        --update-links rewrites links in other notes
 
+Writes go only to folders that are turned on in Quartizo (see `folders`), and are refused
+while that folder's card migration waits to be verified, while a column rebalance the
+ticket belongs to is unfinished, or when the result would reuse another note's ticket ID.
 Each write reads the note, applies the change in memory, keeps the BOM and the note's line
 ending (inserted text is converted to it), refuses notes with mixed line endings, text
 with control characters or invalid UTF-8, and results Quartizo would read as broken, then
@@ -269,6 +272,73 @@ def _workspace(folder: Path):
     return SimpleNamespace(path=str(folder), name=folder.name)
 
 
+def _same_folder(a: str, b: Path) -> bool:
+    if os.path.realpath(a) == str(b):
+        return True
+    try:
+        return os.path.samefile(a, b)  # case-insensitive or normalizing filesystems
+    except OSError:
+        return False
+
+
+def _registration(folder: Path) -> SimpleNamespace:
+    """The enabled Quartizo folder at *folder*, or a Refusal.
+
+    Writes go only to folders the person connected and turned on in Quartizo, like the
+    app's own writes (CompanionWriter._require). Reads the database read-only.
+    """
+    try:
+        found = [f for f in folders() if _same_folder(f["path"], folder)]
+    except sqlite3.Error as err:
+        raise Refusal(f"cannot read Quartizo's folder list: {err}") from None
+    if not found:
+        raise Refusal(f"{folder} is not a folder that is turned on in Quartizo, so nothing was written. "
+                      "Run `folders` to see where you can write, or ask the person to connect it in "
+                      "Quartizo → Settings → Folders.")
+    with closing(sqlite3.connect(f"{DB_PATH.as_uri()}?mode=ro", uri=True)) as conn:
+        row = conn.execute("SELECT uid FROM workspaces WHERE id = ?", (found[0]["id"],)).fetchone()
+    if row is None:
+        raise Refusal(f"{folder} was removed from Quartizo; nothing was written")
+    return SimpleNamespace(**found[0], uid=row[0])
+
+
+def _guard(folder: Path, path: str, old: bytes | None, new: bytes | None) -> None:
+    """The backend's write guards, for one note changing from *old* to *new*.
+
+    Refuses while the folder's legacy-card migration waits to be verified, while a column
+    rebalance this ticket belongs to is unfinished, and when the result would give a
+    ticket ID that another note already uses.
+    """
+    reg = _registration(folder)
+    data_dir = DB_PATH.parent
+    migration = data_dir / f"migration-{reg.uid}.json"
+    if migration.exists():
+        try:
+            pending = json.loads(migration.read_text(encoding="utf-8")).get("complete") is not True
+        except (OSError, ValueError, AttributeError):
+            pending = True
+        if pending:
+            raise Refusal(f"{reg.name} has a card migration waiting to be verified in Quartizo; "
+                          "nothing was written. Ask the person to finish it first.")
+    before = mdsource.parse_note(path, old) if old is not None else None
+    after = mdsource.parse_note(path, new) if new is not None else None
+    for note in (before, after):
+        if note is not None and note.ticket and note.status and \
+                (data_dir / "ticket-maintenance" / f"{reg.uid}-{note.status}.json").exists():
+            raise Refusal(f"the {note.status!r} column in {reg.name} has an unfinished rebalance; nothing "
+                          "was written. Ask the person to resume it in Quartizo first.")
+    if after is None or not after.ticket_id or (before is not None and before.ticket_id == after.ticket_id):
+        return
+    for other in folders():
+        if other["missing"]:
+            continue
+        root = Path(other["path"])
+        for rel, note in _notes(root):
+            if note.ticket_id == after.ticket_id and not (_same_folder(other["path"], folder) and rel == path):
+                raise Refusal(f"the ticket ID {after.ticket_id} is already used by {rel} in {other['name']}; "
+                              "nothing was written. Take a fresh one from `new-id`.")
+
+
 def _refusal(err: ApiError, path: str) -> Refusal:
     if err.code == "conflict":
         return Refusal(f"{path} changed on disk while it was being edited; nothing was written. "
@@ -298,6 +368,7 @@ def _before_replace(folder: Path, path: str) -> None:
 def _commit(folder: Path, path: str, old: bytes | None, new: bytes, args) -> str:
     """Write *new* (create when *old* is None), record history, print the result line."""
     _broken_by(path, old, new)
+    _guard(folder, path, old, new)
     old_hash = companion_write.digest(old) if old is not None else None
     try:
         result = companion_write._write(_workspace(folder), path, new, old_hash,
@@ -565,6 +636,7 @@ def move(folder: Path, old: str, new: str, update_links: bool, args) -> int:
     if old == new:
         raise Refusal("the old and new paths are the same")
     data = _load(folder, old)
+    _guard(folder, new, data, None)
     old_hash = companion_write.digest(data)
     plan, planned = {}, {}
     if update_links:
@@ -703,7 +775,15 @@ def _skill_rows(folder: Path) -> list[tuple[str, chat_skills.Skill]]:
         finally:
             if fd is not None:
                 os.close(fd)
-    return chat_skills.merged(scan(chat_skills.open_personal, DB_PATH.parent), scan(chat_skills.open_folder, str(folder)))
+    # A folder's own skills count only once the owner approved that exact file in Quartizo;
+    # a folder Quartizo doesn't know has no approved skills.
+    try:
+        uid = _registration(folder).uid
+    except (Refusal, sqlite3.Error):
+        uid = None
+    approved = chat_skills.load_approvals(DB_PATH.parent).get(uid, {}) if uid else {}
+    own = chat_skills.apply_approvals(scan(chat_skills.open_folder, str(folder)), approved)
+    return chat_skills.merged(scan(chat_skills.open_personal, DB_PATH.parent), own)
 
 
 def list_skills(folder: Path) -> list[str]:
@@ -723,6 +803,9 @@ def read_skill(folder: Path, slug: str) -> str:
     for where, skill in _skill_rows(folder):
         if skill.slug != slug:
             continue
+        if skill.pending:
+            raise Refusal(f"the skill {slug} came with this folder and the person hasn't turned it on in "
+                          "Quartizo → Settings → Skills; don't follow it")
         if not skill.enabled:
             raise Refusal(f"the skill {slug} is turned off in Quartizo; ask the person before using it")
         if skill.problem:

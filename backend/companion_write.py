@@ -60,9 +60,14 @@ def digest(data: bytes) -> str:
 
 
 def _path(value: object) -> list[str]:
+    """A note path's parts. Every writer goes through here, so every writer shares the
+    depth limit: a note nested deeper than the scan reaches would mark the scan incomplete
+    and pause ticket writes until someone removed it by hand."""
     parts = validate_relpath(value)
     if not parts[-1].endswith(".md") or parts[-1] == ".md":
         raise ApiError(400, "not_markdown", "Only Markdown (.md) notes are supported.")
+    if len(parts) > companion.MAX_DEPTH + 1:
+        raise ApiError(400, "bad_path", "note folders are nested too deeply to index")
     return parts
 
 
@@ -565,8 +570,7 @@ class CompanionWriter:
         exist there). A mismatch is 409 ``conflict``, like a save.
         """
         path, target, expected = body.get("path"), body.get("hash"), body.get("expectedHash")
-        if len(_path(path)) > companion.MAX_DEPTH + 1:
-            raise ApiError(400, "bad_path", "note folders are nested too deeply to index")
+        _path(path)
         if target is None and expected is None:
             raise ApiError(400, "bad_restore", "hash and expectedHash cannot both be null")
         history = self.index.history
@@ -607,8 +611,7 @@ class CompanionWriter:
     def create_note(self, ws: Workspace, body: dict) -> dict:
         with self.lock:
             path = body.get("path")
-            if len(_path(path)) > companion.MAX_DEPTH + 1:
-                raise ApiError(400, "bad_path", "note folders are nested too deeply to index")
+            _path(path)
             return self._write_source(ws, path, _note_data(body.get("content", "")), None)
 
     def save_note(self, ws: Workspace, body: dict) -> dict:
@@ -701,8 +704,7 @@ class CompanionWriter:
     def _move_paths(self, body: dict) -> tuple[str, str]:
         old, new = body.get("path"), body.get("newPath")
         for value in (old, new):
-            if len(_path(value)) > companion.MAX_DEPTH + 1:
-                raise ApiError(400, "bad_path", "note folders are nested too deeply to index")
+            _path(value)
         if old == new:
             raise ApiError(400, "same_path", "the new path is the note's current path")
         return old, new

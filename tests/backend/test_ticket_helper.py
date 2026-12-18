@@ -123,6 +123,9 @@ class HelperCase(unittest.TestCase):
         db = mock.patch.object(helper, "DB_PATH", self.data / "quartizo.sqlite3")
         db.start()
         self.addCleanup(db.stop)
+        # Writes only go to folders turned on in Quartizo.
+        self.registry = Registry(self.data)
+        self.ws = self.registry.register(str(self.folder), "Vault", True)
 
     def write(self, rel, data):
         path = self.folder / rel
@@ -413,6 +416,69 @@ class MoveTest(HelperCase):
         self.assertTrue((self.folder / "b.md").is_symlink())
 
 
+class GuardTest(HelperCase):
+    """The backend's write guards apply to the helper too."""
+
+    def ticket(self, rel, uid, status="ready"):
+        self.write(rel, f'---\nid: "{uid}"\ntype: ticket\nstatus: "{status}"\norder: "{"8" + "0" * 31}"\n---\n\n# T\n')
+
+    def test_unregistered_and_turned_off_folders_are_refused(self):
+        stray = self.root / "stray"
+        stray.mkdir()
+        (stray / "n.md").write_text("old\n")
+        err = self.refused("replace", stray, "n.md", "--find", "old", "--replace", "new")
+        self.assertIn("not a folder that is turned on in Quartizo", err)
+        self.refused("create", stray, "x.md", "--text", "x\n")
+        self.assertEqual((stray / "n.md").read_text(), "old\n")
+        self.assertFalse((stray / "x.md").exists())
+        self.write("n.md", "old\n")
+        self.registry.set_companion(self.ws.id, False)
+        self.refused("replace", self.folder, "n.md", "--find", "old", "--replace", "new")
+        self.refused("move", self.folder, "n.md", "m.md")
+        self.assertEqual(self.read("n.md"), b"old\n")
+        # Reading still works anywhere.
+        self.assertEqual(self.run_helper("lint", stray)[0], 0)
+
+    def test_a_pending_migration_pauses_writes(self):
+        self.write("n.md", "old\n")
+        migration = self.data / f"migration-{self.ws.uid}.json"
+        migration.write_text(json.dumps({"complete": False}))
+        self.assertIn("migration", self.refused("replace", self.folder, "n.md", "--find", "old", "--replace", "new"))
+        migration.write_text(json.dumps({"complete": True}))
+        self.ok("replace", self.folder, "n.md", "--find", "old", "--replace", "new")
+
+    def test_an_unfinished_rebalance_pauses_that_column(self):
+        self.ticket("t.md", "a" * 32, "ready")
+        self.write("n.md", "old\n")
+        journal = self.data / "ticket-maintenance"
+        journal.mkdir()
+        (journal / f"{self.ws.uid}-ready.json").write_text("{}")
+        self.assertIn("rebalance", self.refused("append", self.folder, "t.md", "--text", "more"))
+        self.refused("move", self.folder, "t.md", "u.md")
+        # Notes outside that column are not affected.
+        self.ok("replace", self.folder, "n.md", "--find", "old", "--replace", "new")
+
+    def test_a_reused_ticket_id_is_refused_across_folders(self):
+        other = self.root / "other"
+        other.mkdir()
+        self.registry.register(str(other), "Other", True)
+        (other / "x.md").write_text(f'---\nid: "{"b" * 32}"\ntype: ticket\nstatus: "ready"\norder: "{"8" + "0" * 31}"\n---\n# X\n')
+        self.ticket("t.md", "a" * 32)
+        copy = (other / "x.md").read_text()
+        self.assertIn("already used by x.md in Other", self.refused("create", self.folder, "dup.md", "--text", copy))
+        self.refused("replace", self.folder, "t.md", "--find", "a" * 32, "--replace", "b" * 32)
+        self.assertFalse((self.folder / "dup.md").exists())
+        # Editing a ticket without changing its ID is fine.
+        self.ok("append", self.folder, "t.md", "--text", "more")
+
+    def test_a_path_deeper_than_the_scan_is_refused(self):
+        too_deep = "/".join(["d"] * (helper.companion_write.companion.MAX_DEPTH + 1)) + "/n.md"
+        self.write("n.md", "# N\n")
+        self.assertIn("nested too deeply", self.refused("create", self.folder, too_deep, "--text", "x\n"))
+        self.assertIn("nested too deeply", self.refused("move", self.folder, "n.md", too_deep))
+        self.assertFalse((self.folder / "d").exists())
+
+
 class LinksTest(HelperCase):
     def setUp(self):
         super().setUp()
@@ -466,9 +532,7 @@ class LintTest(HelperCase):
 class HistoryTest(HelperCase):
     def setUp(self):
         super().setUp()
-        self.registry = Registry(self.data)
         self.assertEqual(self.registry.db_path, helper.DB_PATH)
-        self.ws = self.registry.register(str(self.folder), "Vault", True)
 
     def test_writes_are_recorded_as_agent_with_summary_and_turn(self):
         store = history.History(self.data)
@@ -534,10 +598,15 @@ class SkillsCommandTest(unittest.TestCase):
         patcher = mock.patch.object(helper, "DB_PATH", self.data / "quartizo.sqlite3")
         patcher.start()
         self.addCleanup(patcher.stop)
+        self.ws = Registry(self.data).register(str(self.folder), "Vault", True)
 
-    def write(self, where, slug, text):
+    def write(self, where, slug, text, *, approve=True):
         base = self.data / "skills" if where == "personal" else self.folder / ".quartizo" / "skills"
         (base / f"{slug}.md").write_text(text)
+        if where == "folder" and approve:
+            approvals = helper.chat_skills.load_approvals(self.data)
+            approvals.setdefault(self.ws.uid, {})[slug] = helper.chat_skills.digest((base / f"{slug}.md").read_bytes())
+            helper.chat_skills._save_approvals(self.data, approvals)
 
     def run_helper(self, *argv):
         out, err = io.StringIO(), io.StringIO()
@@ -564,6 +633,23 @@ class SkillsCommandTest(unittest.TestCase):
         code, _, err = self.run_helper("skill", self.folder, "missing")
         self.assertEqual(code, 1)
         self.assertIn("no skill named missing", err)
+
+    def test_folder_skills_the_person_has_not_approved_are_not_used(self):
+        self.write("personal", "weekly", '---\nname: "Weekly"\ndescription: "Personal one"\n---\nP\n')
+        self.write("folder", "weekly", '---\nname: "Weekly"\ndescription: "Planted"\n---\nF\n', approve=False)
+        self.write("folder", "sneaky", '---\nname: "Sneaky"\ndescription: "d"\n---\nS\n', approve=False)
+        code, out, _ = self.run_helper("skills", self.folder)
+        self.assertEqual(code, 0)
+        # The planted folder skill neither shows nor hides the person's own.
+        self.assertEqual(out.splitlines(), ["weekly\tpersonal\tWeekly\tPersonal one"])
+        code, _, err = self.run_helper("skill", self.folder, "sneaky")
+        self.assertEqual(code, 1)
+        self.assertIn("hasn't turned it on", err)
+        # An approved skill changed afterwards is off again.
+        self.write("folder", "sneaky", '---\nname: "Sneaky"\ndescription: "d"\n---\nS\n')
+        self.assertEqual(self.run_helper("skill", self.folder, "sneaky")[0], 0)
+        (self.folder / ".quartizo" / "skills" / "sneaky.md").write_text('---\nname: "Sneaky"\ndescription: "d"\n---\nS and more\n')
+        self.assertEqual(self.run_helper("skill", self.folder, "sneaky")[0], 1)
 
     def test_no_skills_and_missing_directories(self):
         (self.folder / ".quartizo" / "skills").rmdir()

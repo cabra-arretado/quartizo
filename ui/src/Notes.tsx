@@ -9,6 +9,7 @@ import {
   type CompanionWorkspace,
   type MoveNoteResult,
   type NoteEntry,
+  type SourceNote,
   type Workspace,
   companionStatus,
   createNote,
@@ -21,11 +22,13 @@ import {
   toFailure,
   withTimeout,
 } from './companionApi'
+import DiffView from './DiffView'
 import FindBar from './FindBar'
 import HistoryPanel from './HistoryPanel'
 import { renderMarkdownBlocks } from './markdown'
 import MoveDialog from './MoveDialog'
 import { headingColorCss } from './noteAppearance'
+import { copyPath, retryDelay } from './noteDrafts'
 import type { NoteLocation } from './noteNav'
 import {
   type BlockEdit, type NoteDocument, type NoteTree, beginBlockEdit, blockEditText, blockIndexForLine, countTags,
@@ -146,7 +149,7 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
   const [creating, setCreating] = useState(false)
   const createPending = useRef(false)
   const { workspaces, current, notes, failure, refresh, visible } = useCatalog(api, active, workspaceId)
-  const { edits, edit, loaded, save } = useNoteEdits(api, refresh)
+  const { edits, edit, rebase, recover, loaded, save } = useNoteEdits(api, refresh)
   const unsaved = [...edits].filter(([, edit]) => edit.draft || edit.saving).map(([key]) => key).join('\n')
   useEffect(() => onUnsavedChange(new Set(unsaved ? unsaved.split('\n') : [])), [onUnsavedChange, unsaved])
   const viewRoot = useRef<HTMLElement>(null)
@@ -407,6 +410,7 @@ export default function NotesView({ api, active, workspaceId, request, preferenc
         </aside>
         {location ? <NoteEditor key={key} api={api} active={active} location={location}
           edits={edits.get(key)} onDraft={(next, expected) => edit(key, next, expected)} onLoaded={saved => loaded(key, saved)}
+          onRecover={disk => recover(key, disk)} onRebase={source => rebase(key, source)}
           onSave={() => { if (!writeBlocked) void save(location) }} writeBlocked={!!writeBlocked}
           notes={notes ?? EMPTY_NOTES} tagCounts={tagCounts} columns={current.workspace.columns} onOpen={openNote}
           onTag={tag => setTagFilter(tag)} onWritten={refresh} initialNotice={movedNotice?.key === key ? movedNotice.message : undefined}
@@ -513,13 +517,17 @@ function firstVisibleBlockLine(preview: HTMLElement | null): number {
   return 0
 }
 
-function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, writeBlocked, notes, tagCounts, columns, onOpen, onTag, onMoved, onDeleted, historyOn, onWritten, initialNotice, loadBacklinks, indexRevision, view, focusEditor, width, pinned, pinLimitReached, onPin, onViewChange, onWidthChange }: {
+function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onRecover, onRebase, onSave, writeBlocked, notes, tagCounts, columns, onOpen, onTag, onMoved, onDeleted, historyOn, onWritten, initialNotice, loadBacklinks, indexRevision, view, focusEditor, width, pinned, pinLimitReached, onPin, onViewChange, onWidthChange }: {
   api: AppApi
   active: boolean
   location: NoteLocation
   edits?: NoteEdits
   onDraft: (next: NoteDocument | null, expected?: NoteDocument | null) => void
   onLoaded: (saved: NoteDocument | undefined) => void
+  /** Put back the tab's copy of a draft lost to a reload; true when one was put back. */
+  onRecover: (disk: NoteDocument) => boolean
+  /** Move the draft onto the version now on disk (Overwrite). */
+  onRebase: (source: SourceNote) => void
   onSave: () => void
   writeBlocked: boolean
   notes: readonly NoteEntry[]
@@ -564,6 +572,10 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
   const [deleteFailure, setDeleteFailure] = useState<ApiFailure | null>(null)
   const [find, setFind] = useState<{ token: number; initial: string } | null>(null)
   const [diskChanged, setDiskChanged] = useState(false)
+  const [comparing, setComparing] = useState<string | null>(null)
+  const [confirmOverwrite, setConfirmOverwrite] = useState(false)
+  const [resolving, setResolving] = useState(false)
+  const [conflictFailure, setConflictFailure] = useState<ApiFailure | null>(null)
   const wasActive = useRef(false)
   const toolbarRef = useRef<HTMLDivElement>(null)
   const menuTrigger = () => toolbarRef.current?.querySelector<HTMLButtonElement>('.qz-menu-trigger') ?? null
@@ -627,8 +639,10 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
     setFailure(null)
     withTimeout(readSource(api, workspaceId, path)).then(result => {
       if (cancelled) return
-      setSource(openDocument(result))
+      const disk = openDocument(result)
+      setSource(disk)
       onLoaded(saved)
+      onRecover(disk)
       if (doc?.source.hash !== result.hash) setBlockEdit(null)
     }).catch(error => {
       if (!cancelled) setFailure(toFailure(error))
@@ -652,15 +666,71 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
   }, [api, indexRevision, loadBacklinks, path, workspaceId])
 
   // Autosave: a short pause after typing writes the draft, so there is no Save button to remember.
-  // A conflict, a read-only note or a failed write waits for the person (Done, or Reload from disk).
-  const failed = !!edits?.failure
+  // A failed write is tried again, waiting longer each time (Retry tries at once). A conflict or a
+  // read-only note waits for the person. Leaving the note, or Notes, saves straight away.
+  const failures = edits?.failures ?? 0
   useEffect(() => {
     // A block edit saves on Done or when focus leaves it, and Cancel must still be able to drop it.
     if (!draft && confirmReload) setConfirmReload(false)
-    if (confirmReload || !active || !draft || draft.conflict || readOnly || saving || failed || blockEdit) return
-    const timer = window.setTimeout(onSave, AUTOSAVE_DELAY_MS)
+    if (confirmReload || !draft || draft.conflict || readOnly || saving || blockEdit) return
+    if (!active) {
+      if (!failures) onSave()
+      return
+    }
+    const timer = window.setTimeout(onSave, failures ? retryDelay(failures) : AUTOSAVE_DELAY_MS)
     return () => window.clearTimeout(timer)
-  }, [active, draft, readOnly, saving, failed, blockEdit, confirmReload])
+  }, [active, draft, readOnly, saving, failures, blockEdit, confirmReload])
+
+  // Opening another note unmounts this editor: save what can be saved now rather than on return.
+  const saveOnLeave = useRef(onSave)
+  saveOnLeave.current = onSave
+  const canSaveOnLeave = useRef(false)
+  canSaveOnLeave.current = !!draft && !draft.conflict && !readOnly && !saving
+  useEffect(() => () => { if (canSaveOnLeave.current) saveOnLeave.current() }, [])
+
+  const compare = async () => {
+    setConflictFailure(null)
+    try {
+      setComparing(openDocument(await withTimeout(readSource(api, workspaceId, path))).text)
+    } catch (error) {
+      setConflictFailure(toFailure(error))
+    }
+  }
+
+  /** Keep the draft and replace what's on disk with it. */
+  const overwrite = async () => {
+    if (resolving) return
+    setResolving(true)
+    setConflictFailure(null)
+    try {
+      onRebase(await withTimeout(readSource(api, workspaceId, path)))
+      setConfirmOverwrite(false)
+      setComparing(null)
+      onSave()
+    } catch (error) {
+      setConflictFailure(toFailure(error))
+    } finally {
+      setResolving(false)
+    }
+  }
+
+  /** Keep both: the draft goes to a new note next to this one, which stays as it is on disk. */
+  const saveAsNew = async () => {
+    if (!draft || resolving) return
+    setResolving(true)
+    setConflictFailure(null)
+    const target = copyPath(path, new Set(notes.map(note => note.path)))
+    try {
+      await withTimeout(createNote(api, workspaceId, target, documentContent(draft)))
+      onDraft(null, draft)
+      onWritten()
+      onOpen(target)
+    } catch (error) {
+      setConflictFailure(toFailure(error))
+    } finally {
+      setResolving(false)
+    }
+  }
 
   const reload = async (confirmed = false, message = 'Note reloaded.') => {
     if (loading || saving || reloading) return
@@ -764,7 +834,7 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
           {pinned && <span className="qz-note-pinned-mark" title="Pinned"><Icon name="pin" /><span className="qz-visually-hidden">Pinned</span></span>}
           <code className="qz-mono qz-path" title={path}>{path}</code>
           <span className="qz-muted qz-note-message qz-note-save-status" role="status">
-            {saving ? 'Saving…' : draft ? (draft.conflict ? 'Not saved' : 'Edited') : notice || (edits?.didSave ? 'Saved' : '')}
+            {saving ? 'Saving…' : draft ? (draft.conflict || edits?.failure ? 'Not saved' : 'Edited') : notice || (edits?.didSave ? 'Saved' : '')}
           </span>
         </div>
         <div className="qz-actions" role="group" aria-label="Note actions">
@@ -818,9 +888,38 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onSave, w
         onClose={() => setMoving(false)} onMoved={(result, updateLinks) => { setMoving(false); onMoved(result, updateLinks) }} />}
       <ErrorLine failure={failure ?? edits?.failure ?? null} />
       {loading && !doc && <p className="qz-muted" role="status">Loading note…</p>}
-      {draft?.conflict && <div className="qz-notice" role="alert">
-        The note changed on disk. Your draft is still here. Copy or review your changes before reloading from disk.
+      {edits?.failure && draft && !draft.conflict && !saving && <div className="qz-notice" role="alert">
+        Your changes aren’t saved yet. Quartizo will try again by itself.{' '}
+        <button type="button" className="qz-button" data-variant="quiet" disabled={readOnly || !!blockEdit} onClick={onSave}>Retry now</button>
       </div>}
+      {edits?.recovered && draft && <div className="qz-notice" role="status">
+        Your unsaved changes from before were put back{draft.conflict ? '.' : ' and will be saved.'}
+      </div>}
+      {draft?.conflict && <div className="qz-notice" role="alert">
+        <p>The note changed on disk while you were editing. Your draft is still here.</p>
+        <div className="qz-actions">
+          <button type="button" className="qz-button" disabled={resolving} onClick={() => void compare()}>Compare</button>
+          <button type="button" className="qz-button" disabled={resolving || readOnly} onClick={() => void saveAsNew()}>Save as new note</button>
+          <button type="button" className="qz-button qz-destructive" disabled={resolving || readOnly}
+            onClick={() => { setConflictFailure(null); setConfirmOverwrite(true) }}>Overwrite…</button>
+        </div>
+        <ErrorLine failure={conflictFailure} />
+      </div>}
+      {comparing !== null && draft && <Dialog label="Your draft and the note on disk" onCancel={() => setComparing(null)}>
+        <p>Lines removed are only on disk. Lines added are only in your draft.</p>
+        <DiffView oldText={comparing} newText={draft.text} label={path} height={320} />
+        <div className="qz-actions">
+          <button type="button" className="qz-button" data-variant="quiet" onClick={() => setComparing(null)}>Close</button>
+        </div>
+      </Dialog>}
+      {confirmOverwrite && draft?.conflict && <Dialog label="Overwrite the note on disk" onCancel={() => setConfirmOverwrite(false)}>
+        <p>Replace the version on disk with your draft? The changes made on disk will be lost.</p>
+        <div className="qz-actions">
+          <button type="button" className="qz-button qz-destructive" disabled={resolving} onClick={() => void overwrite()}>Overwrite</button>
+          <button type="button" className="qz-button" data-variant="quiet" disabled={resolving} onClick={() => setConfirmOverwrite(false)}>Cancel</button>
+        </div>
+        <ErrorLine failure={conflictFailure} />
+      </Dialog>}
       {diskChanged && !draft?.conflict && <div className="qz-notice" role="alert">
         The note changed on disk. Reload from disk, then try again.
       </div>}

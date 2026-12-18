@@ -38,6 +38,14 @@ describe('skillsFor', () => {
     expect(skillsFor(list, 2, true).map(s => s.name)).toEqual(['alpha', 'Weekly (vault)'])
     expect(skillsFor(list, 3, true).map(s => s.name)).toEqual(['alpha', 'Other folder', 'Weekly'])
   })
+  it('lets a folder skill waiting for approval hide nothing and never be used', () => {
+    const planted = [
+      skill({ slug: 'weekly', name: 'Weekly', workspaceId: null }),
+      skill({ slug: 'weekly', name: 'Planted', workspaceId: 2, enabled: false, needsApproval: true }),
+    ]
+    expect(skillsFor(planted, 2).map(skillId)).toEqual(['2:weekly', 'personal:weekly'])
+    expect(skillsFor(planted, 2, true).map(skillId)).toEqual(['personal:weekly'])
+  })
 })
 
 describe('context', () => {
