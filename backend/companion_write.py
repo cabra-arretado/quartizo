@@ -47,6 +47,9 @@ _ID = re.compile(r"(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"
 SNAPSHOT_SECONDS = 5.0
 
 
+TICKET_FIELDS = ("id", "type", "status", "order")
+
+
 class Snapshot(list):
     """One live identity inventory with constant-time duplicate checks."""
 
@@ -613,7 +616,14 @@ class CompanionWriter:
             path = body.get("path")
             _path(path)
             data = _note_data(body.get("content", ""))
-            # A copy of a ticket (Notes' "Save as new note") must not reuse its ID.
+            plain = body.get("plain", False)
+            if not isinstance(plain, bool):
+                raise ApiError(400, "bad_content", "plain must be true or false")
+            if plain and mdsource.parse_metadata(data).ticket:
+                # Notes' "Save as new note": the copy of a ticket is a plain note. The same
+                # YAML reading as Demote decides what a ticket is, quoted keys included.
+                data = frontmatter_patch.patch(path, data, unset=list(TICKET_FIELDS), allow_protected=True)
+            # A copy of a ticket must not reuse its ID.
             ticket_id = mdsource.parse_metadata(data).ticket_id
             if ticket_id and self._snapshot().identities[ticket_id]:
                 raise ApiError(409, "duplicate_id", "this ticket ID is already used by another note")

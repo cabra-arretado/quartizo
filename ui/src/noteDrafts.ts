@@ -124,19 +124,6 @@ export function copyPath(path: string, taken: ReadonlySet<string>): string {
   }
 }
 
-const TICKET_TYPE_LINE = /^type[ \t]*:[ \t]*(["']?)ticket\1[ \t]*(?:#.*)?$/
-const FRONTMATTER = /^---[ \t]*\n(?:[\s\S]*?\n)?(?:---|\.\.\.)[ \t]*(?:\n|$)/
-
-/**
- * The text for "Save as new note": a ticket's copy becomes a plain note (its `type: ticket`
- * line is dropped), so it can't share the original's ticket ID. Other text is unchanged.
- */
-export function plainCopy(text: string): string {
-  const head = FRONTMATTER.exec(text)?.[0]
-  if (!head) return text
-  return head.split('\n').filter(line => !TICKET_TYPE_LINE.test(line)).join('\n') + text.slice(head.length)
-}
-
 /**
  * The notes to write to disk when the page is hidden or closed, or Notes is left: every
  * draft that can be saved, except one with a block edit still open (its Cancel must still be

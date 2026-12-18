@@ -141,8 +141,9 @@ function Zo(e, t) {
 function Go(e, t, n) {
   return e.get(Re(t, "backlinks") + Ct({ path: n }));
 }
-function Bs(e, t, n, a) {
-  return e.post(Re(t, "notes"), a === void 0 ? { path: n } : { path: n, content: a });
+function Bs(e, t, n, a, r) {
+  const s = a === void 0 ? { path: n } : { path: n, content: a };
+  return e.post(Re(t, "notes"), r != null && r.plain ? { ...s, plain: !0 } : s);
 }
 function Yo(e, t, n, a, r, s) {
   const o = { path: n, content: a, expectedHash: r };
@@ -1012,8 +1013,8 @@ function Pa({
   const m = on(), [g, q] = E(!1), z = W(null), x = W(null), w = W(null), y = W(!1), v = W(h);
   v.current = h;
   const N = (k) => {
-    var S;
-    y.current !== k && (y.current = k, q(k), (S = v.current) == null || S.call(v, k));
+    var A;
+    y.current !== k && (y.current = k, q(k), (A = v.current) == null || A.call(v, k));
   }, b = () => N(!1);
   X(() => {
     r || b();
@@ -1021,17 +1022,17 @@ function Pa({
     y.current = !1;
   }, []), qc(g, x, w), X(() => {
     if (!g) return;
-    const k = (S) => {
+    const k = (A) => {
       var B;
-      S.target instanceof Node && ((B = z.current) != null && B.contains(S.target)) || b();
+      A.target instanceof Node && ((B = z.current) != null && B.contains(A.target)) || b();
     };
     return document.addEventListener("mousedown", k), () => document.removeEventListener("mousedown", k);
   }, [g]), X(() => {
     if (!g) return;
-    const k = (S) => {
+    const k = (A) => {
       var F, M;
-      const B = S.target, U = B instanceof Node && !!((F = z.current) != null && F.contains(B));
-      S.key !== "Escape" || !(U || B === document.body) || (U && S.stopPropagation(), b(), (M = x.current) == null || M.focus());
+      const B = A.target, U = B instanceof Node && !!((F = z.current) != null && F.contains(B));
+      A.key !== "Escape" || !(U || B === document.body) || (U && A.stopPropagation(), b(), (M = x.current) == null || M.focus());
     };
     return document.addEventListener("keydown", k, !0), () => document.removeEventListener("keydown", k, !0);
   }, [g]);
@@ -1040,20 +1041,20 @@ function Pa({
     return [...((k = w.current) == null ? void 0 : k.querySelectorAll('[role="menuitemradio"]:not(:disabled)')) ?? []];
   };
   X(() => {
-    var S;
+    var A;
     if (!g) return;
     const k = R();
-    (S = k.find((B) => B.getAttribute("aria-checked") === "true") ?? k[0]) == null || S.focus();
+    (A = k.find((B) => B.getAttribute("aria-checked") === "true") ?? k[0]) == null || A.focus();
   }, [g]);
   const D = async (k) => {
-    const S = await p(k);
-    S === "close" ? b() : S === "picked" && y.current && (b(), f == null || f());
+    const A = await p(k);
+    A === "close" ? b() : A === "picked" && y.current && (b(), f == null || f());
   }, _ = (k) => {
-    const S = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[k.key], B = R();
+    const A = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[k.key], B = R();
     if (!B.length) return;
     const U = B.indexOf(document.activeElement);
     let F;
-    S ? F = B[(U + S + B.length) % B.length] : k.key === "Home" ? F = B[0] : k.key === "End" && (F = B[B.length - 1]), F && (k.preventDefault(), F.focus());
+    A ? F = B[(U + A + B.length) % B.length] : k.key === "Home" ? F = B[0] : k.key === "End" && (F = B[B.length - 1]), F && (k.preventDefault(), F.focus());
   };
   return /* @__PURE__ */ u(
     "div",
@@ -1061,8 +1062,8 @@ function Pa({
       ref: z,
       className: t ? `qz-picker ${t}` : "qz-picker",
       onBlur: (k) => {
-        var S;
-        g && k.relatedTarget instanceof Node && !((S = z.current) != null && S.contains(k.relatedTarget)) && b();
+        var A;
+        g && k.relatedTarget instanceof Node && !((A = z.current) != null && A.contains(k.relatedTarget)) && b();
       },
       children: [
         /* @__PURE__ */ l(
@@ -1081,8 +1082,8 @@ function Pa({
           }
         ),
         g && /* @__PURE__ */ u("div", { ref: w, id: m, className: "qz-picker-list qz-panel-surface", children: [
-          /* @__PURE__ */ l("div", { role: "menu", "aria-label": e, "aria-busy": i, className: "qz-picker-choices", onKeyDown: _, children: s.map((k, S) => {
-            const B = `${m}-${S}`;
+          /* @__PURE__ */ l("div", { role: "menu", "aria-label": e, "aria-busy": i, className: "qz-picker-choices", onKeyDown: _, children: s.map((k, A) => {
+            const B = `${m}-${A}`;
             return /* @__PURE__ */ u(
               "button",
               {
@@ -1093,7 +1094,7 @@ function Pa({
                 "aria-label": k.label,
                 "aria-describedby": B,
                 disabled: k.held,
-                tabIndex: S === o ? 0 : -1,
+                tabIndex: A === o ? 0 : -1,
                 onClick: () => {
                   i || D(k.id);
                 },
@@ -1355,8 +1356,8 @@ function Mc({ api: e, slot: t, active: n, running: a, onPicked: r, pending: s, o
     q(!0), x("");
     try {
       return await h(() => li(e, t, k), () => ({ pin: k, served: "", withheld: null })), "picked";
-    } catch (S) {
-      return x(Rc(S)), "stay";
+    } catch (A) {
+      return x(Rc(A)), "stay";
     } finally {
       q(!1);
     }
@@ -1683,15 +1684,15 @@ function Qc({
     var B;
     const k = i.current;
     if (!k) return;
-    const S = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const A = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     return k.open || (B = k.showModal) == null || B.call(k), () => {
-      k.open && k.close(), S != null && S.isConnected && S.focus();
+      k.open && k.close(), A != null && A.isConnected && A.focus();
     };
   }, []), X(() => {
     let k = !1;
-    const S = a.changes.filter((B) => B.hash !== null).slice(0, Jc);
+    const A = a.changes.filter((B) => B.hash !== null).slice(0, Jc);
     return (async () => {
-      for (const B of S)
+      for (const B of A)
         try {
           const U = await ol(e, t, B.path);
           if (k) return;
@@ -1705,19 +1706,19 @@ function Qc({
     };
   }, [e, a, t]);
   const y = a.changes.filter((k) => cr(k) === "agent"), v = a.changes.filter((k) => cr(k) !== "agent"), N = y.filter((k) => {
-    var S;
-    return ((S = d[k.path]) == null ? void 0 : S.status) !== "restored";
+    var A;
+    return ((A = d[k.path]) == null ? void 0 : A.status) !== "restored";
   }), b = (k) => Ia(e, t, k.path, k.hash, k.expectedHash), R = async (k) => {
     f(!0), g("");
     try {
-      const S = await Zl(k, b);
-      h((B) => ({ ...B, ...Object.fromEntries(S.map((U) => [U.path, U])) })), g(Gl(S));
+      const A = await Zl(k, b);
+      h((B) => ({ ...B, ...Object.fromEntries(A.map((U) => [U.path, U])) })), g(Gl(A));
     } finally {
       f(!1);
     }
-  }, D = (k, S) => {
+  }, D = (k, A) => {
     const B = k.filter(Wl).map((U) => U.path);
-    B.length ? z({ label: S, files: B, run: () => void R(k) }) : R(k);
+    B.length ? z({ label: A, files: B, run: () => void R(k) }) : R(k);
   }, _ = (k) => /* @__PURE__ */ l(
     Vc,
     {
@@ -1818,7 +1819,7 @@ function ad({
   focusRequest: p = 0
 }) {
   var P, ce;
-  const { uid: f } = n, m = Ba(), g = r[f], q = o[f], [z, x] = E(""), [w, y] = E(!1), [v, N] = E(null), [b, R] = E(null), [D, _] = E(""), [k, S] = E(0), [B, U] = E(!1), [F, M] = E(!1), [C, A] = E(null), [T, O] = E(!1), [Z, H] = E(!1), J = W(null), fe = W(0), ge = W(null), ke = W(null), Ce = W(null), De = W(!1), Ie = W(0), We = W(Promise.resolve()), Ue = W(null), [Le, Me] = E(null), [I, V] = E(null), [oe, $e] = E(), [ue, se] = E(), Pe = W({ model: oe, mode: ue });
+  const { uid: f } = n, m = Ba(), g = r[f], q = o[f], [z, x] = E(""), [w, y] = E(!1), [v, N] = E(null), [b, R] = E(null), [D, _] = E(""), [k, A] = E(0), [B, U] = E(!1), [F, M] = E(!1), [C, S] = E(null), [T, O] = E(!1), [Z, H] = E(!1), J = W(null), fe = W(0), ge = W(null), ke = W(null), Ce = W(null), De = W(!1), Ie = W(0), We = W(Promise.resolve()), Ue = W(null), [Le, Me] = E(null), [I, V] = E(null), [oe, $e] = E(), [ue, se] = E(), Pe = W({ model: oe, mode: ue });
   Pe.current = { model: oe, mode: ue };
   const [qe, me] = E(null), Ve = W(0), Be = W({ workspace: n, stored: g, note: q, skill: Le, skills: I });
   Zt(() => {
@@ -1862,7 +1863,7 @@ function ad({
     (je = ge.current) == null || je.abort();
     const xe = new AbortController();
     ge.current = xe, cc(e, Q, Ke.current, { stoppedAt: ve, signal: xe.signal }).then((rt) => {
-      ge.current === xe && (ge.current = null), !(xe.signal.aborted || fe.current !== ze || !rt.changes.length) && A({ workspaceId: Q.workspaceId, data: rt });
+      ge.current === xe && (ge.current = null), !(xe.signal.aborted || fe.current !== ze || !rt.changes.length) && S({ workspaceId: Q.workspaceId, data: rt });
     }, () => {
     });
   };
@@ -1941,7 +1942,7 @@ function ad({
   const be = async ($, Q, ve) => {
     var ln;
     const { workspace: ze, stored: xe, note: je, skill: rt, skills: Yt } = Be.current;
-    N((Xe) => Xe && $.includes(Xe.message) ? null : Xe), _(""), fe.current += 1, (ln = ge.current) == null || ln.abort(), ge.current = null, A(null), O(!1), Je(J.current);
+    N((Xe) => Xe && $.includes(Xe.message) ? null : Xe), _(""), fe.current += 1, (ln = ge.current) == null || ln.abort(), ge.current = null, S(null), O(!1), Je(J.current);
     const Xn = !!ze.companion && ze.keepHistory !== !1, It = (Xe, Ee) => {
       J.current = { turnId: Xe, workspaceId: ze.id, key: Ee, marker: { sendId: Q == null ? void 0 : Q.sendId, message: $ }, sentAt: Date.now(), sawRunning: !1 }, H(!0);
     };
@@ -1979,7 +1980,7 @@ function ad({
   }, pe = ($, Q, ve = null) => {
     Ie.current += 1, y(!0);
     const ze = We.current.then(() => be($, Q, ve)).finally(() => {
-      Ie.current -= 1, Ie.current || y(!1), S((xe) => xe + 1);
+      Ie.current -= 1, Ie.current || y(!1), A((xe) => xe + 1);
     });
     return We.current = ze.catch(() => {
     }), ze;
@@ -2089,7 +2090,7 @@ function ad({
           "data-variant": "quiet",
           "aria-label": "Dismiss changed notes",
           onClick: () => {
-            O(!1), A(null);
+            O(!1), S(null);
           },
           children: /* @__PURE__ */ l(Y, { name: "close" })
         }
@@ -2221,7 +2222,7 @@ function ad({
     ),
     lt ? /* @__PURE__ */ u("div", { className: "qz-notice qz-error qz-stack", role: "alert", "data-code": "permission", children: [
       /* @__PURE__ */ l("p", { children: Ys }),
-      /* @__PURE__ */ l("div", { children: /* @__PURE__ */ l("button", { type: "button", className: "qz-button", onClick: () => S(($) => $ + 1), children: "Check again" }) })
+      /* @__PURE__ */ l("div", { children: /* @__PURE__ */ l("button", { type: "button", className: "qz-button", onClick: () => A(($) => $ + 1), children: "Check again" }) })
     ] }) : ct && /* @__PURE__ */ l("p", { className: "qz-notice", role: "status", children: "Quartizo can’t check whether the agent is still working. You can start a new chat, but a running reply would continue in the old Conversation." }),
     te === "checking" && /* @__PURE__ */ l(pt, { label: "Loading Conversation…" }),
     te === "embed" && ne && !lt && /* @__PURE__ */ l(
@@ -2368,27 +2369,27 @@ function fi(e, t, n, a, r, s, o) {
     if (!t || !i) return;
     let b = !1, R, D, _;
     const k = async () => {
-      let S = !1;
+      let A = !1;
       try {
         const B = await Te(Wn(e));
         if (b) return;
         if (!B.available) throw new Error(B.error ?? "The Markdown index is unavailable.");
         const U = B.workspaces.filter(({ workspace: T }) => T.companion), F = U.filter(({ workspace: T }) => a === void 0 || T.id === a), M = Object.fromEntries(F.map(({ workspace: T, index: O }) => [T.id, O]));
-        S = F.some(({ index: T }) => T.state === "scanning");
-        const C = JSON.stringify(U.map(({ workspace: T, index: O }) => [T.id, T.columnsVersion, O.indexedAt])), A = JSON.stringify(M);
+        A = F.some(({ index: T }) => T.state === "scanning");
+        const C = JSON.stringify(U.map(({ workspace: T, index: O }) => [T.id, T.columnsVersion, O.indexedAt])), S = JSON.stringify(M);
         if (D !== C) {
           const T = await Te(x.current());
           if (b) return;
           d({ key: n, data: T }), D = C, _ = void 0;
-        } else if (_ !== A) {
+        } else if (_ !== S) {
           const T = y.current;
-          d((O) => (O == null ? void 0 : O.key) === n ? { key: n, data: T(O.data, M) } : O), _ = A;
+          d((O) => (O == null ? void 0 : O.key) === n ? { key: n, data: T(O.data, M) } : O), _ = S;
         }
         f(null), z(!1);
       } catch (B) {
         b || (f(Ne(B)), z(!1));
       }
-      b || (R = setTimeout(k, S ? id : od));
+      b || (R = setTimeout(k, A ? id : od));
     };
     return k(), () => {
       b = !0, clearTimeout(R);
@@ -2595,10 +2596,10 @@ function pd(e) {
   X(() => {
     k(!1);
   }, [x]);
-  const S = q.filter((L) => w[L.id].length === 0).length, B = [
+  const A = q.filter((L) => w[L.id].length === 0).length, B = [
     ...q.filter((L) => !x || _ || w[L.id].length > 0),
     ...w.repair.length > 0 ? [Os] : []
-  ], U = W(null), F = W(null), [M, C] = E({ start: !1, end: !1 }), A = !!i && B.length > 0;
+  ], U = W(null), F = W(null), [M, C] = E({ start: !1, end: !1 }), S = !!i && B.length > 0;
   X(() => {
     const L = U.current;
     if (!L) return;
@@ -2611,7 +2612,7 @@ function pd(e) {
     return be == null || be.observe(L), () => {
       L.removeEventListener("scroll", re), be == null || be.disconnect();
     };
-  }, [A, B.length]);
+  }, [S, B.length]);
   const [T, O] = E(null), [Z, H] = E(null), [J, fe] = E(null), ge = W(null);
   X(() => {
     var L;
@@ -2776,7 +2777,7 @@ function pd(e) {
         i.tickets.length === 1 ? "ticket" : "tickets"
       ] }),
       /* @__PURE__ */ u("div", { className: "qz-actions", children: [
-        i && x && S > 0 && /* @__PURE__ */ l(
+        i && x && A > 0 && /* @__PURE__ */ l(
           "button",
           {
             type: "button",
@@ -2784,7 +2785,7 @@ function pd(e) {
             "data-variant": "quiet",
             "aria-expanded": _,
             onClick: () => k((L) => !L),
-            children: _ ? "Hide empty columns" : `Show empty columns (${S})`
+            children: _ ? "Hide empty columns" : `Show empty columns (${A})`
           }
         ),
         /* @__PURE__ */ l(gi, { statuses: ue }),
@@ -2985,13 +2986,13 @@ function gd(e) {
     }
   }, k = async () => {
     await v.run(() => e.mode === "create" ? Xo(e.api, e.workspace.id, { path: D, title: s.trim(), body: i, status: p }) : Vo(e.api, e.workspace.id, f, p)) && y.current && (n(""), r(!1), o(""), c(""), m(null), e.onClose());
-  }, S = e.mode === "create", B = S ? "New ticket" : "Use existing note", U = !N && !b && !!t.trim() && (S ? !!s.trim() : !!f), F = S ? s.trim() ? t.trim() ? "" : "Enter a note path" : "Enter a title" : t.trim() ? f ? "" : "Preview the note first" : "Enter the note’s path";
+  }, A = e.mode === "create", B = A ? "New ticket" : "Use existing note", U = !N && !b && !!t.trim() && (A ? !!s.trim() : !!f), F = A ? s.trim() ? t.trim() ? "" : "Enter a note path" : "Enter a title" : t.trim() ? f ? "" : "Preview the note first" : "Enter the note’s path";
   return /* @__PURE__ */ u("section", { className: "qz-panel-surface qz-ticket-form", "aria-label": B, children: [
     /* @__PURE__ */ l("h3", { children: B }),
     /* @__PURE__ */ u("form", { className: "qz-stack", onSubmit: (M) => {
       M.preventDefault(), U && k();
     }, children: [
-      S && /* @__PURE__ */ u("label", { className: "qz-field", children: [
+      A && /* @__PURE__ */ u("label", { className: "qz-field", children: [
         "Title",
         /* @__PURE__ */ l(
           "input",
@@ -3014,7 +3015,7 @@ function gd(e) {
           "input",
           {
             className: "qz-input",
-            ref: S ? void 0 : e.firstField,
+            ref: A ? void 0 : e.firstField,
             placeholder: "tickets/fix-login.md",
             value: t,
             disabled: v.pending,
@@ -3023,9 +3024,9 @@ function gd(e) {
             }
           }
         ),
-        S && !a && !!t && /* @__PURE__ */ l("span", { className: "qz-muted qz-field-hint", children: "Suggested from the title. Edit it to choose another location." })
+        A && !a && !!t && /* @__PURE__ */ l("span", { className: "qz-muted qz-field-hint", children: "Suggested from the title. Edit it to choose another location." })
       ] }),
-      S ? /* @__PURE__ */ u("label", { className: "qz-field", children: [
+      A ? /* @__PURE__ */ u("label", { className: "qz-field", children: [
         /* @__PURE__ */ u("span", { children: [
           "Description ",
           /* @__PURE__ */ l("span", { className: "qz-muted", children: "· Optional Markdown" })
@@ -3038,7 +3039,7 @@ function gd(e) {
           /* @__PURE__ */ l("p", { className: "qz-muted", children: "The note’s content and existing properties are preserved." })
         ] })
       ] }),
-      (S || f) && /* @__PURE__ */ u("label", { className: "qz-field", children: [
+      (A || f) && /* @__PURE__ */ u("label", { className: "qz-field", children: [
         "Initial status",
         /* @__PURE__ */ l("select", { className: "qz-input", value: p, disabled: v.pending, onChange: (M) => h(M.target.value), children: e.columns.map((M) => /* @__PURE__ */ l("option", { value: M.id, children: M.label }, M.id)) })
       ] }),
@@ -3046,7 +3047,7 @@ function gd(e) {
       /* @__PURE__ */ l(_e, { failure: g }),
       /* @__PURE__ */ l(_e, { failure: v.failure }),
       /* @__PURE__ */ u("div", { className: "qz-actions", children: [
-        /* @__PURE__ */ l("button", { type: "submit", className: "qz-button", "data-variant": "primary", disabled: !U, children: S ? "Create ticket" : "Add to board" }),
+        /* @__PURE__ */ l("button", { type: "submit", className: "qz-button", "data-variant": "primary", disabled: !U, children: A ? "Create ticket" : "Add to board" }),
         /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: v.pending, onClick: R, children: "Cancel" }),
         !U && F && /* @__PURE__ */ u("span", { className: "qz-muted qz-form-hint", children: [
           F,
@@ -3154,13 +3155,13 @@ function zd(e) {
   const { api: t, preferences: n, onPreferencesChange: a, workspaceId: r, active: s = !0 } = e, o = Sa(), { companions: i, failure: c } = pi(t, s, r), { todoScope: d, todoState: h, todoFilters: p } = n, [f, m] = E(""), g = W(null), [q, z] = E(""), [x, w] = E(!1), y = (n.todoScope !== "all" ? 1 : 0) + (n.todoState !== "open" ? 1 : 0), [v, N] = E(""), b = p.find((I) => I.name.toLocaleLowerCase() === v.trim().toLocaleLowerCase()), R = !!v.trim() && (p.length < Nr || !!b), D = p.find((I) => I.name === q), _ = (D == null ? void 0 : D.scope) === d && (D == null ? void 0 : D.state) === h && (D == null ? void 0 : D.search) === f ? D.name : "", k = (I) => {
     const V = p.find((oe) => oe.name === I);
     z(I), V && (a({ todoScope: V.scope, todoState: V.state }), m(V.search));
-  }, S = (I) => {
+  }, A = (I) => {
     if (I.preventDefault(), !R) return;
     const V = { name: (b == null ? void 0 : b.name) ?? v.trim(), scope: d, state: h, search: f };
     a({ todoFilters: b ? p.map((oe) => oe === b ? V : oe) : [...p, V] }), z(V.name), N("");
   }, B = () => {
     a({ todoFilters: p.filter((I) => I.name !== _) }), z("");
-  }, U = (Me = i == null ? void 0 : i.find((I) => I.workspace.id === r)) == null ? void 0 : Me.workspace.name, F = d === "workspace" ? r ?? void 0 : void 0, M = s && !!(i != null && i.length) && (d === "all" || F !== void 0), { data: C, failure: A, busy: T, refresh: O, reload: Z } = fi(
+  }, U = (Me = i == null ? void 0 : i.find((I) => I.workspace.id === r)) == null ? void 0 : Me.workspace.name, F = d === "workspace" ? r ?? void 0 : void 0, M = s && !!(i != null && i.length) && (d === "all" || F !== void 0), { data: C, failure: S, busy: T, refresh: O, reload: Z } = fi(
     t,
     M,
     `${d}:${F ?? ""}:${h}`,
@@ -3172,7 +3173,7 @@ function zd(e) {
     var V;
     return (V = i == null ? void 0 : i.find((oe) => String(oe.workspace.id) === I)) == null ? void 0 : V.workspace.name;
   }), Ce = Wa(Z), [De, Ie] = E(null), We = (I, V) => `${I.workspaceId}:${I.path}:${V.ordinal}`, Ue = (I, V, oe) => {
-    !s || Ce.pending || A || T || yt(C == null ? void 0 : C.index[String(I.workspaceId)], I) || V.markerStart === void 0 || (Ie(We(I, V)), Ce.run(() => Qo(t, I, V, oe)).finally(() => Ie(null)));
+    !s || Ce.pending || S || T || yt(C == null ? void 0 : C.index[String(I.workspaceId)], I) || V.markerStart === void 0 || (Ie(We(I, V)), Ce.run(() => Qo(t, I, V, oe)).finally(() => Ie(null)));
   };
   if (c) return /* @__PURE__ */ l(_e, { failure: c });
   if (!i) return /* @__PURE__ */ l(pt, { label: "Loading Workspaces…" });
@@ -3256,7 +3257,7 @@ function zd(e) {
             ] }),
             /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: !_, onClick: B, children: "Remove saved filter" })
           ] }),
-          /* @__PURE__ */ u("form", { className: "qz-todo-saved-row", onSubmit: S, children: [
+          /* @__PURE__ */ u("form", { className: "qz-todo-saved-row", onSubmit: A, children: [
             /* @__PURE__ */ u("label", { className: "qz-field", children: [
               "Filter name",
               /* @__PURE__ */ l("input", { className: "qz-input", value: v, maxLength: bd, onChange: (I) => N(I.target.value) })
@@ -3279,17 +3280,17 @@ function zd(e) {
       ] }),
       /* @__PURE__ */ u("div", { className: "qz-actions", children: [
         /* @__PURE__ */ l(gi, { statuses: ge }),
-        A && /* @__PURE__ */ u("button", { type: "button", className: "qz-button", "data-variant": "quiet", "aria-label": "Refresh", onClick: () => void O(), disabled: T || Ce.pending, children: [
+        S && /* @__PURE__ */ u("button", { type: "button", className: "qz-button", "data-variant": "quiet", "aria-label": "Refresh", onClick: () => void O(), disabled: T || Ce.pending, children: [
           /* @__PURE__ */ l(Y, { name: "refresh" }),
           "Try again"
         ] })
       ] })
     ] }),
     /* @__PURE__ */ l(mi, { statuses: ge, names: ke, onSettings: e.onSettings }),
-    /* @__PURE__ */ l(_e, { failure: A }),
+    /* @__PURE__ */ l(_e, { failure: S }),
     /* @__PURE__ */ l(_e, { failure: Ce.failure }),
     (C == null ? void 0 : C.truncated) && /* @__PURE__ */ l("div", { role: "note", className: "qz-notice", children: "Only the first items are listed. Narrow the list with Filter." }),
-    !C && !A && /* @__PURE__ */ l(pt, { label: "Loading TODOs…" }),
+    !C && !S && /* @__PURE__ */ l(pt, { label: "Loading TODOs…" }),
     C && H.length === 0 && /* @__PURE__ */ u("div", { className: "qz-empty", children: [
       /* @__PURE__ */ l("span", { className: "qz-empty-icon", children: /* @__PURE__ */ l(Y, { name: f.trim() ? "search" : "checklist" }) }),
       /* @__PURE__ */ l("h3", { children: f.trim() ? "No matching TODOs" : "No TODOs to show" }),
@@ -3325,7 +3326,7 @@ function zd(e) {
             type: "checkbox",
             "aria-label": `Complete ${Vn(V.text)}`,
             checked: V.checked,
-            disabled: De === We(I, V) || !!A || !!yt(C == null ? void 0 : C.index[String(I.workspaceId)], I) || V.markerStart === void 0,
+            disabled: De === We(I, V) || !!S || !!yt(C == null ? void 0 : C.index[String(I.workspaceId)], I) || V.markerStart === void 0,
             "aria-busy": De === We(I, V) || void 0,
             onChange: (oe) => Ue(I, V, oe.target.checked)
           }
@@ -3634,7 +3635,7 @@ function Hd({ text: e, textarea: t, canReplace: n, initialQuery: a = "", focusTo
     var T, O;
     R.current = !0, z(Ud(wa(((T = t.current) == null ? void 0 : T.value) ?? "", i, D), ((O = t.current) == null ? void 0 : O.selectionStart) ?? 0)), w("");
   }, [D, i, t]);
-  const S = Fe(() => {
+  const A = Fe(() => {
     const T = t.current, O = N.current;
     if (!T || !O || O.end > T.value.length) {
       v(null);
@@ -3648,12 +3649,12 @@ function Hd({ text: e, textarea: t, canReplace: n, initialQuery: a = "", focusTo
     v({ top: fe, left: ke, width: Math.max(2, ge - H.left), height: H.height });
   }, [t]), B = (T) => {
     const O = _[T], Z = t.current;
-    !O || !Z || (Z.setSelectionRange(O.start, O.end), xi(Z, O.start), N.current = { start: O.start, end: O.end }, S());
+    !O || !Z || (Z.setSelectionRange(O.start, O.end), xi(Z, O.start), N.current = { start: O.start, end: O.end }, A());
   };
   X(() => {
     const T = t.current;
     if (!T) return;
-    const O = () => S();
+    const O = () => A();
     T.addEventListener("scroll", O), window.addEventListener("resize", O), window.addEventListener("scroll", O, !0);
     const Z = typeof ResizeObserver > "u" ? null : new ResizeObserver(O);
     Z == null || Z.observe(T);
@@ -3661,10 +3662,10 @@ function Hd({ text: e, textarea: t, canReplace: n, initialQuery: a = "", focusTo
     return H && (Z == null || Z.observe(H)), () => {
       Z == null || Z.disconnect(), T.removeEventListener("scroll", O), window.removeEventListener("resize", O), window.removeEventListener("scroll", O, !0);
     };
-  }, [S, t]), Zt(() => {
+  }, [A, t]), Zt(() => {
     const T = N.current;
-    T && !_.some((O) => O.start === T.start && O.end === T.end) ? (N.current = null, v(null)) : T && S();
-  }, [_, S]), X(() => {
+    T && !_.some((O) => O.start === T.start && O.end === T.end) ? (N.current = null, v(null)) : T && A();
+  }, [_, A]), X(() => {
     !R.current || k < 0 || (R.current = !1, B(k));
   }, [k, _]);
   const U = (T) => {
@@ -3691,7 +3692,7 @@ function Hd({ text: e, textarea: t, canReplace: n, initialQuery: a = "", focusTo
   }, C = () => {
     var T;
     o(), (T = t.current) == null || T.focus();
-  }, A = i ? _.length ? `${k + 1} of ${_.length}` : "No matches" : "";
+  }, S = i ? _.length ? `${k + 1} of ${_.length}` : "No matches" : "";
   return /* @__PURE__ */ u("div", { className: "qz-find-bar", role: "search", "aria-label": "Find in note", onKeyDown: (T) => {
     T.key === "Escape" && (T.preventDefault(), T.stopPropagation(), C());
   }, children: [
@@ -3712,7 +3713,7 @@ function Hd({ text: e, textarea: t, canReplace: n, initialQuery: a = "", focusTo
         }
       )
     ] }),
-    /* @__PURE__ */ l("span", { className: "qz-muted qz-find-count", role: "status", "aria-live": "polite", children: x || A }),
+    /* @__PURE__ */ l("span", { className: "qz-muted qz-find-count", role: "status", "aria-live": "polite", children: x || S }),
     /* @__PURE__ */ u("div", { className: "qz-actions", children: [
       /* @__PURE__ */ l(
         "button",
@@ -3820,7 +3821,7 @@ function Zd(e) {
   return t.code === "content_unavailable" || t.code === "version_not_found" ? "Quartizo did not keep this version’s content." : t.code === "not_utf8" ? "This version is not UTF-8 text, so it can’t be shown." : `Could not load this version: ${t.message}`;
 }
 function Gd({ api: e, workspaceId: t, path: n, currentContent: a, currentHash: r, hasDraft: s, writeProblem: o, onRestored: i, onConflict: c, onClose: d }) {
-  const [h, p] = E(null), [f, m] = E(!1), [g, q] = E(!0), [z, x] = E(null), [w, y] = E(!1), [v, N] = E(null), [b, R] = E(null), [D, _] = E(!1), [k, S] = E(null), [B, U] = E(!1), F = W(null);
+  const [h, p] = E(null), [f, m] = E(!1), [g, q] = E(!0), [z, x] = E(null), [w, y] = E(!1), [v, N] = E(null), [b, R] = E(null), [D, _] = E(!1), [k, A] = E(null), [B, U] = E(!1), F = W(null);
   X(() => {
     var H;
     (H = F.current) == null || H.focus();
@@ -3858,7 +3859,7 @@ function Gd({ api: e, workspaceId: t, path: n, currentContent: a, currentHash: r
       J = !0;
     };
   }, [e, C == null ? void 0 : C.key, C == null ? void 0 : C.hash, n, t]);
-  const A = async () => {
+  const S = async () => {
     const H = h == null ? void 0 : h[h.length - 1];
     if (!(!H || w)) {
       y(!0);
@@ -3873,12 +3874,12 @@ function Gd({ api: e, workspaceId: t, path: n, currentContent: a, currentHash: r
     }
   }, T = async () => {
     if (!(!C || D)) {
-      U(!1), _(!0), S(null);
+      U(!1), _(!0), A(null);
       try {
         await Te(Ia(e, t, n, C.hash, r)), i(C.hash === null);
       } catch (H) {
         const J = Ne(H);
-        J.code === "conflict" ? c() : S(J);
+        J.code === "conflict" ? c() : A(J);
       } finally {
         _(!1);
       }
@@ -3914,7 +3915,7 @@ function Gd({ api: e, workspaceId: t, path: n, currentContent: a, currentHash: r
           "aria-pressed": H.key === v,
           "aria-label": `${ge}, ${J}${H.hash === r ? ", current version" : ""}`,
           onClick: () => {
-            N(H.key === v ? null : H.key), S(null), U(!1);
+            N(H.key === v ? null : H.key), A(null), U(!1);
           },
           children: [
             /* @__PURE__ */ u("span", { className: "qz-version-head", children: [
@@ -3930,7 +3931,7 @@ function Gd({ api: e, workspaceId: t, path: n, currentContent: a, currentHash: r
         }
       ) }, H.key);
     }) }),
-    f && /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: w, onClick: () => void A(), children: w ? "Loading…" : "Show older versions" }),
+    f && /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: w, onClick: () => void S(), children: w ? "Loading…" : "Show older versions" }),
     C && /* @__PURE__ */ u("section", { className: "qz-stack qz-version-detail", "aria-label": "Selected version", children: [
       (b == null ? void 0 : b.state) === "loading" && /* @__PURE__ */ l("p", { className: "qz-muted", role: "status", children: "Loading version…" }),
       (b == null ? void 0 : b.state) === "unavailable" && /* @__PURE__ */ l("p", { className: "qz-muted", children: b.message }),
@@ -4228,16 +4229,16 @@ function du(e, t, n, a, r, s) {
   f.fill(-1, a, s), f.fill(-1, s + h, p);
   let m = new Int32Array(p), g = new Int32Array(p);
   function q(D, _) {
-    let k = 0, S = _, B = _ + D;
-    for (; S < B; ) {
+    let k = 0, A = _, B = _ + D;
+    for (; A < B; ) {
       let U = ut[e.charCodeAt(c++)];
-      if (U < 89) k += U, f[S++] = k;
+      if (U < 89) k += U, f[A++] = k;
       else if (U === 89) {
         let F = ut[e.charCodeAt(c++)] + 2;
-        for (; F--; ) f[S++] = ++k;
+        for (; F--; ) f[A++] = ++k;
       } else {
         let F = ut[e.charCodeAt(c++)];
-        k += 89 + (F < 90 ? F * 91 + ut[e.charCodeAt(c++)] : ut[e.charCodeAt(c++)] * 8281 + ut[e.charCodeAt(c++)] * 91 + ut[e.charCodeAt(c++)]), f[S++] = k;
+        k += 89 + (F < 90 ? F * 91 + ut[e.charCodeAt(c++)] : ut[e.charCodeAt(c++)] * 8281 + ut[e.charCodeAt(c++)] * 91 + ut[e.charCodeAt(c++)]), f[A++] = k;
       }
     }
   }
@@ -4245,20 +4246,20 @@ function du(e, t, n, a, r, s) {
   let z = new Int32Array(r * 2), x = 0, w = 0;
   function y(D, _) {
     for (let k = 0; k < D; k++) {
-      let S = _ + k, B = d(), U = d();
-      z[w * 2] = B, z[w * 2 + 1] = U, w += 1, m[S] = x;
+      let A = _ + k, B = d(), U = d();
+      z[w * 2] = B, z[w * 2 + 1] = U, w += 1, m[A] = x;
       let F = (f[B] < 0 ? g[B] : 1) + (f[U] < 0 ? g[U] : 1);
-      g[S] = F, x += F;
+      g[A] = F, x += F;
     }
   }
   y(r - s + a, s + h), y(s - a, a);
   let v = new Uint16Array(x), N = 0;
   for (let D = 0; D < w; D++) for (let _ = 0; _ < 2; _++) {
-    let k = z[D * 2 + _], S = f[k];
-    if (S < 0) {
+    let k = z[D * 2 + _], A = f[k];
+    if (A < 0) {
       let B = m[k], U = B + g[k];
       for (; B < U; ) v[N++] = v[B++];
-    } else v[N++] = S;
+    } else v[N++] = A;
   }
   let b = new Uint16Array(t), R = 0;
   for (; c < o; ) {
@@ -4266,8 +4267,8 @@ function du(e, t, n, a, r, s) {
     D >= s && (D = D * 91 - i + ut[e.charCodeAt(c++)]);
     let _ = f[D];
     if (_ < 0) {
-      let k = m[D], S = k + g[D];
-      for (; k < S; ) b[R++] = v[k++];
+      let k = m[D], A = k + g[D];
+      for (; k < A; ) b[R++] = v[k++];
     } else b[R++] = _;
   }
   return b;
@@ -4398,9 +4399,9 @@ function ku(e, t, n) {
           } else {
             let k = e.charCodeAt(v) - D;
             if (k >>> 0 >= _) break e;
-            let S = a[z + 1 + k];
-            if (S === 0) break e;
-            z = z + _ + S & 65535;
+            let A = a[z + 1 + k];
+            if (A === 0) break e;
+            z = z + _ + A & 65535;
           }
           if (y = a[z], v += 1, v >= s) break e;
         }
@@ -4408,13 +4409,13 @@ function ku(e, t, n) {
           let D = (y & Ge.BRANCH_LENGTH) >> 7;
           if (e.charCodeAt(v) !== (y & Ge.JUMP_TABLE)) break;
           v += 1;
-          let _ = D - 1, k = z + 1, S = 0;
-          for (; S + 1 < _; S += 2) {
+          let _ = D - 1, k = z + 1, A = 0;
+          for (; A + 1 < _; A += 2) {
             let B = a[k];
             if (e.charCodeAt(v) !== (B & 255) || (v += 1, e.charCodeAt(v) !== (B >> 8 & 255))) break e;
             v += 1, k += 1;
           }
-          if (S < _) {
+          if (A < _) {
             if (e.charCodeAt(v) !== (a[k] & 255)) break;
             v += 1;
           }
@@ -5414,8 +5415,8 @@ function gh(e, t, n, a) {
     i = e.push("list_item_open", "li", 1), i.markup = String.fromCharCode(g);
     let _ = [c, 0];
     i.map = _, p && (i.info = e.src.slice(o, m - 1));
-    let k = e.tight, S = e.tShift[c], B = e.sCount[c], U = e.listIndent;
-    if (e.listIndent = e.blkIndent, e.blkIndent = D, e.tight = !0, e.tShift[c] = b - e.bMarks[c], e.sCount[c] = N, b >= r && e.isEmpty(c + 1) ? e.line = Math.min(e.line + 2, n) : e.md.block.tokenize(e, c, n), (!e.tight || x) && (d = !1), x = e.line - c > 1 && e.isEmpty(e.line - 1), e.blkIndent = e.listIndent, e.listIndent = U, e.tShift[c] = S, e.sCount[c] = B, e.tight = k, i = e.push("list_item_close", "li", -1), i.markup = String.fromCharCode(g), c = e.line, _[1] = c, c >= n || e.sCount[c] < e.blkIndent || e.sCount[c] - e.blkIndent >= 4) break;
+    let k = e.tight, A = e.tShift[c], B = e.sCount[c], U = e.listIndent;
+    if (e.listIndent = e.blkIndent, e.blkIndent = D, e.tight = !0, e.tShift[c] = b - e.bMarks[c], e.sCount[c] = N, b >= r && e.isEmpty(c + 1) ? e.line = Math.min(e.line + 2, n) : e.md.block.tokenize(e, c, n), (!e.tight || x) && (d = !1), x = e.line - c > 1 && e.isEmpty(e.line - 1), e.blkIndent = e.listIndent, e.listIndent = U, e.tShift[c] = A, e.sCount[c] = B, e.tight = k, i = e.push("list_item_close", "li", -1), i.markup = String.fromCharCode(g), c = e.line, _[1] = c, c >= n || e.sCount[c] < e.blkIndent || e.sCount[c] - e.blkIndent >= 4) break;
     let F = !1;
     for (let M = 0, C = w.length; M < C; M++) if (w[M](e, c, n, !0)) {
       F = !0;
@@ -7607,19 +7608,19 @@ const ua = eo, us = Dt, hs = Symbol("nomatch"), hf = 7, uo = function(e) {
     return i.noHighlightRe.test(C);
   }
   function d(C) {
-    let A = C.className + " ";
-    A += C.parentNode ? C.parentNode.className : "";
-    const T = i.languageDetectRe.exec(A);
+    let S = C.className + " ";
+    S += C.parentNode ? C.parentNode.className : "";
+    const T = i.languageDetectRe.exec(S);
     if (T) {
       const O = D(T[1]);
       return O || (ds(s.replace("{}", T[1])), ds("Falling back to no-highlight mode for this block.", C)), O ? T[1] : "no-highlight";
     }
-    return A.split(/\s+/).find((O) => c(O) || D(O));
+    return S.split(/\s+/).find((O) => c(O) || D(O));
   }
-  function h(C, A, T) {
+  function h(C, S, T) {
     let O = "", Z = "";
-    typeof A == "object" ? (O = C, T = A.ignoreIllegals, Z = A.language) : (Vt("10.7.0", "highlight(lang, code, ...args) has been deprecated."), Vt("10.7.0", `Please use highlight(code, options) instead.
-https://github.com/highlightjs/highlight.js/issues/2277`), Z = C, O = A), T === void 0 && (T = !0);
+    typeof S == "object" ? (O = C, T = S.ignoreIllegals, Z = S.language) : (Vt("10.7.0", "highlight(lang, code, ...args) has been deprecated."), Vt("10.7.0", `Please use highlight(code, options) instead.
+https://github.com/highlightjs/highlight.js/issues/2277`), Z = C, O = S), T === void 0 && (T = !0);
     const H = {
       code: O,
       language: Z
@@ -7628,7 +7629,7 @@ https://github.com/highlightjs/highlight.js/issues/2277`), Z = C, O = A), T === 
     const J = H.result ? H.result : p(H.language, H.code, T);
     return J.code = H.code, F("after:highlight", J), J;
   }
-  function p(C, A, T, O) {
+  function p(C, S, T, O) {
     const Z = /* @__PURE__ */ Object.create(null);
     function H(K, ee) {
       return K.keywords[ee];
@@ -7720,7 +7721,7 @@ https://github.com/highlightjs/highlight.js/issues/2277`), Z = C, O = A), T === 
       return te.skip ? me += ee : (te.excludeBegin && (me += ee), ge(), !te.returnBegin && !te.excludeBegin && (me = ee)), De(te, K), te.returnBegin ? 0 : ee.length;
     }
     function Le(K) {
-      const ee = K[0], te = A.substring(K.index), ne = Ie(se, K, te);
+      const ee = K[0], te = S.substring(K.index), ne = Ie(se, K, te);
       if (!ne)
         return hs;
       const le = se;
@@ -7742,7 +7743,7 @@ https://github.com/highlightjs/highlight.js/issues/2277`), Z = C, O = A), T === 
       if (me += K, te == null)
         return ge(), 0;
       if (I.type === "begin" && ee.type === "end" && I.index === ee.index && te === "") {
-        if (me += A.slice(ee.index, ee.index + 1), !r) {
+        if (me += S.slice(ee.index, ee.index + 1), !r) {
           const ne = new Error(`0 width match regex (${C})`);
           throw ne.languageName = C, ne.badRule = I.rule, ne;
         }
@@ -7775,16 +7776,16 @@ https://github.com/highlightjs/highlight.js/issues/2277`), Z = C, O = A), T === 
     let me = "", Ve = 0, Be = 0, Ke = 0, Je = !1;
     try {
       if (oe.__emitTokens)
-        oe.__emitTokens(A, qe);
+        oe.__emitTokens(S, qe);
       else {
         for (se.matcher.considerAll(); ; ) {
           Ke++, Je ? Je = !1 : se.matcher.considerAll(), se.matcher.lastIndex = Be;
-          const K = se.matcher.exec(A);
+          const K = se.matcher.exec(S);
           if (!K) break;
-          const ee = A.substring(Be, K.index), te = V(ee, K);
+          const ee = S.substring(Be, K.index), te = V(ee, K);
           Be = K.index + te;
         }
-        V(A.substring(Be));
+        V(S.substring(Be));
       }
       return qe.finalize(), ue = qe.toHTML(), {
         language: C,
@@ -7798,13 +7799,13 @@ https://github.com/highlightjs/highlight.js/issues/2277`), Z = C, O = A), T === 
       if (K.message && K.message.includes("Illegal"))
         return {
           language: C,
-          value: ua(A),
+          value: ua(S),
           illegal: !0,
           relevance: 0,
           _illegalBy: {
             message: K.message,
             index: Be,
-            context: A.slice(Be - 100, Be + 100),
+            context: S.slice(Be - 100, Be + 100),
             mode: K.mode,
             resultSoFar: ue
           },
@@ -7813,7 +7814,7 @@ https://github.com/highlightjs/highlight.js/issues/2277`), Z = C, O = A), T === 
       if (r)
         return {
           language: C,
-          value: ua(A),
+          value: ua(S),
           illegal: !1,
           relevance: 0,
           errorRaised: K,
@@ -7824,18 +7825,18 @@ https://github.com/highlightjs/highlight.js/issues/2277`), Z = C, O = A), T === 
     }
   }
   function f(C) {
-    const A = {
+    const S = {
       value: ua(C),
       illegal: !1,
       relevance: 0,
       _top: o,
       _emitter: new i.__emitter(i)
     };
-    return A._emitter.addText(C), A;
+    return S._emitter.addText(C), S;
   }
-  function m(C, A) {
-    A = A || i.languages || Object.keys(t);
-    const T = f(C), O = A.filter(D).filter(k).map(
+  function m(C, S) {
+    S = S || i.languages || Object.keys(t);
+    const T = f(C), O = S.filter(D).filter(k).map(
       (ge) => p(ge, C, !1)
     );
     O.unshift(T);
@@ -7851,12 +7852,12 @@ https://github.com/highlightjs/highlight.js/issues/2277`), Z = C, O = A), T === 
     }), [H, J] = Z, fe = H;
     return fe.secondBest = J, fe;
   }
-  function g(C, A, T) {
-    const O = A && n[A] || T;
+  function g(C, S, T) {
+    const O = S && n[S] || T;
     C.classList.add("hljs"), C.classList.add(`language-${O}`);
   }
   function q(C) {
-    let A = null;
+    let S = null;
     const T = d(C);
     if (c(T)) return;
     if (F(
@@ -7871,8 +7872,8 @@ https://github.com/highlightjs/highlight.js/issues/2277`), Z = C, O = A), T === 
         "One of your code blocks includes unescaped HTML.",
         C.innerHTML
       );
-    A = C;
-    const O = A.textContent, Z = T ? h(O, { language: T, ignoreIllegals: !0 }) : m(O);
+    S = C;
+    const O = S.textContent, Z = T ? h(O, { language: T, ignoreIllegals: !0 }) : m(O);
     C.innerHTML = Z.value, C.dataset.highlighted = "yes", g(C, T, Z.language), C.result = {
       language: Z.language,
       // TODO: remove with version 11.0
@@ -7903,10 +7904,10 @@ https://github.com/highlightjs/highlight.js/issues/2277`), Z = C, O = A), T === 
     }
     document.querySelectorAll(i.cssSelector).forEach(q);
   }
-  function N(C, A) {
+  function N(C, S) {
     let T = null;
     try {
-      T = A(e);
+      T = S(e);
     } catch (O) {
       if (Jt("Language definition for '{}' could not be registered.".replace("{}", C)), r)
         Jt(O);
@@ -7914,12 +7915,12 @@ https://github.com/highlightjs/highlight.js/issues/2277`), Z = C, O = A), T === 
         throw O;
       T = o;
     }
-    T.name || (T.name = C), t[C] = T, T.rawDefinition = A.bind(null, e), T.aliases && _(T.aliases, { languageName: C });
+    T.name || (T.name = C), t[C] = T, T.rawDefinition = S.bind(null, e), T.aliases && _(T.aliases, { languageName: C });
   }
   function b(C) {
     delete t[C];
-    for (const A of Object.keys(n))
-      n[A] === C && delete n[A];
+    for (const S of Object.keys(n))
+      n[S] === C && delete n[S];
   }
   function R() {
     return Object.keys(t);
@@ -7927,37 +7928,37 @@ https://github.com/highlightjs/highlight.js/issues/2277`), Z = C, O = A), T === 
   function D(C) {
     return C = (C || "").toLowerCase(), t[C] || t[n[C]];
   }
-  function _(C, { languageName: A }) {
+  function _(C, { languageName: S }) {
     typeof C == "string" && (C = [C]), C.forEach((T) => {
-      n[T.toLowerCase()] = A;
+      n[T.toLowerCase()] = S;
     });
   }
   function k(C) {
-    const A = D(C);
-    return A && !A.disableAutodetect;
+    const S = D(C);
+    return S && !S.disableAutodetect;
   }
-  function S(C) {
-    C["before:highlightBlock"] && !C["before:highlightElement"] && (C["before:highlightElement"] = (A) => {
+  function A(C) {
+    C["before:highlightBlock"] && !C["before:highlightElement"] && (C["before:highlightElement"] = (S) => {
       C["before:highlightBlock"](
-        Object.assign({ block: A.el }, A)
+        Object.assign({ block: S.el }, S)
       );
-    }), C["after:highlightBlock"] && !C["after:highlightElement"] && (C["after:highlightElement"] = (A) => {
+    }), C["after:highlightBlock"] && !C["after:highlightElement"] && (C["after:highlightElement"] = (S) => {
       C["after:highlightBlock"](
-        Object.assign({ block: A.el }, A)
+        Object.assign({ block: S.el }, S)
       );
     });
   }
   function B(C) {
-    S(C), a.push(C);
+    A(C), a.push(C);
   }
   function U(C) {
-    const A = a.indexOf(C);
-    A !== -1 && a.splice(A, 1);
+    const S = a.indexOf(C);
+    S !== -1 && a.splice(S, 1);
   }
-  function F(C, A) {
+  function F(C, S) {
     const T = C;
     a.forEach(function(O) {
-      O[T] && O[T](A);
+      O[T] && O[T](S);
     });
   }
   function M(C) {
@@ -8434,7 +8435,7 @@ function zf(e) {
     label: "func.def",
     contains: [b],
     illegal: /%/
-  }, S = {
+  }, A = {
     relevance: 0,
     match: /\b[A-Z][A-Z_0-9]+\b/,
     className: "variable.constant"
@@ -8482,7 +8483,7 @@ function zf(e) {
       },
       b
     ]
-  }, C = "(\\([^()]*(\\([^()]*(\\([^()]*\\)[^()]*)*\\)[^()]*)*\\)|" + e.UNDERSCORE_IDENT_RE + ")\\s*=>", A = {
+  }, C = "(\\([^()]*(\\([^()]*(\\([^()]*\\)[^()]*)*\\)[^()]*)*\\)|" + e.UNDERSCORE_IDENT_RE + ")\\s*=>", S = {
     match: [
       /const|var|let/,
       /\s+/,
@@ -8532,7 +8533,7 @@ function zf(e) {
         match: a + t.lookahead(":"),
         relevance: 0
       },
-      A,
+      S,
       {
         // "value" container
         begin: "(" + e.RE_STARTERS_RE + "|\\b(case|return|throw)\\b)\\s*",
@@ -8646,7 +8647,7 @@ function zf(e) {
         contains: [b]
       },
       U,
-      S,
+      A,
       R,
       M,
       {
@@ -9089,7 +9090,7 @@ function qf(e) {
     label: "func.def",
     contains: [b],
     illegal: /%/
-  }, S = {
+  }, A = {
     relevance: 0,
     match: /\b[A-Z][A-Z_0-9]+\b/,
     className: "variable.constant"
@@ -9137,7 +9138,7 @@ function qf(e) {
       },
       b
     ]
-  }, C = "(\\([^()]*(\\([^()]*(\\([^()]*\\)[^()]*)*\\)[^()]*)*\\)|" + e.UNDERSCORE_IDENT_RE + ")\\s*=>", A = {
+  }, C = "(\\([^()]*(\\([^()]*(\\([^()]*\\)[^()]*)*\\)[^()]*)*\\)|" + e.UNDERSCORE_IDENT_RE + ")\\s*=>", S = {
     match: [
       /const|var|let/,
       /\s+/,
@@ -9187,7 +9188,7 @@ function qf(e) {
         match: a + t.lookahead(":"),
         relevance: 0
       },
-      A,
+      S,
       {
         // "value" container
         begin: "(" + e.RE_STARTERS_RE + "|\\b(case|return|throw)\\b)\\s*",
@@ -9301,7 +9302,7 @@ function qf(e) {
         contains: [b]
       },
       U,
-      S,
+      A,
       R,
       M,
       {
@@ -12276,7 +12277,7 @@ function Gf({ api: e, workspaceId: t, path: n, hash: a, onMoved: r, onClose: s }
     var U;
     const k = o.current;
     if (!k) return;
-    const S = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const A = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     k.open || (U = k.showModal) == null || U.call(k);
     const B = i.current;
     if (B) {
@@ -12285,7 +12286,7 @@ function Gf({ api: e, workspaceId: t, path: n, hash: a, onMoved: r, onClose: s }
       B.setSelectionRange(F, M);
     }
     return () => {
-      k.open && k.close(), S != null && S.isConnected && S.focus();
+      k.open && k.close(), A != null && A.isConnected && A.focus();
     };
   }, [n]), X(() => {
     if (y(null), !v || v === n) {
@@ -12294,7 +12295,7 @@ function Gf({ api: e, workspaceId: t, path: n, hash: a, onMoved: r, onClose: s }
     }
     const k = new AbortController();
     m({ state: "loading" });
-    const S = setTimeout(() => {
+    const A = setTimeout(() => {
       Te(cl(e, t, n, v, { signal: k.signal })).then(
         (B) => {
           k.signal.aborted || m({ state: "ready", data: B });
@@ -12305,17 +12306,17 @@ function Gf({ api: e, workspaceId: t, path: n, hash: a, onMoved: r, onClose: s }
       );
     }, Jf);
     return () => {
-      clearTimeout(S), k.abort();
+      clearTimeout(A), k.abort();
     };
   }, [e, n, v, t]);
   const N = f.state === "failed" && f.failure.code === "unlinkable_path", b = f.state === "ready" ? f.data.links : 0, R = g && !N && b > 0, D = async (k = R) => {
     if (!(!v || v === n || z)) {
       x(!0), y(null);
       try {
-        const S = await Te(ul(e, t, { path: n, newPath: v, expectedHash: a, updateLinks: k }));
-        r(S, k);
-      } catch (S) {
-        y(fs(Ne(S)));
+        const A = await Te(ul(e, t, { path: n, newPath: v, expectedHash: a, updateLinks: k }));
+        r(A, k);
+      } catch (A) {
+        y(fs(Ne(A)));
       } finally {
         x(!1);
       }
@@ -12487,18 +12488,10 @@ function ng(e, t) {
     if (!t.has(o)) return o;
   }
 }
-const ag = /^type[ \t]*:[ \t]*(["']?)ticket\1[ \t]*(?:#.*)?$/, rg = /^---[ \t]*\n(?:[\s\S]*?\n)?(?:---|\.\.\.)[ \t]*(?:\n|$)/;
-function sg(e) {
-  var n;
-  const t = (n = rg.exec(e)) == null ? void 0 : n[0];
-  return t ? t.split(`
-`).filter((a) => !ag.test(a)).join(`
-`) + e.slice(t.length) : e;
-}
-function ig(e, t) {
+function ag(e, t) {
   return [...e].filter(([n, a]) => a.draft && !a.draft.conflict && !a.saving && !t.has(n)).map(([n]) => n);
 }
-const og = ["defaults", "appearance", "notes", "board", "folders", "skills", "agents"], en = { lastNote: null, expanded: [], limit: 500, pinned: [] }, lg = { color: "theme", emoji: "" }, cg = {
+const rg = ["defaults", "appearance", "notes", "board", "folders", "skills", "agents"], en = { lastNote: null, expanded: [], limit: 500, pinned: [] }, sg = { color: "theme", emoji: "" }, ig = {
   appearance: ui,
   accent: "theme",
   highContrast: !1,
@@ -12525,7 +12518,7 @@ const og = ["defaults", "appearance", "notes", "board", "folders", "skills", "ag
   todoFilters: [],
   settingsSection: null,
   conversations: {}
-}, dg = {
+}, og = {
   narrow: "Narrow",
   standard: "Standard",
   wide: "Wide",
@@ -12555,7 +12548,7 @@ const wo = (e) => typeof e == "string" && e.length > 0 && (e.length <= 1024 || A
 function xo(e) {
   return Array.from(e.replace(/[\u0000-\u001f\u007f]/g, "").trim()).slice(0, 8).join("");
 }
-function ug(e) {
+function lg(e) {
   return Object.fromEntries(Object.entries(it(e)).flatMap(([t, n]) => {
     const { key: a, path: r, context: s } = it(n);
     return !/^[0-9a-f]{32}$/.test(t) || typeof a != "string" || typeof r != "string" || typeof s != "string" || s.length > 64 ? [] : a !== "" && !(new RegExp(`^quartizo-w${t}-[0-9a-z]+-[0-9a-z]{6}$`).test(a) && r !== "") ? [] : [[t, { key: a, path: r, context: s }]];
@@ -12609,8 +12602,8 @@ function Un(e) {
         search: typeof s.search == "string" ? s.search.slice(0, 200) : ""
       }];
     }).slice(0, 20) : [],
-    settingsSection: og.includes(t.settingsSection) ? t.settingsSection : null,
-    conversations: ug(t.conversations)
+    settingsSection: rg.includes(t.settingsSection) ? t.settingsSection : null,
+    conversations: lg(t.conversations)
   };
 }
 function ks(e) {
@@ -12637,14 +12630,14 @@ function ha(e) {
   const { startOn: t, ...n } = it(e);
   return t === void 0 || t === "last" ? n : { ...n, startOn: t };
 }
-function hg() {
+function cg() {
   const e = ys(_o);
   if (e && typeof e == "object") {
     const { chatStartMigrated: o, ...i } = it(e), { values: c, pending: d, legacy: h } = o === !0 ? i : { values: ha(i.values), pending: ha(i.pending), legacy: ha(i.legacy) };
     return { values: Un(c), pending: ks(d), legacy: ks(h) };
   }
   const t = {}, n = ys("quartizo-notes-appearance"), a = In("quartizo-notes-view"), r = In("quartizo-notes-full-width"), s = Va(Number(In("quartizo:workspace")));
-  return n && (t.appearance = yo(n)), (a === "raw" || a === "rendered") && (t.noteView = a), (r === "true" || r === "false") && (t.noteWidth = r === "true" ? "full" : "standard"), s !== null && (t.workspaceId = s), { values: { ...cg, ...t }, pending: {}, legacy: t };
+  return n && (t.appearance = yo(n)), (a === "raw" || a === "rendered") && (t.noteView = a), (r === "true" || r === "false") && (t.noteWidth = r === "true" ? "full" : "standard"), s !== null && (t.workspaceId = s), { values: { ...ig, ...t }, pending: {}, legacy: t };
 }
 function ws(e) {
   try {
@@ -12654,11 +12647,11 @@ function ws(e) {
     return !1;
   }
 }
-const pg = new Intl.ListFormat("en", { style: "long", type: "conjunction" }), fg = {
+const dg = new Intl.ListFormat("en", { style: "long", type: "conjunction" }), ug = {
   edit_in_raw: "Edit this in Raw",
   ticket_identity: "Quartizo manages this ticket field"
 };
-function gg(e) {
+function hg(e) {
   const { value: t } = e;
   return t == null ? e.kind === "other" ? "(edit in Raw)" : "" : Array.isArray(t) ? t.map(String).join(", ") : typeof t == "boolean" ? t ? "Yes" : "No" : String(t);
 }
@@ -12680,10 +12673,10 @@ function Co(e, t) {
       return t;
   }
 }
-function mg(e) {
+function pg(e) {
   return e.code === "edit_in_raw" ? { ...e, message: "Edit this in Raw: Quartizo can’t change it in place." } : e.code === "protected_property" ? { ...e, message: `${e.message}.` } : e;
 }
-function bg({ api: e, workspaceId: t, path: n, hash: a, locked: r, writeProblem: s, columns: o, onWritten: i, onConflict: c }) {
+function fg({ api: e, workspaceId: t, path: n, hash: a, locked: r, writeProblem: s, columns: o, onWritten: i, onConflict: c }) {
   const [d, h] = E(null), [p, f] = E(null), [m, g] = E(null), [q, z] = E(!1), [x, w] = E(null), [y, v] = E(!1), N = on();
   X(() => {
     let M = !1;
@@ -12701,12 +12694,12 @@ function bg({ api: e, workspaceId: t, path: n, hash: a, locked: r, writeProblem:
     try {
       return await Te(M(d.hash)), w(null), i(), !0;
     } catch (C) {
-      const A = Ne(C);
-      return A.code === "conflict" ? c() : g(mg(A)), !1;
+      const S = Ne(C);
+      return S.code === "conflict" ? c() : g(pg(S)), !1;
     } finally {
       z(!1);
     }
-  }, S = (M, C, A) => k((T) => rr(e, t, { path: n, expectedHash: T, set: { [M]: C }, ...A ? { kinds: { [M]: A } } : {} })), B = (M) => k((C) => rr(e, t, { path: n, expectedHash: C, unset: [M] })), U = (M) => k((C) => Ps(e, t, { path: n, expectedHash: C, status: M })), F = b.length;
+  }, A = (M, C, S) => k((T) => rr(e, t, { path: n, expectedHash: T, set: { [M]: C }, ...S ? { kinds: { [M]: S } } : {} })), B = (M) => k((C) => rr(e, t, { path: n, expectedHash: C, unset: [M] })), U = (M) => k((C) => Ps(e, t, { path: n, expectedHash: C, status: M })), F = b.length;
   return /* @__PURE__ */ u("section", { className: "qz-properties", "aria-label": "Properties", children: [
     /* @__PURE__ */ u(
       "button",
@@ -12736,20 +12729,20 @@ function bg({ api: e, workspaceId: t, path: n, hash: a, locked: r, writeProblem:
       ] }),
       F > 0 && /* @__PURE__ */ l("table", { className: "qz-properties-table", children: /* @__PURE__ */ l("tbody", { children: b.map((M) => /* @__PURE__ */ u("tr", { children: [
         /* @__PURE__ */ l("th", { scope: "row", className: "qz-mono", children: M.key }),
-        /* @__PURE__ */ l("td", { children: M.reason === "ticket_status" ? /* @__PURE__ */ l(yg, { property: M, columns: o, disabled: _, onChange: U }) : x === M.key && M.editable && !_ ? /* @__PURE__ */ l(
-          zg,
+        /* @__PURE__ */ l("td", { children: M.reason === "ticket_status" ? /* @__PURE__ */ l(zg, { property: M, columns: o, disabled: _, onChange: U }) : x === M.key && M.editable && !_ ? /* @__PURE__ */ l(
+          mg,
           {
             property: M,
             onCancel: () => w(null),
-            onCommit: (C, A) => S(M.key, C, A)
+            onCommit: (C, S) => A(M.key, C, S)
           }
         ) : /* @__PURE__ */ l(
-          vg,
+          gg,
           {
             property: M,
             readOnly: _,
             onEdit: () => w(M.key),
-            onToggle: (C) => void S(M.key, C)
+            onToggle: (C) => void A(M.key, C)
           }
         ) }),
         /* @__PURE__ */ l("td", { className: "qz-properties-actions", children: M.editable && !_ && /* @__PURE__ */ l(
@@ -12767,19 +12760,19 @@ function bg({ api: e, workspaceId: t, path: n, hash: a, locked: r, writeProblem:
       ] }, M.key)) }) }),
       !_ && R.length > 0 && /* @__PURE__ */ u("p", { className: "qz-muted qz-note-message", children: [
         "Quartizo manages ",
-        pg.formatToParts(R).map((M, C) => M.type === "element" ? /* @__PURE__ */ l("code", { className: "qz-mono", children: M.value }, C) : /* @__PURE__ */ l("span", { children: M.value }, C)),
+        dg.formatToParts(R).map((M, C) => M.type === "element" ? /* @__PURE__ */ l("code", { className: "qz-mono", children: M.value }, C) : /* @__PURE__ */ l("span", { children: M.value }, C)),
         " for this ticket, so ",
         R.length === 1 ? "it is" : "they are",
         " read-only here."
       ] }),
       F === 0 && !(d != null && d.error) && d && /* @__PURE__ */ l("p", { className: "qz-muted qz-note-message", children: "No properties." }),
       y && !_ ? /* @__PURE__ */ l(
-        wg,
+        qg,
         {
           existing: b.map((M) => M.key),
           onCancel: () => v(!1),
-          onAdd: async (M, C, A) => {
-            await S(M, C, A) && v(!1);
+          onAdd: async (M, C, S) => {
+            await A(M, C, S) && v(!1);
           }
         }
       ) : /* @__PURE__ */ u(
@@ -12800,7 +12793,7 @@ function bg({ api: e, workspaceId: t, path: n, hash: a, locked: r, writeProblem:
     ] })
   ] });
 }
-function vg({ property: e, readOnly: t, onEdit: n, onToggle: a }) {
+function gg({ property: e, readOnly: t, onEdit: n, onToggle: a }) {
   if (e.kind === "bool" && e.editable)
     return /* @__PURE__ */ l(
       "input",
@@ -12816,9 +12809,9 @@ function vg({ property: e, readOnly: t, onEdit: n, onToggle: a }) {
     const s = /* @__PURE__ */ l("span", { className: "qz-property-chips", children: e.value.length ? e.value.map((o, i) => /* @__PURE__ */ l("span", { className: "qz-property-chip", children: String(o) }, i)) : /* @__PURE__ */ l("span", { className: "qz-muted", children: "(empty)" }) });
     return e.editable && !t ? /* @__PURE__ */ l("button", { type: "button", className: "qz-property-value", "aria-label": `Edit ${e.key}`, onClick: n, children: s }) : s;
   }
-  const r = gg(e);
+  const r = hg(e);
   if (!e.editable || t) {
-    const s = e.reason ? fg[e.reason] : void 0, o = s && !t && e.reason !== "ticket_identity";
+    const s = e.reason ? ug[e.reason] : void 0, o = s && !t && e.reason !== "ticket_identity";
     return /* @__PURE__ */ u("span", { className: "qz-property-text", title: s, children: [
       r,
       o ? /* @__PURE__ */ u("span", { className: "qz-muted qz-property-reason", children: [
@@ -12829,18 +12822,18 @@ function vg({ property: e, readOnly: t, onEdit: n, onToggle: a }) {
   }
   return /* @__PURE__ */ l("button", { type: "button", className: "qz-property-value", "aria-label": `Edit ${e.key}`, onClick: n, children: r || /* @__PURE__ */ l("span", { className: "qz-muted", children: "(empty)" }) });
 }
-function zg({ property: e, onCommit: t, onCancel: n }) {
+function mg({ property: e, onCommit: t, onCancel: n }) {
   return e.kind === "list" ? /* @__PURE__ */ l(
-    kg,
+    vg,
     {
       label: e.key,
       initial: Array.isArray(e.value) ? e.value : [],
       onCommit: (a) => t(a),
       onCancel: n
     }
-  ) : /* @__PURE__ */ l(qg, { property: e, onCommit: t, onCancel: n });
+  ) : /* @__PURE__ */ l(bg, { property: e, onCommit: t, onCancel: n });
 }
-function qg({ property: e, onCommit: t, onCancel: n }) {
+function bg({ property: e, onCommit: t, onCancel: n }) {
   const a = e.kind === "number" || e.kind === "date" ? e.kind : "string", [r, s] = E(e.value === null ? "" : String(e.value)), [o, i] = E(!1), c = W(null), d = W(!1);
   X(() => {
     var p, f, m;
@@ -12886,7 +12879,7 @@ function qg({ property: e, onCommit: t, onCancel: n }) {
     o && /* @__PURE__ */ l("span", { className: "qz-muted qz-note-message", children: a === "number" ? "Enter a number." : "Enter a date." })
   ] });
 }
-function kg({ label: e, initial: t, onCommit: n, onCancel: a }) {
+function vg({ label: e, initial: t, onCommit: n, onCancel: a }) {
   const [r, s] = E([...t]), [o, i] = E(""), c = W(null);
   X(() => {
     var p;
@@ -12933,7 +12926,7 @@ function kg({ label: e, initial: t, onCommit: n, onCancel: a }) {
     ] })
   ] });
 }
-function yg({ property: e, columns: t, disabled: n, onChange: a }) {
+function zg({ property: e, columns: t, disabled: n, onChange: a }) {
   const r = typeof e.value == "string" ? e.value : "", s = t.some((o) => o.id === r);
   return /* @__PURE__ */ u(
     "select",
@@ -12950,7 +12943,7 @@ function yg({ property: e, columns: t, disabled: n, onChange: a }) {
     }
   );
 }
-function wg({ existing: e, onAdd: t, onCancel: n }) {
+function qg({ existing: e, onAdd: t, onCancel: n }) {
   const [a, r] = E(""), [s, o] = E("string"), [i, c] = E(""), [d, h] = E(""), p = W(null);
   X(() => {
     var m;
@@ -13079,12 +13072,12 @@ function pa(e) {
 function Ut(e) {
   return `${e.workspaceId}:${e.path}`;
 }
-function xg(e) {
+function kg(e) {
   const t = e.indexOf(":");
   return { workspaceId: Number(e.slice(0, t)), path: e.slice(t + 1) };
 }
-const _g = 300;
-function Cg(e, t) {
+const yg = 300;
+function wg(e, t) {
   const [n, a] = E(() => /* @__PURE__ */ new Map()), r = W(n), s = W(/* @__PURE__ */ new Map()), o = W(/* @__PURE__ */ new Map()), i = W(Xf()), c = W(/* @__PURE__ */ new Set());
   function d(y) {
     var N;
@@ -13096,7 +13089,7 @@ function Cg(e, t) {
     const N = (D = r.current.get(y)) == null ? void 0 : D.draft, b = new Map(r.current);
     b.set(y, v(b.get(y) ?? {})), r.current = b, a(b);
     const R = (_ = b.get(y)) == null ? void 0 : _.draft;
-    R !== N && (R ? o.current.has(y) || o.current.set(y, setTimeout(() => d(y), _g)) : d(y));
+    R !== N && (R ? o.current.has(y) || o.current.set(y, setTimeout(() => d(y), yg)) : d(y));
   }
   function p(y, v, N) {
     var b;
@@ -13135,16 +13128,16 @@ function Cg(e, t) {
       return;
     }
     const R = { next: N };
-    s.current.set(v, R), h(v, (S) => ({ ...S, saving: !0, didSave: !1, failure: void 0 }));
+    s.current.set(v, R), h(v, (A) => ({ ...A, saving: !0, didSave: !1, failure: void 0 }));
     const D = {
-      write: (S, B, U) => Yo(e, y.workspaceId, y.path, S, B, U),
+      write: (A, B, U) => Yo(e, y.workspaceId, y.path, A, B, U),
       read: () => pn(e, y.workspaceId, y.path)
     };
     try {
-      let S;
-      for (; S = R.next; ) {
+      let A;
+      for (; A = R.next; ) {
         R.next = void 0;
-        const B = await tg(D, S);
+        const B = await tg(D, A);
         if (B.kind === "conflict") {
           h(v, (M) => M.draft ? { ...M, draft: { ...M.draft, conflict: !0 } } : M);
           break;
@@ -13164,7 +13157,7 @@ function Cg(e, t) {
         })), t();
       }
     } finally {
-      s.current.delete(v), h(v, (S) => ({ ...S, saving: !1, draft: pa(S.draft) }));
+      s.current.delete(v), h(v, (A) => ({ ...A, saving: !1, draft: pa(A.draft) }));
     }
   }
   function z(y, v) {
@@ -13172,7 +13165,7 @@ function Cg(e, t) {
   }
   function x() {
     for (const y of r.current.keys()) d(y);
-    for (const y of ig(r.current, c.current)) q(xg(y));
+    for (const y of ag(r.current, c.current)) q(kg(y));
   }
   const w = W(x);
   return w.current = x, X(() => {
@@ -13193,7 +13186,7 @@ function hn(e, t, n, a = n.length) {
   };
 }
 const jt = (e) => (t, n) => hn(t, n, e);
-function Ng(e, t) {
+function xg(e, t) {
   const n = e.slice(0, t.start), a = n.lastIndexOf(`
 `) + 1, r = n.slice(0, a), s = r === "" || !r.endsWith(`
 
@@ -13211,7 +13204,7 @@ function Ng(e, t) {
 function _s(e) {
   return String(e).padStart(2, "0");
 }
-function Eg(e) {
+function _g(e) {
   return `${e.getFullYear()}-${_s(e.getMonth() + 1)}-${_s(e.getDate())}`;
 }
 const Cs = [
@@ -13232,7 +13225,7 @@ const Cs = [
 |  |  |
 |  |  |`, 2)
   },
-  { id: "divider", label: "Divider", keywords: ["divider", "rule", "hr", "line", "separator"], apply: Ng },
+  { id: "divider", label: "Divider", keywords: ["divider", "rule", "hr", "line", "separator"], apply: xg },
   {
     id: "link",
     label: "Link to note",
@@ -13243,10 +13236,10 @@ const Cs = [
     id: "date",
     label: "Today's date",
     keywords: ["date", "today", "now"],
-    apply: (e, t, n = /* @__PURE__ */ new Date()) => hn(e, t, Eg(n))
+    apply: (e, t, n = /* @__PURE__ */ new Date()) => hn(e, t, _g(n))
   }
 ];
-function Rg(e) {
+function Cg(e) {
   const t = e.trim().toLowerCase();
   if (!t) return [...Cs];
   const n = (a) => {
@@ -13255,21 +13248,21 @@ function Rg(e) {
   };
   return Cs.map((a, r) => ({ item: a, i: r, t: n(a) })).filter((a) => a.t < 2).sort((a, r) => a.t - r.t || a.i - r.i).map((a) => a.item);
 }
-function Ag(e, t) {
+function Ng(e, t) {
   if (t < 1 || t > e.length) return null;
   const n = e.lastIndexOf(`
 `, t - 1) + 1, a = new RegExp("^([ \\t]*)\\/(\\p{L}*)$", "u").exec(e.slice(n, t));
   return a ? { query: a[2], range: { start: n + a[1].length, end: t } } : null;
 }
-const Sg = 256;
-function Tg(e, t) {
+const Eg = 256;
+function Rg(e, t) {
   if (t < 2 || t > e.length) return null;
   const n = e.lastIndexOf("[[", t - 2);
   if (n < 0) return null;
   const a = e.slice(n + 2, t);
-  return a.length > Sg || /[\][\r\n]/.test(a) ? null : { query: a, range: { start: n, end: t } };
+  return a.length > Eg || /[\][\r\n]/.test(a) ? null : { query: a, range: { start: n, end: t } };
 }
-function Dg(e, t) {
+function Ag(e, t) {
   if (t < 1 || t > e.length) return null;
   const n = e.lastIndexOf(`
 `, t - 1) + 1, a = /(?:^|[\s(])#([\p{L}\p{N}\p{M}_/-]*)$/u.exec(e.slice(n, t));
@@ -13285,14 +13278,14 @@ function No(e) {
   const t = e.replace(/\.md$/i, "");
   return t.slice(t.lastIndexOf("/") + 1);
 }
-function Mg(e, t, n = 20) {
+function Sg(e, t, n = 20) {
   const a = t.toLowerCase(), r = [];
   return e.forEach((s, o) => {
     let i = -1;
     s.title.toLowerCase().startsWith(a) ? i = 0 : No(s.path).toLowerCase().startsWith(a) ? i = 1 : s.path.toLowerCase().includes(a) && (i = 2), i >= 0 && r.push({ note: s, tier: i, i: o });
   }), r.sort((s, o) => s.tier - o.tier || s.i - o.i), r.slice(0, n).map((s) => s.note);
 }
-function Ig(e, t, n = 20) {
+function Tg(e, t, n = 20) {
   const a = e instanceof Map ? [...e.entries()] : Object.entries(e), r = t.toLowerCase(), s = [];
   for (const [o, i] of a) {
     const c = o.toLowerCase(), d = c.startsWith(r) ? 0 : c.includes(r) ? 1 : -1;
@@ -13300,39 +13293,39 @@ function Ig(e, t, n = 20) {
   }
   return s.sort((o, i) => o.tier - i.tier || i.count - o.count || (o.tag < i.tag ? -1 : o.tag > i.tag ? 1 : 0)), s.slice(0, n).map((o) => o.tag);
 }
-const Fg = 256;
-function Og(e) {
-  return !!e && e.trim() === e && !/[|[\]\r\n]/.test(e) && e.length <= Fg;
+const Dg = 256;
+function Mg(e) {
+  return !!e && e.trim() === e && !/[|[\]\r\n]/.test(e) && e.length <= Dg;
 }
-function Lg(e, t) {
+function Ig(e, t) {
   const n = e.path.replace(/\.md$/i, ""), a = n.includes("/") ? [n, e.path] : [e.path];
   for (const r of [e.title, No(e.path), ...a])
-    if (Og(r) && t(r) === e.path) return r;
+    if (Mg(r) && t(r) === e.path) return r;
   return a[0];
 }
-function $g(e, t) {
-  const n = Tg(e, t);
+function Fg(e, t) {
+  const n = Rg(e, t);
   if (n) return { kind: "wikilink", ...n };
-  const a = Ag(e, t);
+  const a = Ng(e, t);
   if (a) return { kind: "insert", ...a };
-  const r = Dg(e, t);
+  const r = Ag(e, t);
   return r ? { kind: "tag", ...r } : null;
 }
-function Bg(e, t) {
+function Og(e, t) {
   let n = 0;
   for (; n < e.length && n < t.length && e[n] === t[n]; ) n++;
   let a = 0;
   for (; a < e.length - n && a < t.length - n && e[e.length - 1 - a] === t[t.length - 1 - a]; ) a++;
   return { start: n, end: e.length - a, insert: t.slice(n, t.length - a) };
 }
-function Pg(e, t, n) {
+function Lg(e, t, n) {
   const a = e.startsWith("]]", t.end) ? t.end + 2 : t.end;
   return { start: t.start, end: a, insert: `[[${n}]]` };
 }
-function jg(e, t) {
+function $g(e, t) {
   return { start: e.start, end: e.end, insert: `#${t}` };
 }
-const Ug = { wikilink: "Notes to link", tag: "Tags", insert: "Insert" };
+const Bg = { wikilink: "Notes to link", tag: "Tags", insert: "Insert" };
 function Ns({ notes: e, tagCounts: t, resolve: n, enabled: a }) {
   const s = `${on()}-suggest`, o = W(null), [i, c] = E(null), [d, h] = E(0), p = W(null), f = W(!1), m = W(""), g = Fe(() => {
     m.current = "", c(null);
@@ -13346,54 +13339,54 @@ function Ns({ notes: e, tagCounts: t, resolve: n, enabled: a }) {
       c(null);
       return;
     }
-    const S = $g(_.value, k);
-    if (!S) {
+    const A = Fg(_.value, k);
+    if (!A) {
       p.current = null, c(null);
       return;
     }
     const B = p.current;
-    if (B && B.kind === S.kind && B.start === S.range.start) {
+    if (B && B.kind === A.kind && B.start === A.range.start) {
       c(null);
       return;
     }
     p.current = null;
-    const U = Bd(_, S.range.start), F = `${S.kind}:${S.range.start}:${S.query}`;
-    F !== m.current && h(0), m.current = F, c({ ...S, anchor: U });
+    const U = Bd(_, A.range.start), F = `${A.kind}:${A.range.start}:${A.query}`;
+    F !== m.current && h(0), m.current = F, c({ ...A, anchor: U });
   }, [a]), z = Ye(() => {
     if (!i) return { options: [] };
     if (i.kind === "wikilink") {
-      const k = Mg(e, i.query);
-      return { notes: k, options: k.map((S) => ({ key: S.path, label: S.title || S.path, detail: S.path })) };
+      const k = Sg(e, i.query);
+      return { notes: k, options: k.map((A) => ({ key: A.path, label: A.title || A.path, detail: A.path })) };
     }
     if (i.kind === "tag") {
-      const k = Ig(t, i.query);
-      return { tags: k, options: k.map((S) => ({ key: S, label: `#${S}`, detail: String(t.get(S) ?? "") })) };
+      const k = Tg(t, i.query);
+      return { tags: k, options: k.map((A) => ({ key: A, label: `#${A}`, detail: String(t.get(A) ?? "") })) };
     }
-    const _ = Rg(i.query);
+    const _ = Cg(i.query);
     return { inserts: _, options: _.map((k) => ({ key: k.id, label: k.label })) };
   }, [e, i, t]), x = !!i && z.options.length > 0, w = x ? Math.min(d, z.options.length - 1) : -1, y = Fe((_) => {
     var B, U, F;
     const k = o.current;
     if (!k || !i) return;
-    const S = k.value;
+    const A = k.value;
     if (c(null), i.kind === "wikilink") {
       const M = (B = z.notes) == null ? void 0 : B[_];
       if (!M) return;
-      const C = Lg(M, (T) => {
+      const C = Ig(M, (T) => {
         var O;
         return ((O = n(T)) == null ? void 0 : O.path) ?? null;
-      }), A = Pg(S, i.range, C);
-      aa(k, A.start, A.end, A.insert);
+      }), S = Lg(A, i.range, C);
+      aa(k, S.start, S.end, S.insert);
     } else if (i.kind === "tag") {
       const M = (U = z.tags) == null ? void 0 : U[_];
       if (!M) return;
-      const C = jg(i.range, M);
+      const C = $g(i.range, M);
       aa(k, C.start, C.end, C.insert), p.current = { kind: "tag", start: i.range.start };
     } else {
       const M = (F = z.inserts) == null ? void 0 : F[_];
       if (!M) return;
-      const C = M.apply(S, i.range), A = Bg(S, C.text);
-      aa(k, A.start, A.end, A.insert, C.caret);
+      const C = M.apply(A, i.range), S = Og(A, C.text);
+      aa(k, S.start, S.end, S.insert, C.caret);
     }
     q(k);
   }, [z, n, i, q]), v = Fe((_) => {
@@ -13404,7 +13397,7 @@ function Ns({ notes: e, tagCounts: t, resolve: n, enabled: a }) {
     o.current = _;
   }, []), b = Fe((_) => q(_.currentTarget), [q]), R = Fe((_) => `${s}-${_}`, [s]), D = x && i ? {
     id: s,
-    label: Ug[i.kind],
+    label: Bg[i.kind],
     options: z.options,
     active: w,
     anchor: i.anchor,
@@ -13438,12 +13431,12 @@ function Ns({ notes: e, tagCounts: t, resolve: n, enabled: a }) {
     }
   };
 }
-const Wg = 3e3, Es = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform), fa = [], Aa = 25, Hg = 800, Kg = 5e4;
+const Pg = 3e3, Es = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform), fa = [], Aa = 25, jg = 800, Ug = 5e4;
 function Rs(e, t) {
   const n = t.split("/").slice(0, -1), a = n.map((r, s) => `${n.slice(0, s + 1).join("/")}/`);
   return [...e.filter((r) => !a.includes(r)), ...a].slice(-50);
 }
-function Jg(e, t, n) {
+function Wg(e, t, n) {
   const a = Ba(), [r, s] = E(null), [o, i] = E(null), [c, d] = E(null), [h, p] = E(0);
   X(() => {
     if (!t || !a) return;
@@ -13469,7 +13462,7 @@ function Jg(e, t, n) {
       } catch (w) {
         m || d(Ne(w));
       } finally {
-        m || (g = setTimeout(x, Wg));
+        m || (g = setTimeout(x, Pg));
       }
     };
     return x(), () => {
@@ -13486,11 +13479,11 @@ function Jg(e, t, n) {
     visible: a
   };
 }
-function Zg({ api: e, active: t, workspaceId: n, request: a, preferences: r, onPreferencesChange: s, onSettings: o, onAskChat: i, onUnsavedChange: c, noteViewReset: d = 0 }) {
+function Hg({ api: e, active: t, workspaceId: n, request: a, preferences: r, onPreferencesChange: s, onSettings: o, onAskChat: i, onUnsavedChange: c, noteViewReset: d = 0 }) {
   var kt;
   const [h, p] = E(null), [f, m] = E(null);
   X(() => m(null), [r.noteView, d]);
-  const [g, q] = E(""), [z, x] = E(null), [w, y] = E(null), [v, N] = E(null), [b, R] = E(null), D = W(null), [_, k] = E(!1), [S, B] = E(""), [U, F] = E(null), [M, C] = E(!1), A = W(!1), { workspaces: T, current: O, notes: Z, failure: H, refresh: J, visible: fe } = Jg(e, t, n), { edits: ge, edit: ke, rebase: Ce, recover: De, hold: Ie, loaded: We, save: Ue } = Cg(e, J), Le = [...ge].filter(([, P]) => P.draft || P.saving).map(([P]) => P).join(`
+  const [g, q] = E(""), [z, x] = E(null), [w, y] = E(null), [v, N] = E(null), [b, R] = E(null), D = W(null), [_, k] = E(!1), [A, B] = E(""), [U, F] = E(null), [M, C] = E(!1), S = W(!1), { workspaces: T, current: O, notes: Z, failure: H, refresh: J, visible: fe } = Wg(e, t, n), { edits: ge, edit: ke, rebase: Ce, recover: De, hold: Ie, loaded: We, save: Ue } = wg(e, J), Le = [...ge].filter(([, P]) => P.draft || P.saving).map(([P]) => P).join(`
 `);
   X(() => c(new Set(Le ? Le.split(`
 `) : [])), [c, Le]);
@@ -13549,7 +13542,7 @@ function Zg({ api: e, active: t, workspaceId: n, request: a, preferences: r, onP
     pinned: ce.pinned.includes(P) ? ce.pinned.filter(($) => $ !== P) : [...ce.pinned, P].slice(0, Aa)
   })), ft = () => re(pe, (P) => ({
     ...P,
-    limit: Math.min(Kg, P.limit + en.limit)
+    limit: Math.min(Ug, P.limit + en.limit)
   })), gt = (P, ce, $) => {
     const Q = { workspaceId: pe, path: ce.path };
     y({ key: Ut(Q), message: Ld(ce, $) }), re(pe, (ve) => ({ ...ve, pinned: ve.pinned.map((ze) => ze === P ? ce.path : ze) })), be(Q), J();
@@ -13565,16 +13558,16 @@ function Zg({ api: e, active: t, workspaceId: n, request: a, preferences: r, onP
       N({ ...P, undoing: !1, failure: Ne($) });
     }
   }, de = async () => {
-    const P = S.trim(), ce = P && (/\.md$/i.test(P) ? `${P.slice(0, -3)}.md` : `${P.replace(/\.+$/, "")}.md`);
-    if (!(!ce || A.current || L)) {
-      A.current = !0, C(!0), F(null);
+    const P = A.trim(), ce = P && (/\.md$/i.test(P) ? `${P.slice(0, -3)}.md` : `${P.replace(/\.+$/, "")}.md`);
+    if (!(!ce || S.current || L)) {
+      S.current = !0, C(!0), F(null);
       try {
         const $ = await Te(Bs(e, pe, ce));
         ue.current === pe && (B(""), k(!1), R(null), ($e.current[pe] ?? en).lastNote === Pe.lastNote && be({ workspaceId: pe, path: $.path }, !0)), J();
       } catch ($) {
         ue.current === pe && F(Ne($));
       } finally {
-        A.current = !1, C(!1);
+        S.current = !1, C(!1);
       }
     }
   };
@@ -13637,7 +13630,7 @@ function Zg({ api: e, active: t, workspaceId: n, request: a, preferences: r, onP
           {
             ref: I,
             className: "qz-input",
-            value: S,
+            value: A,
             placeholder: "folder/note-name",
             "aria-describedby": "qz-note-path-hint",
             disabled: M,
@@ -13647,7 +13640,7 @@ function Zg({ api: e, active: t, workspaceId: n, request: a, preferences: r, onP
         )
       ] }),
       /* @__PURE__ */ u("div", { className: "qz-actions", children: [
-        /* @__PURE__ */ l("button", { type: "submit", className: "qz-button", "data-variant": "primary", disabled: !S.trim() || M || !!L, children: "Create note" }),
+        /* @__PURE__ */ l("button", { type: "submit", className: "qz-button", "data-variant": "primary", disabled: !A.trim() || M || !!L, children: "Create note" }),
         /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: M, onClick: () => k(!1), children: "Cancel" })
       ] }),
       /* @__PURE__ */ l("p", { id: "qz-note-path-hint", className: "qz-muted qz-note-message", children: "Folders are created as needed, and .md is added if you leave it off." }),
@@ -13761,7 +13754,7 @@ function Zg({ api: e, active: t, workspaceId: n, request: a, preferences: r, onP
         )
       ] }),
       ae ? /* @__PURE__ */ l(
-        Vg,
+        Gg,
         {
           api: e,
           active: t,
@@ -13826,7 +13819,7 @@ function Zg({ api: e, active: t, workspaceId: n, request: a, preferences: r, onP
   ] });
 }
 const As = 1 << 20;
-function Gg(e) {
+function Kg(e) {
   return e.length > As / 4 && new TextEncoder().encode(e).length > As;
 }
 function Ss() {
@@ -13876,26 +13869,26 @@ function Ro({ branch: e, prefix: t, selected: n, searching: a, expanded: r, onOp
     e.notes.map((i) => /* @__PURE__ */ l(Eo, { note: i, selected: n, onOpen: s }, i.path))
   ] });
 }
-function Yg(e) {
+function Jg(e) {
   for (let t = e.parentElement; t; t = t.parentElement) {
     const { overflowY: n } = getComputedStyle(t);
     if ((n === "auto" || n === "scroll") && t.scrollHeight > t.clientHeight) return t;
   }
   return null;
 }
-function Xg(e) {
+function Zg(e) {
   if (!e) return 0;
-  const t = Yg(e), n = t ? t.getBoundingClientRect().top : 0;
+  const t = Jg(e), n = t ? t.getBoundingClientRect().top : 0;
   if (e.getBoundingClientRect().top >= n) return 0;
   for (const a of e.querySelectorAll("[data-block-start]"))
     if (a.getBoundingClientRect().bottom > n + 1) return Number(a.dataset.blockStart) || 0;
   return 0;
 }
-function Vg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s, onRecover: o, onRebase: i, onHold: c, onSave: d, writeBlocked: h, notes: p, tagCounts: f, columns: m, onOpen: g, onTag: q, onMoved: z, onDeleted: x, historyOn: w, onWritten: y, initialNotice: v, loadBacklinks: N, indexRevision: b, view: R, focusEditor: D, width: _, pinned: k, pinLimitReached: S, onPin: B, onViewChange: U, onWidthChange: F }) {
-  const { workspaceId: M, path: C } = n, { draft: A, saved: T, saving: O } = a ?? {}, [Z, H] = E(null), J = R === "rendered", [fe, ge] = E(v ?? ""), [ke, Ce] = E(null), [De, Ie] = E(!1), [We, Ue] = E(!1), [Le, Me] = E(!1), [I, V] = E(null), [oe, $e] = E(null), [ue, se] = E(null), [Pe, qe] = E(!1), [me, Ve] = E(!1), [Be, Ke] = E(!1), [Je, K] = E(!1), [ee, te] = E(null), [ne, le] = E(null), [He, L] = E(!1), [re, be] = E(null), [pe, ae] = E(!1), [he, Ae] = E(null), Ze = W(!1), at = W(null), lt = () => {
+function Gg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s, onRecover: o, onRebase: i, onHold: c, onSave: d, writeBlocked: h, notes: p, tagCounts: f, columns: m, onOpen: g, onTag: q, onMoved: z, onDeleted: x, historyOn: w, onWritten: y, initialNotice: v, loadBacklinks: N, indexRevision: b, view: R, focusEditor: D, width: _, pinned: k, pinLimitReached: A, onPin: B, onViewChange: U, onWidthChange: F }) {
+  const { workspaceId: M, path: C } = n, { draft: S, saved: T, saving: O } = a ?? {}, [Z, H] = E(null), J = R === "rendered", [fe, ge] = E(v ?? ""), [ke, Ce] = E(null), [De, Ie] = E(!1), [We, Ue] = E(!1), [Le, Me] = E(!1), [I, V] = E(null), [oe, $e] = E(null), [ue, se] = E(null), [Pe, qe] = E(!1), [me, Ve] = E(!1), [Be, Ke] = E(!1), [Je, K] = E(!1), [ee, te] = E(null), [ne, le] = E(null), [He, L] = E(!1), [re, be] = E(null), [pe, ae] = E(!1), [he, Ae] = E(null), Ze = W(!1), at = W(null), lt = () => {
     var j;
     return ((j = at.current) == null ? void 0 : j.querySelector(".qz-menu-trigger")) ?? null;
-  }, ct = W(null), Qe = W(null), ft = W(null), gt = W(null), Nt = !!A, de = A ?? T ?? Z, kt = de == null ? void 0 : de.text, P = De || We || h || (de == null ? void 0 : de.lineEnding) === "mixed", ce = h ? "Quartizo can’t write to this Workspace right now." : (de == null ? void 0 : de.lineEnding) === "mixed" ? "This note has mixed line endings and opens read-only." : De || We ? "Loading the note…" : null, $ = ue && kt !== void 0 ? Rd(ue, kt) : "", Q = (ue == null ? void 0 : ue.original) ?? kt, ve = !P && !ue, ze = Ye(() => jf(p), [p]), xe = Ye(
+  }, ct = W(null), Qe = W(null), ft = W(null), gt = W(null), Nt = !!S, de = S ?? T ?? Z, kt = de == null ? void 0 : de.text, P = De || We || h || (de == null ? void 0 : de.lineEnding) === "mixed", ce = h ? "Quartizo can’t write to this Workspace right now." : (de == null ? void 0 : de.lineEnding) === "mixed" ? "This note has mixed line endings and opens read-only." : De || We ? "Loading the note…" : null, $ = ue && kt !== void 0 ? Rd(ue, kt) : "", Q = (ue == null ? void 0 : ue.original) ?? kt, ve = !P && !ue, ze = Ye(() => jf(p), [p]), xe = Ye(
     () => J && Q !== void 0 ? Kf(Q, ze, { editable: !P }) : [],
     [J, Q, ze, P]
   ), je = Ns({ notes: p, tagCounts: f, resolve: ze, enabled: !P }), rt = Ns({ notes: p, tagCounts: f, resolve: ze, enabled: !P }), Yt = `qz-note-column qz-note-column-${_}`, Xn = `Up to ${Aa} notes can be pinned per Workspace. Unpin one first.`;
@@ -13950,18 +13943,18 @@ function Vg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s,
   }, [e, b, N, C, M]);
   const It = (a == null ? void 0 : a.failures) ?? 0;
   X(() => {
-    if (!A && Le && Me(!1), Le || !A || A.conflict || P || O || ue) return;
+    if (!S && Le && Me(!1), Le || !S || S.conflict || P || O || ue) return;
     if (!t) {
       It || d();
       return;
     }
-    const j = window.setTimeout(d, It ? eg(It) : Hg);
+    const j = window.setTimeout(d, It ? eg(It) : jg);
     return () => window.clearTimeout(j);
-  }, [t, A, P, O, It, ue, Le]);
+  }, [t, S, P, O, It, ue, Le]);
   const Ft = W(d);
   Ft.current = d;
   const ln = W(!1);
-  ln.current = !!A && !A.conflict && !P && !O && !ue, X(() => () => {
+  ln.current = !!S && !S.conflict && !P && !O && !ue, X(() => () => {
     ln.current && Ft.current();
   }, []), X(() => c(!!ue), [!!ue]);
   const Xe = async () => {
@@ -13974,11 +13967,11 @@ function Vg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s,
   }, Ee = (j) => {
     Ae(null), be(null), i(j), d();
   }, st = async () => {
-    if (!A || pe) return;
+    if (!S || pe) return;
     ae(!0), Ae(null);
     const j = ng(C, new Set(p.map((ie) => ie.path)));
     try {
-      await Te(Bs(e, M, j, xa({ ...A, text: sg(A.text) }))), r(null, A), y(), g(j);
+      await Te(Bs(e, M, j, xa(S), { plain: !0 })), r(null, S), y(), g(j);
     } catch (ie) {
       Ae(Ne(ie));
     } finally {
@@ -13986,13 +13979,13 @@ function Vg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s,
     }
   }, Ot = async (j = !1, ie = "Note reloaded.") => {
     if (!(De || O || We)) {
-      if (A && !j) {
+      if (S && !j) {
         Me(!0);
         return;
       }
       Me(!1), Ue(!0), Ce(null), ge("");
       try {
-        H(mn(await Te(pn(e, M, C)))), r(null, A ?? null), s(T), se(null), L(!1), ge(ie);
+        H(mn(await Te(pn(e, M, C)))), r(null, S ?? null), s(T), se(null), L(!1), ge(ie);
       } catch (ye) {
         Ce(Ne(ye));
       } finally {
@@ -14009,7 +14002,7 @@ function Vg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s,
     ue && (j ? Lt(ue.original) : P || d(), ie && (ft.current = `[data-edit-start="${ue.start}"]`), se(null));
   }, Qa = (j) => {
     if (j !== R) {
-      const ie = J ? Xg(ct.current) : Qe.current ? Pd(Qe.current) : 0;
+      const ie = J ? Zg(ct.current) : Qe.current ? Pd(Qe.current) : 0;
       gt.current = ie > 0 ? { line: ie, target: j } : null;
     }
     ue ? dt(!1, !1) : P || d(), j === "rendered" && le(null), U(j);
@@ -14033,7 +14026,7 @@ function Vg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s,
     } finally {
       K(!1);
     }
-  }, Xt = A ? "Wait for your changes to save first" : ce;
+  }, Xt = S ? "Wait for your changes to save first" : ce;
   return /* @__PURE__ */ u("section", { className: "qz-note-editor qz-panel-surface", "aria-label": "Note editor", onKeyDown: (j) => {
     if (!(j.defaultPrevented || j.nativeEvent.isComposing || j.altKey || j.shiftKey) && (j.metaKey || j.ctrlKey) && j.key.toLowerCase() === "f") {
       if (j.target instanceof Element && j.target.closest("dialog,[role=dialog],[role=alertdialog],.qz-note-history")) return;
@@ -14047,7 +14040,7 @@ function Vg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s,
           /* @__PURE__ */ l("span", { className: "qz-visually-hidden", children: "Pinned" })
         ] }),
         /* @__PURE__ */ l("code", { className: "qz-mono qz-path", title: C, children: C }),
-        /* @__PURE__ */ l("span", { className: "qz-muted qz-note-message qz-note-save-status", role: "status", children: O ? "Saving…" : A ? A.conflict || a != null && a.failure ? "Not saved" : "Edited" : fe || (a != null && a.didSave ? "Saved" : "") })
+        /* @__PURE__ */ l("span", { className: "qz-muted qz-note-message qz-note-save-status", role: "status", children: O ? "Saving…" : S ? S.conflict || a != null && a.failure ? "Not saved" : "Edited" : fe || (a != null && a.didSave ? "Saved" : "") })
       ] }),
       /* @__PURE__ */ u("div", { className: "qz-actions", role: "group", "aria-label": "Note actions", children: [
         /* @__PURE__ */ l(
@@ -14068,10 +14061,10 @@ function Vg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s,
               className: "qz-button",
               "data-variant": "quiet",
               "aria-pressed": k,
-              "aria-disabled": !k && S ? !0 : void 0,
-              title: !k && S ? Xn : void 0,
+              "aria-disabled": !k && A ? !0 : void 0,
+              title: !k && A ? Xn : void 0,
               onClick: () => {
-                (k || !S) && (j(), B());
+                (k || !A) && (j(), B());
               },
               children: [
                 /* @__PURE__ */ l(Y, { name: "pin" }),
@@ -14175,13 +14168,13 @@ function Vg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s,
             }
           )
         ] }) }),
-        (A || ue) && /* @__PURE__ */ l(
+        (S || ue) && /* @__PURE__ */ l(
           "button",
           {
             type: "button",
             className: "qz-button",
             "data-variant": "primary",
-            disabled: !!(A != null && A.conflict) || P,
+            disabled: !!(S != null && S.conflict) || P,
             onClick: () => {
               var j;
               ue ? dt(!1) : (d(), (j = Qe.current) == null || j.blur());
@@ -14191,7 +14184,7 @@ function Vg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s,
         )
       ] })
     ] }),
-    Le && A && /* @__PURE__ */ u(ot, { label: "Replace unsaved draft", onCancel: () => Me(!1), children: [
+    Le && S && /* @__PURE__ */ u(ot, { label: "Replace unsaved draft", onCancel: () => Me(!1), children: [
       /* @__PURE__ */ l("p", { children: "Replace your unsaved draft with the version on disk?" }),
       /* @__PURE__ */ u("div", { className: "qz-actions", children: [
         /* @__PURE__ */ l("button", { type: "button", className: "qz-button qz-destructive", onClick: () => void Ot(!0), children: "Replace draft" }),
@@ -14203,7 +14196,7 @@ function Vg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s,
         "Delete ",
         /* @__PURE__ */ l("code", { className: "qz-mono", children: C }),
         "? ",
-        w ? Gg(de.text) ? "This note is too large for note history (over 1 MiB), so this can’t be undone." : "You can undo it right after." : "Note history is off for this Workspace, so this can’t be undone."
+        w ? Kg(de.text) ? "This note is too large for note history (over 1 MiB), so this can’t be undone." : "You can undo it right after." : "Note history is off for this Workspace, so this can’t be undone."
       ] }),
       /* @__PURE__ */ u("div", { className: "qz-actions", children: [
         /* @__PURE__ */ l("button", { type: "button", className: "qz-button qz-destructive", disabled: Je, onClick: () => void So(), children: "Delete note" }),
@@ -14226,16 +14219,16 @@ function Vg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s,
     ),
     /* @__PURE__ */ l(_e, { failure: ke ?? (a == null ? void 0 : a.failure) ?? null }),
     De && !de && /* @__PURE__ */ l("p", { className: "qz-muted", role: "status", children: "Loading note…" }),
-    (a == null ? void 0 : a.failure) && A && !A.conflict && !O && /* @__PURE__ */ u("div", { className: "qz-notice", role: "alert", children: [
+    (a == null ? void 0 : a.failure) && S && !S.conflict && !O && /* @__PURE__ */ u("div", { className: "qz-notice", role: "alert", children: [
       "Your changes aren’t saved yet. Quartizo will try again by itself.",
       " ",
       /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", disabled: P || !!ue, onClick: d, children: "Retry now" })
     ] }),
-    (a == null ? void 0 : a.recovered) && A && /* @__PURE__ */ u("div", { className: "qz-notice", role: "status", children: [
+    (a == null ? void 0 : a.recovered) && S && /* @__PURE__ */ u("div", { className: "qz-notice", role: "status", children: [
       "Your unsaved changes from before were put back",
-      A.conflict ? "." : " and will be saved."
+      S.conflict ? "." : " and will be saved."
     ] }),
-    (A == null ? void 0 : A.conflict) && /* @__PURE__ */ u("div", { className: "qz-notice", role: "alert", children: [
+    (S == null ? void 0 : S.conflict) && /* @__PURE__ */ u("div", { className: "qz-notice", role: "alert", children: [
       /* @__PURE__ */ l("p", { children: "The note changed on disk while you were editing. Your draft is still here. Compare the two to overwrite the note with your draft, or save your draft as a new note (a ticket’s copy becomes a plain note)." }),
       /* @__PURE__ */ u("div", { className: "qz-actions", children: [
         /* @__PURE__ */ l("button", { type: "button", className: "qz-button", disabled: pe, onClick: () => void Xe(), children: "Compare…" }),
@@ -14243,16 +14236,16 @@ function Vg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s,
       ] }),
       /* @__PURE__ */ l(_e, { failure: he })
     ] }),
-    re !== null && A && /* @__PURE__ */ u(ot, { label: "Your draft and the note on disk", onCancel: () => be(null), children: [
+    re !== null && S && /* @__PURE__ */ u(ot, { label: "Your draft and the note on disk", onCancel: () => be(null), children: [
       /* @__PURE__ */ l("p", { children: "Lines removed are only on disk. Lines added are only in your draft. Overwrite replaces this version on disk with your draft. If the note changes again first, nothing is overwritten." }),
-      /* @__PURE__ */ l(Ua, { oldText: mn(re).text, newText: A.text, label: C, height: 320 }),
+      /* @__PURE__ */ l(Ua, { oldText: mn(re).text, newText: S.text, label: C, height: 320 }),
       /* @__PURE__ */ u("div", { className: "qz-actions", children: [
         /* @__PURE__ */ l(
           "button",
           {
             type: "button",
             className: "qz-button qz-destructive",
-            disabled: P || !A.conflict,
+            disabled: P || !S.conflict,
             onClick: () => Ee(re),
             children: "Overwrite with my draft"
           }
@@ -14260,12 +14253,12 @@ function Vg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s,
         /* @__PURE__ */ l("button", { type: "button", className: "qz-button", "data-variant": "quiet", onClick: () => be(null), children: "Close" })
       ] })
     ] }),
-    He && !(A != null && A.conflict) && /* @__PURE__ */ l("div", { className: "qz-notice", role: "alert", children: "The note changed on disk. Reload from disk, then try again." }),
+    He && !(S != null && S.conflict) && /* @__PURE__ */ l("div", { className: "qz-notice", role: "alert", children: "The note changed on disk. Reload from disk, then try again." }),
     (de == null ? void 0 : de.lineEnding) === "mixed" && /* @__PURE__ */ l("div", { className: "qz-notice", role: "note", children: "This note has mixed line endings and opens read-only to preserve them." }),
     /* @__PURE__ */ u("div", { className: "qz-note-split", "data-side": Pe && de ? "" : void 0, children: [
       /* @__PURE__ */ u("div", { className: "qz-note-main", children: [
         de && J && /* @__PURE__ */ l("div", { className: Yt, children: /* @__PURE__ */ l(
-          bg,
+          fg,
           {
             api: e,
             workspaceId: M,
@@ -14461,7 +14454,7 @@ function Vg({ api: e, active: t, location: n, edits: a, onDraft: r, onLoaded: s,
     ] })
   ] });
 }
-function Qg(e, t) {
+function Yg(e, t) {
   const n = t[0].id, a = t.map((r) => `- ${r.id} (${JSON.stringify(r.label)})`).join(`
 `);
   return `Work with Quartizo notes by editing Markdown files in the connected folder ${JSON.stringify(e)}.
@@ -14492,7 +14485,7 @@ order: "7fffffffffffffffffffffffffffffff"
 - Add TODOs to the relevant note as \`- [ ] text\` lines outside tables and code fences. Use lowercase \`- [x] text\` for completed items. To complete or reopen an existing TODO, change only that item's checkbox marker. Keep checklist completion independent of ticket status. If an existing note uses CRLF, explain that its TODOs need LF and ask before converting the note.
 - Verify the resulting Markdown and report the note paths you changed. Quartizo picks up edits from the connected folder.`;
 }
-function em(e) {
+function Xg(e) {
   const t = !e.companion;
   return {
     checked: e.keepHistory !== !1,
@@ -14500,13 +14493,13 @@ function em(e) {
     reason: t ? "Note history only applies to folders included in Tasks, Notes, and TODOs." : null
   };
 }
-const tm = [
+const Vg = [
   ["Indigo", "#6757c7"],
   ["Blue", "#19589f"],
   ["Teal", "#147864"],
   ["Rose", "#ad3563"]
 ];
-function nm(e, t) {
+function Qg(e, t) {
   const n = document.createElement("canvas");
   n.width = n.height = 1;
   const a = n.getContext("2d", { willReadFrequently: !0 });
@@ -14524,7 +14517,7 @@ function Cn({ label: e, value: t, onChange: n, disabled: a, allowAccent: r = !0,
     if (!q || t === "theme" || a) return;
     const z = () => {
       const y = getComputedStyle(q);
-      p(nm(y.color, y.backgroundColor));
+      p(Qg(y.color, y.backgroundColor));
     };
     z();
     const x = new MutationObserver(z);
@@ -14611,7 +14604,7 @@ function Cn({ label: e, value: t, onChange: n, disabled: a, allowAccent: r = !0,
         ta,
         "."
       ] }),
-      /* @__PURE__ */ l("div", { className: "qz-color-swatches", role: "group", "aria-label": `${e} swatches`, children: tm.map(([q, z]) => /* @__PURE__ */ l(
+      /* @__PURE__ */ l("div", { className: "qz-color-swatches", role: "group", "aria-label": `${e} swatches`, children: Vg.map(([q, z]) => /* @__PURE__ */ l(
         "button",
         {
           type: "button",
@@ -14633,7 +14626,7 @@ function Cn({ label: e, value: t, onChange: n, disabled: a, allowAccent: r = !0,
     ] })
   ] });
 }
-function am({ api: e, workspaces: t }) {
+function em({ api: e, workspaces: t }) {
   const [n, a] = E(null), [r, s] = E(null), [o, i] = E(null), [c, d] = E(null), [h, p] = E(null), [f, m] = E(null), g = Fe(async () => {
     try {
       a(await Ws(e)), s(null);
@@ -14700,7 +14693,7 @@ function am({ api: e, workspaces: t }) {
       /* @__PURE__ */ l("p", { className: "qz-muted", children: "The agent follows a skill like a message from you, so only add skills you wrote or trust." }),
       /* @__PURE__ */ l(_e, { failure: r }),
       o && /* @__PURE__ */ l(
-        rm,
+        tm,
         {
           editing: o,
           places: z,
@@ -14733,7 +14726,7 @@ function am({ api: e, workspaces: t }) {
             ] }),
             !N.length && !b && /* @__PURE__ */ l("p", { className: "qz-muted", children: "No personal skills yet. Use New skill to write one." }),
             !!N.length && /* @__PURE__ */ l("ul", { className: "qz-skills-list", children: N.map((R) => {
-              const D = At(R), _ = v.workspaceId === null ? t.filter((k) => n.skills.some((S) => S.workspaceId === k.id && S.slug === R.slug && !S.needsApproval)).map((k) => k.name) : [];
+              const D = At(R), _ = v.workspaceId === null ? t.filter((k) => n.skills.some((A) => A.workspaceId === k.id && A.slug === R.slug && !A.needsApproval)).map((k) => k.name) : [];
               return /* @__PURE__ */ u("li", { className: "qz-skills-item", "data-skill": D, children: [
                 /* @__PURE__ */ u("div", { className: "qz-skills-text", children: [
                   /* @__PURE__ */ l("strong", { children: R.name }),
@@ -14826,22 +14819,22 @@ function am({ api: e, workspaces: t }) {
     })
   ] });
 }
-function rm({ editing: e, places: t, limits: n, existing: a, busy: r, failure: s, onCancel: o, onSave: i }) {
+function tm({ editing: e, places: t, limits: n, existing: a, busy: r, failure: s, onCancel: o, onSave: i }) {
   var C;
-  const c = on(), d = e.kind === "edit" ? e.fields : { name: "", description: "", triggers: [], body: "", enabled: !0 }, [h, p] = E(e.kind === "edit" ? e.skill.workspaceId : e.workspaceId), [f, m] = E(d.name), [g, q] = E(e.kind === "edit" ? e.skill.slug : ""), [z, x] = E(!1), [w, y] = E(d.description), [v, N] = E(d.triggers.join(", ")), [b, R] = E(d.body), [D, _] = E(d.enabled), k = e.kind === "new", S = k && !z ? gl(f) : g, B = k && a.some((A) => A.workspaceId === h && A.slug === S), U = bl(v), F = f.trim() ? k && !ml.test(S) ? "The short name uses a–z, 0–9 and dashes, and starts and ends with a letter or digit." : B ? "There is already a skill with this short name here." : w.trim() ? b.trim() ? b.length > n.body ? `Instructions are limited to ${n.body.toLocaleString()} characters.` : U.length > n.triggers ? `Use at most ${n.triggers} trigger words.` : U.some((A) => A.length > n.trigger) ? `Each trigger word is limited to ${n.trigger} characters.` : "" : "Write the instructions." : "Describe when the agent should use it." : "Give the skill a name.", M = ((C = t.find((A) => A.workspaceId === h)) == null ? void 0 : C.label) ?? "Personal";
+  const c = on(), d = e.kind === "edit" ? e.fields : { name: "", description: "", triggers: [], body: "", enabled: !0 }, [h, p] = E(e.kind === "edit" ? e.skill.workspaceId : e.workspaceId), [f, m] = E(d.name), [g, q] = E(e.kind === "edit" ? e.skill.slug : ""), [z, x] = E(!1), [w, y] = E(d.description), [v, N] = E(d.triggers.join(", ")), [b, R] = E(d.body), [D, _] = E(d.enabled), k = e.kind === "new", A = k && !z ? gl(f) : g, B = k && a.some((S) => S.workspaceId === h && S.slug === A), U = bl(v), F = f.trim() ? k && !ml.test(A) ? "The short name uses a–z, 0–9 and dashes, and starts and ends with a letter or digit." : B ? "There is already a skill with this short name here." : w.trim() ? b.trim() ? b.length > n.body ? `Instructions are limited to ${n.body.toLocaleString()} characters.` : U.length > n.triggers ? `Use at most ${n.triggers} trigger words.` : U.some((S) => S.length > n.trigger) ? `Each trigger word is limited to ${n.trigger} characters.` : "" : "Write the instructions." : "Describe when the agent should use it." : "Give the skill a name.", M = ((C = t.find((S) => S.workspaceId === h)) == null ? void 0 : C.label) ?? "Personal";
   return /* @__PURE__ */ u(
     "form",
     {
       className: "qz-stack qz-skills-editor",
       "aria-label": k ? "New skill" : `Edit ${e.skill.name}`,
-      onSubmit: (A) => {
-        A.preventDefault(), !(F || r) && i(h, S, { name: f.trim(), description: w.trim(), triggers: U, body: b, enabled: D });
+      onSubmit: (S) => {
+        S.preventDefault(), !(F || r) && i(h, A, { name: f.trim(), description: w.trim(), triggers: U, body: b, enabled: D });
       },
       children: [
         /* @__PURE__ */ u("div", { className: "qz-settings-fields", children: [
           k ? /* @__PURE__ */ u("label", { className: "qz-field", children: [
             "Where",
-            /* @__PURE__ */ l("select", { className: "qz-input", value: h ?? "", onChange: (A) => p(A.currentTarget.value ? Number(A.currentTarget.value) : null), children: t.map((A) => /* @__PURE__ */ l("option", { value: A.workspaceId ?? "", children: A.workspaceId === null ? "Personal: every Workspace" : `Only in ${A.label}` }, A.workspaceId ?? "")) })
+            /* @__PURE__ */ l("select", { className: "qz-input", value: h ?? "", onChange: (S) => p(S.currentTarget.value ? Number(S.currentTarget.value) : null), children: t.map((S) => /* @__PURE__ */ l("option", { value: S.workspaceId ?? "", children: S.workspaceId === null ? "Personal: every Workspace" : `Only in ${S.label}` }, S.workspaceId ?? "")) })
           ] }) : /* @__PURE__ */ l("p", { className: "qz-muted", children: h === null ? "Personal skill, used in every Workspace." : `Saved in ${M}.` }),
           /* @__PURE__ */ u("label", { className: "qz-field", children: [
             "Name",
@@ -14852,7 +14845,7 @@ function rm({ editing: e, places: t, limits: n, existing: a, busy: r, failure: s
                 value: f,
                 maxLength: n.name,
                 required: !0,
-                onChange: (A) => m(A.currentTarget.value),
+                onChange: (S) => m(S.currentTarget.value),
                 placeholder: "Weekly review"
               }
             )
@@ -14864,12 +14857,12 @@ function rm({ editing: e, places: t, limits: n, existing: a, busy: r, failure: s
                 "input",
                 {
                   className: "qz-input qz-mono",
-                  value: S,
+                  value: A,
                   maxLength: 64,
                   readOnly: !k,
                   "aria-describedby": `${c}-slug`,
-                  onChange: (A) => {
-                    x(!0), q(A.currentTarget.value);
+                  onChange: (S) => {
+                    x(!0), q(S.currentTarget.value);
                   }
                 }
               )
@@ -14888,7 +14881,7 @@ function rm({ editing: e, places: t, limits: n, existing: a, busy: r, failure: s
                 maxLength: n.description,
                 required: !0,
                 "aria-describedby": `${c}-description`,
-                onChange: (A) => y(A.currentTarget.value),
+                onChange: (S) => y(S.currentTarget.value),
                 placeholder: "Sum up what changed in my notes and tickets this week"
               }
             )
@@ -14903,7 +14896,7 @@ function rm({ editing: e, places: t, limits: n, existing: a, busy: r, failure: s
               {
                 className: "qz-input",
                 value: v,
-                onChange: (A) => N(A.currentTarget.value),
+                onChange: (S) => N(S.currentTarget.value),
                 "aria-describedby": `${c}-triggers`,
                 placeholder: "weekly review, week recap"
               }
@@ -14922,7 +14915,7 @@ function rm({ editing: e, places: t, limits: n, existing: a, busy: r, failure: s
                 value: b,
                 required: !0,
                 "aria-describedby": `${c}-count`,
-                onChange: (A) => R(A.currentTarget.value),
+                onChange: (S) => R(S.currentTarget.value),
                 placeholder: `1. Find the notes changed in the last 7 days.
 2. List finished tickets and what is still in progress.
 3. Write the summary to daily/<today>.md under "## Week".`
@@ -14937,7 +14930,7 @@ function rm({ editing: e, places: t, limits: n, existing: a, busy: r, failure: s
           ] })
         ] }),
         /* @__PURE__ */ u("label", { className: "qz-settings-check", children: [
-          /* @__PURE__ */ l("input", { className: "qz-settings-toggle", type: "checkbox", role: "switch", checked: D, onChange: (A) => _(A.currentTarget.checked) }),
+          /* @__PURE__ */ l("input", { className: "qz-settings-toggle", type: "checkbox", role: "switch", checked: D, onChange: (S) => _(S.currentTarget.checked) }),
           "On"
         ] }),
         F && (f || b || w) && /* @__PURE__ */ l("p", { className: "qz-muted", role: "status", children: F }),
@@ -14971,14 +14964,14 @@ const Ts = {
   folders: "Workspaces",
   skills: "Skills",
   agents: "Agents"
-}, sm = {
+}, nm = {
   loading: "Loading preferences…",
   saving: "Saving…",
   saved: "Saved",
   local: "Saved in this browser. Waiting to sync.",
   unavailable: "Preferences couldn’t be saved."
-}, im = { chat: "Chat", tasks: "Tasks", todos: "TODOs", notes: "Notes", settings: "Settings" };
-function om({
+}, am = { chat: "Chat", tasks: "Tasks", todos: "TODOs", notes: "Notes", settings: "Settings" };
+function rm({
   api: e,
   preferences: t,
   onPreferencesChange: n,
@@ -14999,8 +14992,8 @@ function om({
     const F = setTimeout(() => v(!1), 4e3);
     return () => clearTimeout(F);
   }, [a]);
-  const R = r ?? (d === null ? p ? "folders" : null : d.length ? "defaults" : "folders"), D = (d == null ? void 0 : d.filter((F) => F.companion)) ?? [], k = D.find((F) => F.id === o) ?? D[0], S = W(/* @__PURE__ */ new Set());
-  k && R === "board" && S.current.add(k.id);
+  const R = r ?? (d === null ? p ? "folders" : null : d.length ? "defaults" : "folders"), D = (d == null ? void 0 : d.filter((F) => F.companion)) ?? [], k = D.find((F) => F.id === o) ?? D[0], A = W(/* @__PURE__ */ new Set());
+  k && R === "board" && A.current.add(k.id);
   const B = () => {
     w((F) => F + 1), c();
   };
@@ -15008,11 +15001,11 @@ function om({
     let F = !1;
     return Promise.all([$s(e), Wn(e)]).then(([M, C]) => {
       F || (h(M), g(C.writeBlocked ?? null), z(/* @__PURE__ */ new Set([
-        ...M.filter((A) => A.missing).map((A) => A.id),
-        ...C.workspaces.filter(({ index: A }) => {
+        ...M.filter((S) => S.missing).map((S) => S.id),
+        ...C.workspaces.filter(({ index: S }) => {
           var T;
-          return typeof A.error == "object" && ((T = A.error) == null ? void 0 : T.code) === "root_missing";
-        }).map(({ workspace: A }) => A.id)
+          return typeof S.error == "object" && ((T = S.error) == null ? void 0 : T.code) === "root_missing";
+        }).map(({ workspace: S }) => S.id)
       ])), f(null));
     }).catch((M) => !F && f(Ne(M))), () => {
       F = !0;
@@ -15020,7 +15013,7 @@ function om({
   }, [e, x]), /* @__PURE__ */ u("div", { className: "qz-settings", children: [
     /* @__PURE__ */ u("header", { className: "qz-settings-header", children: [
       /* @__PURE__ */ l("h2", { className: "qz-section-title", children: "Settings" }),
-      /* @__PURE__ */ l("span", { className: "qz-muted qz-settings-saved", role: "status", children: a === "saved" && !y ? "" : sm[a] })
+      /* @__PURE__ */ l("span", { className: "qz-muted qz-settings-saved", role: "status", children: a === "saved" && !y ? "" : nm[a] })
     ] }),
     /* @__PURE__ */ l("nav", { "aria-label": "Settings sections", className: "qz-settings-nav", children: Object.keys(Ts).map((F) => /* @__PURE__ */ l(
       "button",
@@ -15044,7 +15037,7 @@ function om({
             {
               label: "Start on",
               value: t.startOn,
-              options: { last: "Last used tab", ...im },
+              options: { last: "Last used tab", ...am },
               onChange: (F) => n({ startOn: F })
             }
           ),
@@ -15106,7 +15099,7 @@ function om({
           )
         ] })
       ] }) }),
-      R === "notes" && /* @__PURE__ */ l(cm, { preferences: t, onPreferencesChange: n }),
+      R === "notes" && /* @__PURE__ */ l(im, { preferences: t, onPreferencesChange: n }),
       /* @__PURE__ */ u("div", { className: "qz-stack", hidden: R !== "board", children: [
         /* @__PURE__ */ l(Wt, { title: "Board view", children: /* @__PURE__ */ l(vi, { preferences: t, onPreferencesChange: n, workspace: k }) }),
         /* @__PURE__ */ u(Wt, { title: "Board columns", children: [
@@ -15116,19 +15109,19 @@ function om({
             ". Choose another with the Workspace picker. Use Save columns to apply your changes."
           ] }) : "Connect a Workspace to customize its board columns." }),
           !D.length && /* @__PURE__ */ l("button", { className: "qz-button", type: "button", onClick: () => s("folders"), children: "Manage Workspaces" }),
-          D.filter((F) => F === k || S.current.has(F.id)).map((F) => /* @__PURE__ */ l(
+          D.filter((F) => F === k || A.current.has(F.id)).map((F) => /* @__PURE__ */ l(
             "section",
             {
               "aria-label": F.name,
               className: "qz-settings-board-folder",
               hidden: F !== k,
               children: /* @__PURE__ */ l(
-                um,
+                lm,
                 {
                   api: e,
                   workspace: F,
                   onSaved: (M) => {
-                    h((C) => (C == null ? void 0 : C.map((A) => A.id === M.id ? { ...A, ...M } : A)) ?? null), c();
+                    h((C) => (C == null ? void 0 : C.map((S) => S.id === M.id ? { ...S, ...M } : S)) ?? null), c();
                   }
                 }
               )
@@ -15137,14 +15130,14 @@ function om({
           ))
         ] })
       ] }),
-      R === "skills" && /* @__PURE__ */ l(am, { api: e, workspaces: D }),
-      R === "agents" && /* @__PURE__ */ l(Wt, { title: "Agents", children: /* @__PURE__ */ l(hm, { defaultFolder: ((U = D.find((F) => F.id === t.workspaceId) ?? D[0]) == null ? void 0 : U.name) ?? null }) }),
+      R === "skills" && /* @__PURE__ */ l(em, { api: e, workspaces: D }),
+      R === "agents" && /* @__PURE__ */ l(Wt, { title: "Agents", children: /* @__PURE__ */ l(cm, { defaultFolder: ((U = D.find((F) => F.id === t.workspaceId) ?? D[0]) == null ? void 0 : U.name) ?? null }) }),
       R === "folders" && /* @__PURE__ */ u("div", { className: "qz-settings-grid", "data-empty": (d == null ? void 0 : d.length) === 0 || void 0, children: [
         (d == null ? void 0 : d.length) !== 0 && /* @__PURE__ */ u("section", { className: "qz-settings-folders", "aria-labelledby": "qz-settings-folders", children: [
           /* @__PURE__ */ l("div", { className: "qz-settings-heading", children: /* @__PURE__ */ l("h3", { id: "qz-settings-folders", children: "Connected Workspaces" }) }),
           !d && !p && /* @__PURE__ */ l("p", { className: "qz-muted", role: "status", children: "Loading Workspaces…" }),
           d == null ? void 0 : d.map((F) => /* @__PURE__ */ l(
-            dm,
+            om,
             {
               api: e,
               workspace: F,
@@ -15157,7 +15150,7 @@ function om({
             F.id
           ))
         ] }),
-        /* @__PURE__ */ l(lm, { api: e, onAdded: (F) => {
+        /* @__PURE__ */ l(sm, { api: e, onAdded: (F) => {
           s("folders"), D.length || i(F.id), b(F.id), B();
         } }),
         (d == null ? void 0 : d.length) === 0 && /* @__PURE__ */ l(Wt, { title: "Get started", children: /* @__PURE__ */ u("ol", { className: "qz-onboarding", children: [
@@ -15181,7 +15174,7 @@ function wt({ label: e, value: t, options: n, onChange: a }) {
     /* @__PURE__ */ l("select", { className: "qz-input", value: t, onChange: (r) => a(r.currentTarget.value), children: Object.entries(n).map(([r, s]) => /* @__PURE__ */ l("option", { value: r, children: s }, r)) })
   ] });
 }
-function lm({ api: e, onAdded: t }) {
+function sm({ api: e, onAdded: t }) {
   var w;
   const [n, a] = E(""), [r, s] = E(""), [o, i] = E(null), { busy: c, failure: d, run: h } = Yn(), p = n.trim(), f = p.startsWith("/"), m = (o == null ? void 0 : o.path) === p ? o : null, g = p && !f ? "Enter an absolute folder path starting with /." : (w = m == null ? void 0 : m.failure) == null ? void 0 : w.message;
   X(() => {
@@ -15251,7 +15244,7 @@ function lm({ api: e, onAdded: t }) {
   );
 }
 const Ds = { small: "Small", medium: "Medium", large: "Large" };
-function cm({ preferences: e, onPreferencesChange: t }) {
+function im({ preferences: e, onPreferencesChange: t }) {
   const { appearance: n } = e, a = (s) => t({ appearance: { ...n, ...s } }), r = n.headingColor === "theme" && n.headingLines === "theme" && n.lineColor === "theme";
   return /* @__PURE__ */ u(we, { children: [
     /* @__PURE__ */ l(Wt, { title: "Reading and editing", children: /* @__PURE__ */ u("div", { className: "qz-settings-fields", children: [
@@ -15269,7 +15262,7 @@ function cm({ preferences: e, onPreferencesChange: t }) {
         {
           label: "Reading width",
           value: e.noteWidth,
-          options: dg,
+          options: og,
           onChange: (s) => t({ noteWidth: s })
         }
       ),
@@ -15382,10 +15375,10 @@ function cm({ preferences: e, onPreferencesChange: t }) {
     ] })
   ] });
 }
-function dm(e) {
-  const { api: t, workspace: n, preferences: a, onPreferencesChange: r } = e, s = a.folderAppearance[n.id] ?? lg, o = (x) => {
+function om(e) {
+  const { api: t, workspace: n, preferences: a, onPreferencesChange: r } = e, s = a.folderAppearance[n.id] ?? sg, o = (x) => {
     r({ folderAppearance: { [n.id]: { ...s, ...x } } });
-  }, { busy: i, failure: c, run: d } = Yn(), [h, p] = E(null), [f, m] = E(!1), [g, q] = E(!1), z = em(n);
+  }, { busy: i, failure: c, run: d } = Yn(), [h, p] = E(null), [f, m] = E(!1), [g, q] = E(!1), z = Xg(n);
   return X(() => {
     if (!h) return;
     const x = setTimeout(() => p(null), 3e3);
@@ -15458,7 +15451,7 @@ function dm(e) {
       ] }),
       /* @__PURE__ */ l(Cn, { label: "Workspace color", value: s.color, onChange: (x) => o({ color: x }) })
     ] }),
-    /* @__PURE__ */ l(pm, { workspace: n }),
+    /* @__PURE__ */ l(dm, { workspace: n }),
     /* @__PURE__ */ u("details", { className: "qz-settings-disclosure", children: [
       /* @__PURE__ */ l("summary", { children: "Advanced" }),
       /* @__PURE__ */ u("div", { className: "qz-stack", children: [
@@ -15476,7 +15469,7 @@ function dm(e) {
             }
           ) })
         ] }),
-        !!n.oldTasks && /* @__PURE__ */ l(fm, { api: t, workspace: n, writeBlocked: e.writeBlocked, onChanged: e.onChanged })
+        !!n.oldTasks && /* @__PURE__ */ l(um, { api: t, workspace: n, writeBlocked: e.writeBlocked, onChanged: e.onChanged })
       ] })
     ] }),
     f && /* @__PURE__ */ u(ot, { label: "Remove Workspace", className: "qz-notice qz-settings-notice", onCancel: () => m(!1), children: [
@@ -15528,7 +15521,7 @@ function dm(e) {
     /* @__PURE__ */ l(_e, { failure: c })
   ] });
 }
-function um({ api: e, workspace: t, onSaved: n }) {
+function lm({ api: e, workspace: t, onSaved: n }) {
   const [a, r] = E(null), [s, o] = E(""), [i, c] = E(null), [d, h] = E(""), { busy: p, failure: f, run: m } = Yn(), g = (a == null ? void 0 : a.columns) ?? t.columns, q = i ?? s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 32), z = g.length < 20 && !!s.trim() && /^[a-z][a-z0-9_]{0,31}$/.test(q) && q !== "repair" && !g.some((b) => b.id === q), x = t.columns.some((b) => !g.some((R) => R.id === b.id)), w = (b) => {
     r({ columns: b, version: (a == null ? void 0 : a.version) ?? t.columnsVersion }), h("");
   }, y = (b, R) => {
@@ -15611,7 +15604,7 @@ function um({ api: e, workspace: t, onSaved: n }) {
 }
 const Ms = `kirocrew agent create --name notes --display-name "Notes"
 kirocrew agent update notes --kiro-agent quartizo-notes`;
-function hm({ defaultFolder: e }) {
+function cm({ defaultFolder: e }) {
   const [t, n] = E(""), a = W(null), r = async () => {
     var s, o;
     try {
@@ -15664,8 +15657,8 @@ function hm({ defaultFolder: e }) {
     ] })
   ] });
 }
-function pm({ workspace: e }) {
-  const t = Qg(e.path, e.columns), n = W(null), a = W(null), [r, s] = E(""), o = async () => {
+function dm({ workspace: e }) {
+  const t = Yg(e.path, e.columns), n = W(null), a = W(null), [r, s] = E(""), o = async () => {
     var i, c;
     try {
       await navigator.clipboard.writeText(t), s("Agent prompt copied.");
@@ -15690,7 +15683,7 @@ function pm({ workspace: e }) {
     ] })
   ] }) : /* @__PURE__ */ l("p", { className: "qz-muted", children: "Turn on “Use in Chat, Tasks, Notes, and TODOs” to ask a Bot about this Workspace’s notes and tickets." });
 }
-function fm({ api: e, workspace: t, writeBlocked: n, onChanged: a }) {
+function um({ api: e, workspace: t, writeBlocked: n, onChanged: a }) {
   const [r, s] = E(null), [o, i] = E(null), [c, d] = E(!1), [h, p] = E(!1), { busy: f, failure: m, run: g } = Yn(), q = async () => {
     const x = await rl(e, t.id), w = URL.createObjectURL(new Blob([JSON.stringify(x, null, 2)], { type: "application/json" })), y = document.createElement("a");
     y.href = w, y.download = `quartizo-old-tasks-${t.id}.json`, y.click(), setTimeout(() => URL.revokeObjectURL(w), 1e3), d(!0);
@@ -15763,7 +15756,7 @@ function fm({ api: e, workspace: t, writeBlocked: n, onChanged: a }) {
     /* @__PURE__ */ l(_e, { failure: m })
   ] });
 }
-const ga = `${qt}/preferences`, ma = 5e3, gm = 3e4;
+const ga = `${qt}/preferences`, ma = 5e3, hm = 3e4;
 function Dn(e, t) {
   return {
     ...e,
@@ -15782,9 +15775,9 @@ function Is(e, t) {
   const { noteFolders: n, folderAppearance: a, laneSort: r, conversations: s, ...o } = t, i = Object.fromEntries(Object.entries(o).filter(([f, m]) => e[f] !== m)), c = n && Mn(e.noteFolders, n), d = a && Mn(e.folderAppearance, a), h = r && Mn(e.laneSort, r), p = s && Mn(e.conversations, s);
   return c && (i.noteFolders = c), d && (i.folderAppearance = d), h && (i.laneSort = h), p && (i.conversations = p), i;
 }
-const mm = /* @__PURE__ */ new Set(["lastTab", "conversations"]);
-function bm(e) {
-  const [t, n] = E(hg), a = W(t), r = W(), s = W(), [o, i] = E("loading"), [c, d] = E(!1), h = Fe((f) => (a.current = f, n(f), ws(f)), []), p = Fe((f) => {
+const pm = /* @__PURE__ */ new Set(["lastTab", "conversations"]);
+function fm(e) {
+  const [t, n] = E(cg), a = W(t), r = W(), s = W(), [o, i] = E("loading"), [c, d] = E(!1), h = Fe((f) => (a.current = f, n(f), ws(f)), []), p = Fe((f) => {
     const m = a.current, g = Is(m.values, f);
     Object.keys(g).length && (h({ ...m, values: Dn(m.values, g), pending: Dn(m.pending, g) }), clearTimeout(s.current), s.current = setTimeout(() => {
       var q;
@@ -15805,7 +15798,7 @@ function bm(e) {
           }
           for (; Object.keys(a.current.pending).length; ) {
             const w = a.current.pending;
-            Object.keys(w).some((N) => !mm.has(N)) && i("saving");
+            Object.keys(w).some((N) => !pm.has(N)) && i("saving");
             const y = await Te(e.patch(ga, { changes: w }, z()), ma);
             if (f) return;
             const v = Is(w, a.current.pending);
@@ -15814,7 +15807,7 @@ function bm(e) {
           i("saved");
         } catch {
           if (f) return;
-          i(ws(a.current) ? "local" : "unavailable"), q = setTimeout(() => void x(), gm);
+          i(ws(a.current) ? "local" : "unavailable"), q = setTimeout(() => void x(), hm);
         } finally {
           m = !1, f || d(!0);
         }
@@ -15825,15 +15818,15 @@ function bm(e) {
     };
   }, [e, h]), { preferences: t.values, status: o, ready: c, update: p };
 }
-const vm = '.qz-app{--qz-canvas: var(--bg, Canvas);--qz-surface: var(--card, Canvas);--qz-elevated: var(--bg-elevated, Canvas);--qz-border: var(--border, color-mix(in srgb, CanvasText 18%, Canvas));--qz-text: var(--text-strong, CanvasText);--qz-muted: color-mix(in srgb, var(--muted, CanvasText) 78%, var(--qz-text));--qz-scale: 1;--qz-action-size: 32px;--qz-accent: var(--qz-accent-override, var(--accent, LinkText));--qz-accent-soft: var(--accent-subtle, color-mix(in srgb, var(--qz-accent) 13%, transparent));--qz-link: color-mix(in srgb, var(--qz-accent) 70%, var(--qz-text));--qz-ok: var(--ok, #4e9a6b);--qz-warning: var(--warn, #ad7628);--qz-danger: var(--danger, #c7465d);--qz-info: var(--info, #3d7fd9);--qz-progress: #8a6bd1;--qz-font-caption: .6875rem;--qz-font-footnote: .75rem;--qz-font-body: .8125rem;--qz-font-title: 1.0625rem;--qz-font-large-title: 1.5rem;--qz-space-1: 4px;--qz-space-2: 8px;--qz-space-3: 12px;--qz-space-4: 16px;--qz-space-5: 24px;--qz-space-6: 32px;--qz-radius-control: 6px;--qz-radius-card: 10px;--qz-radius-pill: 999px;--qz-reading-width: 1100px;container:qz-app / inline-size;width:100%;max-width:1560px;min-width:0;margin-inline:auto;padding:var(--qz-space-5) clamp(var(--qz-space-4),3%,40px) var(--qz-space-6);color:var(--qz-text)}.qz-app,.qz-app *{box-sizing:border-box}.qz-app [hidden]{display:none!important}.qz-app[data-contrast=high]{--qz-border: var(--qz-text);--qz-muted: var(--qz-text)}.qz-app[data-accent=custom]{--qz-accent-soft: color-mix(in srgb, var(--qz-accent) 13%, transparent)}.qz-app[data-motion=reduced] :where(*,*:before,*:after){animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}@media (prefers-reduced-motion: reduce){.qz-app :where(*,*:before,*:after){animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}.qz-app :where(h1,h2,h3,p,ul){margin:0}.qz-app :where(button,input,textarea,select){font:inherit}.qz-app :is(button,summary,input,textarea,select,.qz-board):focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-app :is(button,input,textarea,select):disabled{opacity:.55;cursor:default}.qz-app input[type=checkbox]{accent-color:var(--qz-accent)}.qz-icon{width:1rem;height:1rem;flex:none}.qz-header,.qz-brand,.qz-tabs,.qz-view-heading,.qz-toolbar,.qz-actions,.qz-inline-field{display:flex;align-items:center;min-width:0}.qz-header,.qz-view-heading,.qz-toolbar{justify-content:space-between;flex-wrap:wrap;gap:var(--qz-space-3) var(--qz-space-4)}.qz-header{padding:0 0 var(--qz-space-3);border-bottom:1px solid var(--qz-border)}.qz-brand{gap:var(--qz-space-2)}.qz-mark{display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid color-mix(in srgb,var(--qz-accent) 34%,var(--qz-border));border-radius:var(--qz-radius-card);background:linear-gradient(145deg,var(--qz-accent-soft),var(--qz-surface));color:var(--qz-accent)}.qz-mark .qz-icon{width:21px;height:21px}.qz-brand h1{font-size:calc(var(--qz-font-title) * var(--qz-scale, 1));font-weight:700;letter-spacing:-.035em;line-height:1.1}.qz-workspace-slot{display:grid;flex:0 1 auto;align-items:center;max-width:100%}.qz-workspace-slot>*{grid-area:1 / 1}.qz-workspace{max-width:100%}.qz-workspace-note{justify-self:end;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-workspace[data-hidden]{visibility:hidden}.qz-workspace .qz-input{width:min(260px,65vw)}.qz-folder-dot{width:12px;height:12px;flex:none;border:1px solid var(--qz-border);border-radius:50%}.qz-return{justify-self:start;margin-block-end:var(--qz-space-2)}.qz-preference-notice{margin-block-end:var(--qz-space-3)}.qz-tabs{max-width:100%;gap:var(--qz-space-1);padding:var(--qz-space-1);border:1px solid var(--qz-border);border-radius:var(--qz-radius-card);background:var(--qz-surface)}.qz-tabs button{display:flex;align-items:center;justify-content:center;gap:var(--qz-space-2);min-height:36px;padding:var(--qz-space-2) var(--qz-space-3);border:1px solid transparent;border-radius:var(--qz-radius-control);background:transparent;color:var(--qz-muted);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));font-weight:600;cursor:pointer}.qz-tabs button:hover{color:var(--qz-text);background:var(--qz-elevated)}.qz-tabs button[aria-selected=true]{border-color:color-mix(in srgb,var(--qz-accent) 25%,var(--qz-border));background:var(--qz-accent-soft);color:var(--qz-text)}.qz-tabs button[aria-selected=true] .qz-icon{color:var(--qz-accent)}.qz-content{padding-top:var(--qz-space-5)}.qz-stack{display:grid;gap:var(--qz-space-3);min-width:0}.qz-section-title{font-size:calc(var(--qz-font-large-title) * var(--qz-scale, 1));font-weight:700;letter-spacing:-.032em;line-height:1.17}.qz-section-description{margin-top:var(--qz-space-1);color:var(--qz-muted)}.qz-muted{color:var(--qz-muted);font-weight:400}.qz-mono{font:400 calc(var(--qz-font-footnote) * var(--qz-scale, 1))/1.5 var(--mono, ui-monospace, monospace)}.qz-path{display:block;min-width:0;overflow:hidden;color:var(--qz-muted);text-overflow:ellipsis;white-space:nowrap}.qz-note-headings :is(h1,h2,h3,h4,h5,h6){color:var(--qz-note-heading-color, var(--qz-preview-text, var(--qz-text)));line-height:1.25;font-weight:600}.qz-note-headings h1{font-size:1.802em;font-weight:700}.qz-note-headings h2{font-size:1.602em}.qz-note-headings h3{font-size:1.422em}.qz-note-headings h4{font-size:1.278em}.qz-note-headings h5{font-size:1.121em}.qz-note-headings h6{font-size:1em}.qz-app[data-note-heading-lines=theme] .qz-note-headings :is(h1,h2),.qz-app[data-note-heading-lines=all] .qz-note-headings :is(h1,h2,h3,h4,h5,h6){padding-block-end:.25em;border-block-end:1px solid var(--qz-note-line-color, var(--mdnb-heading-rule-soft, var(--qz-border)))}.qz-app[data-note-heading-lines=theme] .qz-note-headings :is(h3,h4,h5,h6){padding-inline-start:var(--qz-space-2);margin-inline-start:-10px;border-inline-start:2px solid var(--qz-note-line-color, var(--mdnb-heading-rail, var(--qz-border)))}.qz-actions{gap:var(--qz-space-2);flex-wrap:wrap}.qz-button{display:inline-flex;align-items:center;justify-content:center;gap:var(--qz-space-2);max-width:100%;min-height:36px;padding:var(--qz-space-1) var(--qz-space-3);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);background:var(--qz-surface);color:var(--qz-text);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));font-weight:600;text-align:center;cursor:pointer}.qz-button:not(:disabled):hover{background:var(--qz-elevated);border-color:var(--border-strong, var(--qz-muted))}.qz-button[data-variant=primary]{border-color:var(--qz-accent);background:var(--qz-accent);color:var(--accent-fg, var(--qz-canvas))}.qz-button[data-variant=primary]:not(:disabled):hover{border-color:var(--accent-hover, var(--qz-accent));background:var(--accent-hover, var(--qz-accent))}.qz-app[data-accent=custom] .qz-button[data-variant=primary]{color:var(--qz-accent-foreground, var(--qz-canvas))}.qz-app[data-accent=custom] .qz-button[data-variant=primary]:not(:disabled):hover{border-color:var(--qz-accent);background:color-mix(in srgb,var(--qz-accent) 90%,var(--qz-canvas))}.qz-button[data-variant=quiet]{border-color:transparent;background:transparent;color:var(--qz-muted)}.qz-button[data-variant=quiet]:not(:disabled):hover{color:var(--qz-text)}.qz-icon-button{min-width:36px;padding-inline:var(--qz-space-2)}.qz-input{min-width:0;max-width:100%;min-height:36px;padding:var(--qz-space-2) var(--qz-space-2);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);background:var(--qz-elevated);color:var(--qz-text);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-input::placeholder{color:var(--qz-muted);opacity:1}.qz-field{display:grid;gap:var(--qz-space-1);min-width:0;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));font-weight:600}.qz-field .qz-input{width:100%;font-weight:400}.qz-inline-field{gap:var(--qz-space-2);color:var(--qz-muted);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-inline-field .qz-input{max-width:min(36ch,52%);font-weight:600}.qz-check-label{display:flex;align-items:center;gap:var(--qz-space-2)}.qz-panel-surface{min-width:0;border:1px solid var(--qz-border);border-radius:var(--qz-radius-card);background:var(--qz-surface)}.qz-notice{padding:var(--qz-space-3) var(--qz-space-3);border:1px solid color-mix(in srgb,var(--qz-warning) 42%,var(--qz-border));border-radius:var(--qz-radius-card);background:color-mix(in srgb,var(--qz-warning) 7%,var(--qz-surface));font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-notice[data-variant=neutral]{border-color:var(--qz-border);background:var(--qz-surface)}.qz-notice.qz-error{border-color:color-mix(in srgb,var(--qz-danger) 53%,var(--qz-border));background:color-mix(in srgb,var(--qz-danger) 9%,var(--qz-surface))}.qz-empty{display:grid;place-items:center;gap:var(--qz-space-2);padding:var(--qz-space-5) var(--qz-space-4);border:1px dashed var(--qz-border);border-radius:var(--qz-radius-card);color:var(--qz-muted);text-align:center}.qz-empty :is(h2,h3){color:var(--qz-text);font-size:calc(var(--qz-font-title) * var(--qz-scale, 1));font-weight:650}.qz-empty .qz-button{margin-top:var(--qz-space-1)}.qz-empty-icon,.qz-note-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:var(--qz-radius-card);background:var(--qz-accent-soft);color:var(--qz-accent)}.qz-visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.qz-board-meta{gap:2px var(--qz-space-3);padding-block:2px}.qz-board-meta>.qz-actions{margin-inline-start:auto}.qz-result-count{color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));font-weight:600}.qz-index{display:inline-flex;align-items:baseline;gap:var(--qz-space-2);color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-index:empty{display:none}.qz-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(172px,1fr);gap:var(--qz-space-3);min-width:0;padding:2px 2px var(--qz-space-3);overflow-x:auto;overscroll-behavior-inline:contain}.qz-lane{--qz-status: var(--qz-muted);min-width:0;min-height:308px;padding:var(--qz-space-2);border:1px solid color-mix(in srgb,var(--qz-status) 20%,var(--qz-border));border-radius:var(--qz-radius-card);background:linear-gradient(180deg,color-mix(in srgb,var(--qz-status) 7%,var(--qz-surface)),var(--qz-surface) 105px)}.qz-app [data-lane-status=ready]{--qz-status: var(--qz-info)}.qz-app [data-lane-status=in_progress]{--qz-status: var(--qz-progress)}.qz-app [data-lane-status=review]{--qz-status: var(--qz-warning)}.qz-app [data-lane-status=done]{--qz-status: var(--qz-ok)}.qz-app [data-lane-status=repair]{--qz-status: var(--qz-danger)}.qz-lane-heading{display:flex;align-items:center;gap:var(--qz-space-2);padding:var(--qz-space-1) 2px var(--qz-space-3);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));font-weight:650;overflow-wrap:anywhere}.qz-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--qz-status, var(--qz-ok))}.qz-dot[data-attention=true]{background:var(--qz-warning)}.qz-count{margin-inline-start:auto;padding:1px var(--qz-space-2);border:1px solid var(--qz-border);border-radius:var(--qz-radius-pill);color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-lane-empty{padding:var(--qz-space-3);border:1px dashed var(--qz-border);border-radius:var(--qz-radius-control);color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));text-align:center}.qz-cards,.qz-todo-list{list-style:none;padding:0}.qz-cards{display:grid;gap:var(--qz-space-2)}.qz-cards li{min-width:0}.qz-cards li[draggable=true]{cursor:grab}.qz-cards li[draggable=true]:active{cursor:grabbing}.qz-ticket{border:1px solid var(--qz-border);border-radius:var(--qz-radius-card);background:var(--qz-elevated);box-shadow:var(--shadow-sm, none)}.qz-ticket:hover,.qz-ticket:focus-within{border-color:var(--border-strong, var(--qz-muted))}.qz-ticket-content{display:grid;gap:var(--qz-space-1);padding:var(--qz-space-3) var(--qz-space-3) var(--qz-space-2)}.qz-note-link{display:flex;align-items:start;justify-content:space-between;gap:var(--qz-space-2);min-height:28px;padding:var(--qz-space-1) 0;border:0;background:transparent;color:var(--qz-text);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));font-weight:650;line-height:1.4;text-align:start;overflow-wrap:anywhere;cursor:pointer}.qz-note-link .qz-icon{width:13px;height:13px;margin-top:var(--qz-space-1);color:var(--qz-muted)}.qz-note-link:hover{text-decoration:underline}.qz-ticket-progress{display:flex;align-items:center;gap:var(--qz-space-2);margin-top:var(--qz-space-1);color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-ticket-progress progress{width:min(54px,40%);height:5px;accent-color:var(--qz-ok);border:0;border-radius:var(--qz-radius-control);overflow:hidden}.qz-ticket-progress progress::-webkit-progress-bar{background:var(--qz-border)}.qz-ticket-progress progress::-webkit-progress-value{border-radius:var(--qz-radius-control);background:var(--qz-ok)}.qz-badge{padding:2px var(--qz-space-1);border-radius:var(--qz-radius-control);background:color-mix(in srgb,var(--qz-warning) 17%,var(--qz-surface));font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-ticket-footer{position:relative;padding:var(--qz-space-1);border-top:1px solid var(--qz-border)}.qz-ticket-status{padding-inline-end:calc(var(--qz-action-size) + var(--qz-space-2))}.qz-ticket-status .qz-input{width:100%;min-height:var(--qz-action-size);padding:var(--qz-space-1) var(--qz-space-2);border-color:var(--qz-border);background:var(--qz-surface);color:var(--qz-text)}.qz-ticket-status .qz-input:not(:disabled):hover{background:var(--qz-elevated);border-color:var(--border-strong, var(--qz-muted))}.qz-ticket-actions summary{position:absolute;inset-block-start:5px;inset-inline-end:5px;min-height:var(--qz-action-size);min-width:var(--qz-action-size);list-style:none}.qz-ticket-actions summary::-webkit-details-marker{display:none}.qz-ticket-action-list{display:grid;gap:1px;margin-top:var(--qz-space-1);padding-top:var(--qz-space-1);border-top:1px solid var(--qz-border)}.qz-ticket-action-list .qz-button{justify-content:start;min-height:32px;text-align:start}.qz-app .qz-destructive:not(:disabled),.qz-app .qz-destructive:not(:disabled):hover{color:var(--qz-danger)}.qz-app [role=alertdialog]:focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-app dialog.qz-dialog{margin:auto;width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 48px);padding:var(--qz-space-4);border:1px solid var(--qz-border);border-radius:var(--qz-radius-card);background:var(--qz-elevated, var(--qz-surface));color:var(--qz-text);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));overflow-wrap:anywhere;overflow-y:auto;box-shadow:0 12px 40px #00000040}.qz-app dialog.qz-dialog::backdrop{background:#00000059}.qz-app dialog.qz-dialog>p{margin:0}.qz-lane[data-drop-target]{border-color:var(--qz-accent);box-shadow:0 0 0 2px var(--qz-accent-soft),inset 0 0 0 1px var(--qz-accent)}.qz-cards li[data-drop-before]{box-shadow:0 -3px 0 -1px var(--qz-accent)}.qz-cards li[data-drop-before]{position:relative}.qz-cards li[data-drop-before]:before{content:"";position:absolute;inset-inline:0;inset-block-start:-6px;height:3px;border-radius:2px;background:var(--qz-accent)}.qz-ticket-form{display:grid;gap:var(--qz-space-3);max-width:630px;padding:var(--qz-space-4)}.qz-ticket-form h3{font-size:calc(var(--qz-font-title) * var(--qz-scale, 1));font-weight:650}.qz-note-preview{max-height:180px;margin:0;padding:var(--qz-space-3);overflow:auto;background:var(--qz-canvas);white-space:pre-wrap;overflow-wrap:anywhere}.qz-todos{width:100%;max-width:var(--qz-reading-width)}.qz-todo-search-row{display:flex;align-items:center;gap:var(--qz-space-2)}.qz-todo-search{flex:1}.qz-todo-search-row .qz-count{margin-inline-start:var(--qz-space-1)}.qz-todo-filters{display:flex;flex-wrap:wrap;gap:var(--qz-space-3);padding:var(--qz-space-3)}.qz-todo-filters .qz-field{flex:1 1 160px}.qz-search{position:relative;display:block}.qz-search .qz-icon{position:absolute;inset-block-start:10px;inset-inline-start:9px;color:var(--qz-muted);pointer-events:none}.qz-search .qz-input{padding-inline-start:var(--qz-space-6)}.qz-todo-header{display:flex;align-items:center;gap:var(--qz-space-3);min-width:0;padding:var(--qz-space-3) var(--qz-space-3)}.qz-todo-identity{flex:1;min-width:0}.qz-todo-identity h3{display:flex;align-items:center;flex-wrap:wrap;gap:var(--qz-space-1) var(--qz-space-2);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));font-weight:650;overflow-wrap:anywhere}.qz-todo-meta{display:flex;align-items:baseline;gap:var(--qz-space-2);color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-todo-meta>span:first-child{min-width:0;overflow-wrap:anywhere}.qz-status-pill{--qz-status: var(--qz-muted);display:inline-flex;align-items:center;gap:var(--qz-space-1);padding:1px var(--qz-space-2);border-radius:var(--qz-radius-pill);background:color-mix(in srgb,var(--qz-status) 13%,var(--qz-surface));font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));font-weight:500}.qz-status-pill .qz-dot{width:6px;height:6px}.qz-todo-row{display:flex;align-items:center;border-top:1px solid var(--qz-border)}.qz-todo-row:hover,.qz-todo-row:focus-within{background:var(--qz-elevated)}.qz-todo-row:last-child{border-radius:0 0 var(--qz-radius-card) var(--qz-radius-card)}.qz-todo-check{display:flex;flex:none;align-self:stretch;align-items:start;padding:var(--qz-space-3) 0 var(--qz-space-3) var(--qz-space-3);cursor:pointer}.qz-todo-check input{flex:none;-webkit-appearance:none;-moz-appearance:none;appearance:none;display:grid;place-content:center;width:18px;height:18px;margin:1px 0 0;border:1.5px solid var(--qz-muted);border-radius:50%;background:transparent;cursor:inherit}.qz-todo-check input:checked{border-color:var(--qz-accent);background:var(--qz-accent)}.qz-todo-check input:checked:after{content:"";width:8px;height:8px;border-radius:50%;background:var(--qz-surface)}.qz-todo-check input:focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-todo-check:has(input:disabled){cursor:default;opacity:.6}.qz-todo-open{display:grid;flex:1;gap:2px;min-width:0;padding:var(--qz-space-3);border:0;background:none;color:inherit;font:inherit;text-align:start;overflow-wrap:anywhere;cursor:pointer}.qz-todo-open:focus-visible{outline:2px solid var(--qz-accent);outline-offset:-2px;border-radius:var(--qz-radius-control)}.qz-todo-where{color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-todo-row[data-checked=true] .qz-todo-text{color:var(--qz-muted);text-decoration:line-through}@container qz-app (max-width: 650px){.qz-board{grid-auto-columns:clamp(170px,65cqi,244px)}}@container qz-app (max-width: 820px){.qz-header{gap:var(--qz-space-3)}.qz-brand h1,.qz-workspace-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.qz-tabs{flex:1 1 auto;justify-content:center}.qz-header .qz-workspace .qz-input{width:min(200px,30cqi);max-width:100%}}@container qz-app (max-width: 1200px){.qz-app[data-interface-text] .qz-header{display:flex}.qz-app[data-interface-text] .qz-tabs{width:100%;order:1;flex-wrap:wrap;justify-content:center}.qz-app[data-interface-text] .qz-tabs button{padding-inline:var(--qz-space-1)}}@container qz-app (max-width: 520px){.qz-header{flex-wrap:wrap;gap:var(--qz-space-3);padding-bottom:var(--qz-space-3)}.qz-header .qz-workspace .qz-input{width:auto}.qz-tabs{width:100%;order:1}.qz-tabs button{flex:1;gap:var(--qz-space-1);padding-inline:var(--qz-space-1)}.qz-content{padding-top:var(--qz-space-4)}.qz-inline-field{width:100%}.qz-inline-field .qz-input{flex:1;max-width:none}.qz-board-meta>.qz-actions{margin-inline-start:0}.qz-todo-header{padding-inline:var(--qz-space-3)}.qz-todo-header .qz-note-icon{display:none}}@media (pointer: coarse){.qz-app{--qz-action-size: 44px}.qz-app :is(.qz-button,.qz-tabs button,.qz-input,.qz-ticket-status .qz-input,.qz-ticket-actions summary,.qz-note-tree :is(summary,button),.qz-todo-check,.qz-settings-check,.qz-note-link){min-height:44px}.qz-app :is(.qz-icon-button,.qz-color-swatches button){min-width:44px}.qz-color-swatches button{min-height:44px}.qz-todo-check input{width:22px;height:22px}.qz-todo-open{min-height:44px}.qz-note-link{align-items:center}}@media (hover: none){.qz-note-block .qz-note-edit-block{opacity:1}}@container qz-app (max-width: 440px){.qz-tabs .qz-icon{display:none}}@container qz-app (max-width: 360px){.qz-tabs{gap:0;padding-inline:1px;flex-wrap:wrap}.qz-tabs button{padding-inline:1px}.qz-header .qz-workspace .qz-input{max-width:min(190px,60vw)}}.qz-app[data-interface-text=large]{--qz-scale: 1.25}.qz-app[data-interface-text=largest]{--qz-scale: 1.5}.qz-loading{padding:var(--qz-space-2) 2px}.qz-skeleton{display:grid;gap:var(--qz-space-2)}.qz-skeleton-bar{display:block;height:12px;border-radius:var(--qz-radius-control);background:color-mix(in srgb,var(--qz-muted) 16%,transparent);animation:qz-pulse 1.4s ease-in-out infinite}.qz-skeleton-bar:nth-child(2){width:82%}.qz-skeleton-bar:nth-child(3){width:64%}@keyframes qz-pulse{50%{opacity:.45}}.qz-board-hint{font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-menu{position:relative}.qz-menu-list{position:absolute;inset-block-start:calc(100% + 4px);inset-inline-end:0;z-index:5;display:grid;gap:2px;min-width:200px;padding:var(--qz-space-1);background:var(--qz-elevated);box-shadow:var(--shadow-md, 0 6px 20px rgb(0 0 0 / .18))}.qz-menu-list .qz-button{justify-content:start;width:100%;text-align:start}.qz-menu-list .qz-button[aria-pressed=true]:after{content:"";flex:none;width:.55em;height:.3em;margin-inline-start:auto;border-inline-start:2px solid currentColor;border-block-end:2px solid currentColor;transform:translateY(-.1em) rotate(-45deg)}.qz-menu-list .qz-button[aria-disabled=true]{opacity:.55;cursor:default}.qz-menu-list hr{width:100%;margin:var(--qz-space-1) 0;border:0;border-top:1px solid var(--qz-border)}.qz-board-wrap{position:relative;min-width:0}.qz-board-wrap:before,.qz-board-wrap:after{content:"";position:absolute;inset-block:0;z-index:1;width:28px;opacity:0;pointer-events:none;transition:opacity .15s}.qz-board-wrap:before{inset-inline-start:0;background:linear-gradient(to right,var(--qz-canvas),transparent)}.qz-board-wrap:after{inset-inline-end:0;background:linear-gradient(to left,var(--qz-canvas),transparent)}.qz-board-wrap[data-more-start]:before,.qz-board-wrap[data-more-end]:after{opacity:.9}', zm = ".qz-chat{width:100%;max-width:var(--qz-reading-width)}.qz-chat-heading{position:relative}.qz-chat-heading>div:first-child{min-width:0;max-width:100%}.qz-chat-workspace{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--qz-space-2);min-width:0;margin:var(--qz-space-1) 0 0;color:var(--qz-muted);overflow-wrap:anywhere}.qz-chat-workspace strong{color:var(--qz-text)}.qz-chat-workspace-path{font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-chat-composer-controls{display:contents}.qz-chat-controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--qz-space-2)}.qz-chat-embed{height:max(380px,calc(100dvh - 264px));overflow:hidden}.qz-chat-embed [data-role=user] .message-bubble.user-bubble{max-width:min(78%,680px);border:1px solid color-mix(in srgb,var(--qz-accent) 38%,var(--qz-border));border-end-end-radius:4px;background:color-mix(in srgb,var(--qz-accent) 16%,var(--qz-surface));color:var(--qz-text)}.qz-chat-embed [data-role=assistant] .message-bubble:not(.user-bubble){padding-inline-start:var(--qz-space-3);border-inline-start:3px solid color-mix(in srgb,var(--qz-muted) 45%,transparent)}@media (forced-colors: active){.qz-chat-embed [data-role=user] .message-bubble.user-bubble{border-color:Highlight}.qz-chat-embed [data-role=assistant] .message-bubble:not(.user-bubble){border-inline-start-color:CanvasText}.qz-picker-trigger[aria-expanded=true]{outline:1px solid Highlight;outline-offset:-1px}.qz-picker-list{border:1px solid CanvasText}.qz-picker-option:disabled{color:GrayText;opacity:1}.qz-picker-option[aria-checked=true]{color:Highlight}}.qz-picker{position:relative;display:inline-flex;flex:none}.qz-picker-trigger{display:inline-flex;align-items:center;gap:var(--qz-space-1);height:28px;padding:0 var(--qz-space-2);border:0;border-radius:var(--qz-radius-control);background:transparent;color:var(--qz-muted);font:inherit;font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));white-space:nowrap;cursor:pointer}.qz-picker-trigger:hover,.qz-picker-trigger[aria-expanded=true]{background:var(--qz-accent-soft);color:var(--qz-text)}.qz-picker-trigger:focus-visible{outline:2px solid var(--qz-accent);outline-offset:-2px}.qz-picker-trigger .qz-icon{flex:none;width:13px;height:13px}.qz-picker-label{overflow:hidden;max-width:16ch;text-overflow:ellipsis}.qz-picker-list{position:fixed;z-index:30;display:grid;gap:2px;width:min(280px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto;padding:var(--qz-space-1);background:var(--qz-elevated, var(--qz-surface));box-shadow:0 8px 24px #00000038}.qz-picker-choices{display:grid;gap:2px}.qz-picker-option{display:flex;align-items:flex-start;gap:var(--qz-space-2);width:100%;padding:var(--qz-space-2) var(--qz-space-2);border:0;border-radius:var(--qz-radius-control);background:transparent;color:var(--qz-text);font:inherit;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));text-align:start;cursor:pointer}.qz-picker-option:hover:not(:disabled),.qz-picker-option:focus-visible{background:var(--qz-accent-soft)}.qz-picker-option:focus-visible{outline:2px solid var(--qz-accent);outline-offset:-2px}.qz-picker-option:disabled{cursor:default;opacity:.55}.qz-picker-option[aria-checked=true]{color:var(--qz-link)}.qz-picker-option .qz-icon{flex:none;width:13px;height:13px;margin-block-start:var(--qz-space-1)}.qz-picker-text{display:grid;flex:1;min-width:0}.qz-picker-text strong{font-weight:600;overflow-wrap:anywhere}.qz-picker-text small{color:var(--qz-muted);font-size:calc(var(--qz-font-caption) * var(--qz-scale, 1));line-height:1.35}.qz-picker-error,.qz-picker-note{margin:0;padding:var(--qz-space-1) var(--qz-space-2);font-size:calc(var(--qz-font-caption) * var(--qz-scale, 1))}.qz-picker-error{color:var(--qz-danger)}.qz-picker-note{color:var(--qz-muted)}.qz-approval [data-mode=reads]{color:var(--qz-accent)}.qz-approval [data-mode=trust]{color:var(--qz-ok)}.qz-approval [data-mode=yolo]{color:var(--qz-danger)}.qz-chat-start{display:grid;gap:var(--qz-space-3);min-width:0}.qz-chat-suggestions{justify-content:center}.qz-chat-above{display:grid;gap:var(--qz-space-2);min-width:0;max-height:40dvh;overflow-y:auto}.qz-chat-above:empty{display:none}.qz-chat-embed .qz-chat-above{padding:var(--qz-space-2) var(--qz-space-3)}.qz-chat-embed .qz-chat-above:empty{padding:0}.qz-chat-message{display:flex;align-items:center;justify-content:space-between;gap:var(--qz-space-2)}.qz-chat-failed{max-height:120px;margin:0;padding-inline-start:var(--qz-space-3);border-inline-start:3px solid var(--qz-border);overflow-y:auto;white-space:pre-wrap}.qz-chat-chip{display:flex;align-items:center;justify-self:start;gap:var(--qz-space-2);max-width:100%;padding-inline-start:var(--qz-space-3);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);background:var(--qz-accent-soft)}.qz-chat-chip .qz-icon-button{flex:none}.qz-chat-note,.qz-chat-skill{gap:var(--qz-space-2)}.qz-chat-composer{display:grid;gap:var(--qz-space-2);padding:var(--qz-space-3)}.qz-chat-composer textarea{width:100%;min-height:76px;resize:vertical}.qz-chat-composer .qz-actions{justify-content:flex-end}.qz-link-button{padding:0;border:0;background:none;color:var(--qz-link, var(--qz-accent));font:inherit;text-decoration:underline;cursor:pointer}.qz-link-button:focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-changes-dialog{margin:auto;width:min(960px,calc(100vw - 32px));max-height:calc(100dvh - 48px);padding:var(--qz-space-4);border:1px solid var(--qz-border);border-radius:var(--qz-radius-card);background:var(--qz-elevated, var(--qz-surface));color:var(--qz-text);overflow-y:auto}.qz-changes-dialog::backdrop{background:#00000059}.qz-changes-dialog h2,.qz-changes-dialog h3{margin:0}.qz-changes-heading,.qz-changes-group{display:flex;align-items:center;justify-content:space-between;gap:var(--qz-space-2)}.qz-change-list{display:grid;gap:var(--qz-space-2);margin:0;padding:0;list-style:none}.qz-change{display:grid;gap:var(--qz-space-2);min-width:0;padding:var(--qz-space-2);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control)}.qz-change-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--qz-space-2);min-width:0}.qz-change-path{min-width:0;overflow-wrap:anywhere}.qz-change-counts{color:var(--qz-muted)}.qz-change-lint{color:var(--qz-warning)}.qz-change-actions{display:flex;gap:var(--qz-space-2);margin-inline-start:auto}.qz-change-summary,.qz-change-outcome{margin:0}.qz-change-outcome[data-status=restored]{color:var(--qz-ok)}.qz-change-outcome[data-status=conflict],.qz-change-outcome[data-status=failed]{color:var(--qz-danger)}.qz-change-findings{margin:0;padding-inline-start:var(--qz-space-4)}.qz-change-findings [data-severity=error]{color:var(--qz-danger)}.qz-diff{overflow:auto;border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);background:var(--qz-surface)}.qz-diff-row{display:flex;box-sizing:border-box;min-width:max-content;line-height:18px;white-space:pre}.qz-diff-row[data-kind=add]{background:color-mix(in srgb,var(--qz-ok) 16%,transparent)}.qz-diff-row[data-kind=del]{background:color-mix(in srgb,var(--qz-danger) 16%,transparent)}.qz-diff-row[data-kind=hunk]{color:var(--qz-muted);background:var(--qz-accent-soft)}.qz-diff-num{flex:none;width:4.5ch;padding-inline-end:1ch;color:var(--qz-muted);text-align:end;-webkit-user-select:none;user-select:none}.qz-diff-sign{flex:none;width:2ch;-webkit-user-select:none;user-select:none}.qz-diff-text{padding-inline-end:var(--qz-space-2)}.qz-diff-notes{margin:0;padding-inline-start:var(--qz-space-4)}.qz-diff-both{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:var(--qz-space-2)}", qm = '.qz-board-view-panel{padding:var(--qz-space-3)}.qz-board-view-settings{display:flex;flex-wrap:wrap;align-items:start;gap:var(--qz-space-4) var(--qz-space-5);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-board-view-settings>.qz-check-label{align-self:center}.qz-board-setting-group{display:grid;gap:var(--qz-space-2);min-inline-size:0;margin:0;padding:0;border:0}.qz-board-setting-group legend{margin-bottom:var(--qz-space-2);padding:0;font-weight:600}.qz-board-order-group{flex-basis:100%}.qz-board-order-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:var(--qz-space-2) var(--qz-space-3)}.qz-board[data-density=compact]{gap:var(--qz-space-2)}.qz-board[data-density=compact] .qz-lane{padding:var(--qz-space-2)}.qz-board[data-density=compact] .qz-lane-heading{padding-block-end:var(--qz-space-2)}.qz-board[data-density=compact] .qz-cards{gap:var(--qz-space-1)}.qz-board[data-density=compact] .qz-ticket-content{gap:2px;padding:var(--qz-space-2)}.qz-board[data-density=compact] .qz-ticket-footer{padding-block:2px}.qz-board[data-density=compact] .qz-ticket{--qz-ticket-inset: var(--qz-space-1)}.qz-board[data-density=compact] .qz-ticket-status+.qz-ticket-actions summary{inset-block-start:2px}.qz-lane-help{margin:0 2px var(--qz-space-2);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-folder-label{display:inline-flex;align-items:center;gap:var(--qz-space-1);overflow-wrap:anywhere}.qz-folder-label-dot{flex:none;width:.55em;height:.55em;border-radius:50%;background:var(--qz-folder-label-color)}.qz-ticket-badges{flex-wrap:wrap}.qz-ticket-badges .qz-folder-label{padding:2px var(--qz-space-1);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-todo-saved-filters{flex-basis:100%}.qz-todo-saved-filters summary{display:inline-flex;width:fit-content;list-style:none}.qz-todo-saved-filters summary::-webkit-details-marker{display:none}.qz-todo-saved-filters summary:after{content:"▾";color:var(--qz-muted)}.qz-todo-saved-filters[open] summary:after{content:"▴"}.qz-todo-saved-controls{display:grid;gap:var(--qz-space-2);padding-block-start:var(--qz-space-3)}.qz-todo-saved-row{display:flex;flex-wrap:wrap;align-items:end;gap:var(--qz-space-2)}.qz-todo-filters .qz-todo-saved-row .qz-field{flex:0 1 240px}.qz-todo-saved-row>p{flex-basis:100%;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}.qz-header>.qz-workspace{justify-self:end}@container qz-app (max-width: 860px){.qz-header{display:flex}}.qz-success{display:flex;align-items:center;gap:var(--qz-space-2);padding:var(--qz-space-2) var(--qz-space-3);border:1px solid color-mix(in srgb,var(--qz-ok) 45%,var(--qz-border));border-radius:var(--qz-radius-card);background:color-mix(in srgb,var(--qz-ok) 9%,var(--qz-surface));font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-success .qz-icon{color:var(--qz-ok)}.qz-notice-action{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--qz-space-2) var(--qz-space-3)}.qz-form-hint,.qz-field-hint{font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));font-weight:400}.qz-todo-heading{color:var(--qz-muted);font-size:.9em}@media (pointer: coarse){.qz-board-hint{display:none}}@media (max-width: 640px){.qz-tasks-view .qz-section-description,.qz-narrow-hide{display:none}.qz-board-meta{margin-block:-4px}}.qz-ticket{position:relative;--qz-ticket-inset: var(--qz-space-2)}.qz-ticket-footer:not(:has(.qz-ticket-status)){position:static;padding:0;border-top:0}.qz-ticket:not(:has(.qz-ticket-status)) .qz-ticket-content{padding-block-start:var(--qz-ticket-inset);padding-inline-end:calc(var(--qz-action-size) + var(--qz-space-4))}.qz-ticket:not(:has(.qz-ticket-status)) .qz-note-link{min-height:var(--qz-action-size);align-items:center;padding-block:0}.qz-ticket:not(:has(.qz-ticket-status)) .qz-note-link .qz-icon{width:16px;height:16px;align-self:flex-start;margin-top:calc((var(--qz-action-size) - 16px) / 2)}.qz-ticket-footer:not(:has(.qz-ticket-status)) .qz-ticket-actions summary{inset-block-start:var(--qz-ticket-inset);inset-inline-end:var(--qz-space-2);width:var(--qz-action-size);padding:0;color:var(--qz-muted)}.qz-ticket-footer:not(:has(.qz-ticket-status)) .qz-ticket-actions[open] .qz-ticket-action-list{margin:0 var(--qz-space-1) var(--qz-space-1)}.qz-ticket-move{display:grid;gap:1px;padding-bottom:var(--qz-space-1);border-bottom:1px solid var(--qz-border)}.qz-ticket-move-label{padding:var(--qz-space-1) var(--qz-space-2) 0;font-size:calc(var(--qz-font-caption) * var(--qz-scale, 1))}.qz-ticket-move .qz-button{justify-content:start;gap:var(--qz-space-2);min-height:32px;text-align:start}.qz-board-view-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--qz-space-2);margin-bottom:var(--qz-space-2)}.qz-board-view-heading h3,.qz-notice-title{margin:0;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}', km = ".qz-notes-layout{display:grid;grid-template-columns:minmax(190px,1fr) minmax(0,3fr);gap:var(--qz-space-3);align-items:start}.qz-note-browser,.qz-note-editor,.qz-note-create{display:grid;gap:var(--qz-space-3);padding:var(--qz-space-3)}.qz-note-browser{max-height:72vh;overflow:auto}.qz-note-browser-heading{display:flex;align-items:center;gap:var(--qz-space-2);min-width:0;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-note-browser-icon{display:inline-flex;flex:none;color:var(--qz-accent)}.qz-note-pins{display:grid;gap:var(--qz-space-1)}.qz-note-create{grid-template-columns:minmax(0,1fr) auto;align-items:end}.qz-note-create .qz-error,.qz-note-create>p{grid-column:1 / -1;margin:0}.qz-note-tree{display:grid;gap:var(--qz-space-1);padding:0;list-style:none}.qz-note-tree .qz-note-tree{margin-inline-start:var(--qz-space-3)}.qz-note-tree :is(summary,button){width:100%;min-height:32px;padding:var(--qz-space-1) var(--qz-space-2);border:1px solid transparent;border-radius:var(--qz-radius-control);background:transparent;color:var(--qz-text);text-align:start;overflow-wrap:anywhere;cursor:pointer}.qz-note-tree :is(summary,button){display:flex;align-items:center;gap:var(--qz-space-2)}.qz-note-tree summary{list-style:none}.qz-note-tree summary::-webkit-details-marker{display:none}.qz-note-tree-arrow{display:flex;flex:none;transform:rotate(-90deg)}.qz-note-tree details[open]>summary>.qz-note-tree-arrow{transform:none}.qz-note-tree-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qz-note-tree :is(summary,button):hover{background:var(--qz-elevated)}.qz-note-tree button[aria-current=true]{border-color:color-mix(in srgb,var(--qz-accent) 26%,var(--qz-border));background:var(--qz-accent-soft)}.qz-note-toolbar{gap:var(--qz-space-2)}.qz-note-toolbar-file{display:flex;flex:1 1 18ch;align-items:center;gap:var(--qz-space-2);min-width:0}.qz-note-toolbar-file .qz-path{min-width:0}.qz-note-pinned-mark{display:inline-flex;flex:none;color:var(--qz-muted)}.qz-menu-shortcut{margin-inline-start:auto;padding-inline-start:var(--qz-space-3);color:var(--qz-muted)}.qz-note-column{width:100%;max-width:800px;margin-inline:auto;padding-inline:var(--qz-space-4)}.qz-note-column-narrow{max-width:620px}.qz-note-column-wide{max-width:1000px}.qz-note-column-full{max-width:none}.qz-note-text,.qz-note-block-text{resize:vertical;font:400 var(--qz-note-raw-size, 1rem)/var(--qz-note-line-height, 1.55) var(--mono, ui-monospace, monospace)}.qz-app:has(.qz-notes-tab:not([hidden]) .qz-note-source),.qz-content:has(>.qz-notes-tab:not([hidden]) .qz-note-source),.qz-notes-tab:has(.qz-note-source),.qz-notes-view:has(.qz-note-source),.qz-note-editor:has(.qz-note-source),.qz-note-source{display:flex;flex:1;flex-direction:column}.qz-notes-layout:has(.qz-note-source){flex:1}.qz-note-split:has(.qz-note-source){flex:1}.qz-note-main:has(.qz-note-source){display:flex;flex-direction:column;gap:var(--qz-space-3)}.qz-note-editor:has(.qz-note-source){align-self:stretch}.qz-note-text{flex:1 0 auto;min-height:360px}.qz-app .qz-note-source textarea.qz-note-text{min-height:360px}.qz-note-message{font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-note-message:empty{display:none}.qz-note-save-status{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qz-notes-rendered{min-width:0;min-height:360px;padding-block:var(--qz-space-3) var(--qz-space-6);font:400 var(--qz-note-text-size, 1rem)/var(--qz-note-line-height, 1.55) var(--qz-note-font, var(--font-body, sans-serif));overflow-wrap:anywhere}.qz-notes-rendered :is(p,ul,ol,pre,blockquote,table,h1,h2,h3,h4,h5,h6){margin:0 0 .9em}.qz-notes-rendered :is(ul,ol){padding-inline-start:1.5em}.qz-notes-rendered :is(code,pre){font-family:var(--mono, ui-monospace, monospace);font-size:.9em}.qz-notes-rendered pre code{font-size:inherit}.qz-notes-rendered pre{overflow-x:auto;padding:var(--qz-space-3);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);background:var(--qz-elevated)}.qz-notes-rendered blockquote{padding:var(--qz-space-2) var(--qz-space-3);border-inline-start:3px solid var(--qz-border)}.qz-notes-rendered blockquote>:last-child{margin-block-end:0}.qz-notes-rendered :not(pre)>code{padding:.1em .3em;border-radius:var(--qz-radius-control);background:var(--qz-elevated)}.qz-notes-rendered :is(.hljs-keyword,.hljs-selector-tag,.hljs-meta){color:color-mix(in srgb,var(--qz-accent) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-string,.hljs-regexp){color:color-mix(in srgb,var(--qz-ok) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-number,.hljs-literal,.hljs-variable){color:color-mix(in srgb,var(--qz-warning) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-title,.hljs-attr,.hljs-built_in,.hljs-attribute){color:color-mix(in srgb,var(--qz-info) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-comment,.hljs-quote){color:var(--qz-muted);font-style:italic}.qz-notes-rendered table{display:block;border-collapse:collapse;overflow-x:auto}.qz-notes-rendered :is(th,td){padding:var(--qz-space-1) var(--qz-space-2);border:1px solid var(--qz-border)}.qz-notes-rendered a{color:var(--qz-link)}.qz-note-task{list-style:none}.qz-note-task-checkbox{accent-color:var(--qz-accent);margin-inline:0 .25em}.qz-note-task-completed>.qz-note-task-text,.qz-note-task-completed>p>.qz-note-task-text{color:var(--qz-muted);text-decoration:line-through}.qz-note-block{position:relative;display:flow-root}.qz-note-block:has(.qz-note-edit-block){padding-inline-end:28px}.qz-note-block .qz-note-edit-block{position:absolute;inset-block-start:0;inset-inline-end:0;min-height:24px;width:24px;padding:2px;color:var(--qz-muted);opacity:0}.qz-note-block:hover .qz-note-edit-block,.qz-note-block:focus-within .qz-note-edit-block,.qz-note-edit-block:focus-visible{opacity:1}.qz-note-block-editor{display:grid;gap:var(--qz-space-2);margin-block-end:.9em}.qz-note-block-editor .qz-actions{justify-content:end}.qz-block-hint{margin-inline-end:auto}.qz-wikilink{max-width:100%;padding:0;border:0;background:transparent;color:var(--qz-link);font:inherit;text-align:start;text-decoration:underline;overflow-wrap:anywhere;cursor:pointer}.qz-note-backlinks{border-top:1px solid var(--qz-border);padding-top:var(--qz-space-3)}.qz-note-backlinks h3{margin:0 0 var(--qz-space-2);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-note-backlinks ul{display:grid;gap:var(--qz-space-1);margin:0;padding-inline-start:1.25em}.qz-note-image{color:var(--qz-muted)}.qz-note-deleted{display:flex;flex-wrap:wrap;align-items:center;gap:var(--qz-space-2)}.qz-note-deleted>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.qz-note-deleted .qz-error{flex-basis:100%}.qz-notes-back{display:none;justify-self:start}.qz-note-split{display:grid;gap:var(--qz-space-3);min-width:0}.qz-note-split[data-side]{grid-template-columns:minmax(0,1fr) minmax(240px,340px)}.qz-note-main{display:grid;gap:var(--qz-space-3);align-content:start;min-width:0}.qz-tag{display:inline;padding:0 .35em;border:0;border-radius:var(--qz-radius-pill);background:var(--qz-accent-soft);color:color-mix(in srgb,var(--qz-accent) 55%,var(--qz-text));font:inherit;font-size:.92em;white-space:nowrap}button.qz-tag{cursor:pointer}button.qz-tag:hover{background:color-mix(in srgb,var(--qz-accent) 22%,transparent)}button.qz-tag:focus-visible{outline:2px solid var(--qz-accent);outline-offset:1px}a .qz-tag{background:transparent;color:inherit;padding:0}.qz-note-tag-filter{display:grid;gap:var(--qz-space-1)}.qz-note-tag-row{display:flex;align-items:end;gap:var(--qz-space-2)}.qz-note-tag-row .qz-field{flex:1}.qz-note-browser-section{margin:var(--qz-space-2) 0 0;color:var(--qz-muted);font-size:calc(var(--qz-font-caption) * var(--qz-scale, 1));font-weight:600;letter-spacing:.04em;text-transform:uppercase}.qz-suggest{position:fixed;z-index:50;min-width:220px;max-width:min(420px,calc(100vw - 16px));max-height:260px;margin:0;padding:var(--qz-space-1);overflow-y:auto;list-style:none;border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);background:var(--qz-elevated, var(--qz-surface));box-shadow:0 6px 20px #0000002e}.qz-suggest-option{display:flex;align-items:baseline;gap:var(--qz-space-2);min-width:0;padding:var(--qz-space-1) var(--qz-space-2);border-radius:var(--qz-radius-control);cursor:pointer}.qz-suggest-option[aria-selected=true]{background:var(--qz-accent-soft)}.qz-suggest-label{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qz-suggest-detail{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-find-bar{display:flex;flex-wrap:wrap;align-items:end;gap:var(--qz-space-2);padding:var(--qz-space-2);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);background:var(--qz-elevated)}.qz-find-field{flex:1 1 160px}.qz-find-count{align-self:center;min-width:7ch;font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-find-options{align-items:center}.qz-find-mark{position:fixed;z-index:5;border-radius:var(--qz-radius-control);background:color-mix(in srgb,var(--qz-warning, #e5a50a) 35%,transparent);outline:2px solid var(--qz-warning, #e5a50a);pointer-events:none}.qz-find-note{flex-basis:100%;margin:0;font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-note-history{display:grid;gap:var(--qz-space-3);align-content:start;align-self:start;min-width:0;padding:var(--qz-space-3)}.qz-note-history-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--qz-space-2)}.qz-note-history-heading h3{margin:0;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-version-list{display:grid;gap:var(--qz-space-1);max-height:40vh;margin:0;padding:0;overflow-y:auto;list-style:none}.qz-version{display:grid;gap:2px;width:100%;padding:var(--qz-space-2) var(--qz-space-2);border:1px solid transparent;border-radius:var(--qz-radius-control);background:transparent;color:var(--qz-text);font:inherit;text-align:start;cursor:pointer}.qz-version:hover{background:var(--qz-elevated)}.qz-version[aria-pressed=true]{border-color:color-mix(in srgb,var(--qz-accent) 26%,var(--qz-border));background:var(--qz-accent-soft)}.qz-version-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--qz-space-2)}.qz-version-source{font-weight:600}.qz-version-badge{padding:0 var(--qz-space-2);border:1px solid var(--qz-border);border-radius:var(--qz-radius-pill);color:var(--qz-muted);font-size:calc(var(--qz-font-caption) * var(--qz-scale, 1))}.qz-version-time,.qz-version-summary{font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-version-caption{margin:0;font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-version-detail{min-width:0}.qz-properties{display:grid;gap:var(--qz-space-2);padding-block:var(--qz-space-2) 0;border-bottom:1px solid var(--qz-border)}.qz-properties-toggle{display:inline-flex;align-items:center;gap:var(--qz-space-2);justify-self:start;padding:2px var(--qz-space-1);border:0;background:transparent;color:var(--qz-text);font:inherit;font-weight:600;cursor:pointer}.qz-properties-toggle .qz-note-tree-arrow{transform:rotate(-90deg)}.qz-properties-toggle .qz-note-tree-arrow[data-open]{transform:none}.qz-properties-body{display:grid;gap:var(--qz-space-2);padding-block-end:var(--qz-space-3)}.qz-properties-table{width:100%;border-collapse:collapse}.qz-properties-table th,.qz-properties-table td{padding:var(--qz-space-1) var(--qz-space-2);vertical-align:middle;text-align:start}.qz-properties-table th{width:28%;color:var(--qz-muted);font-weight:400;overflow-wrap:anywhere}.qz-properties-actions{width:32px}.qz-property-value{width:100%;min-height:28px;padding:2px var(--qz-space-2);border:1px solid transparent;border-radius:var(--qz-radius-control);background:transparent;color:var(--qz-text);font:inherit;text-align:start;overflow-wrap:anywhere;cursor:text}.qz-property-value:hover{border-color:var(--qz-border)}.qz-property-text{padding-inline:var(--qz-space-2);overflow-wrap:anywhere}.qz-property-edit{display:flex;flex-wrap:wrap;align-items:center;gap:var(--qz-space-2)}.qz-property-edit>.qz-input{flex:1 1 140px}.qz-property-chips{display:inline-flex;flex-wrap:wrap;gap:var(--qz-space-1)}.qz-property-chip{display:inline-flex;align-items:center;gap:2px;padding:0 var(--qz-space-2);border-radius:var(--qz-radius-pill);background:var(--qz-elevated);border:1px solid var(--qz-border)}.qz-property-chip-remove{display:inline-flex;padding:0;border:0;background:transparent;color:var(--qz-muted);cursor:pointer}.qz-property-chip-remove .qz-icon{width:12px;height:12px}.qz-property-status{max-width:260px}.qz-property-add{display:flex;flex-wrap:wrap;align-items:end;gap:var(--qz-space-2)}.qz-property-add .qz-field{flex:1 1 120px}.qz-property-add [role=alert]{flex-basis:100%;margin:0}.qz-move-dialog{width:min(640px,calc(100vw - 32px))}.qz-move-dialog p{margin:0}.qz-move-preview{max-height:30vh;margin:0;padding-inline-start:var(--qz-space-4);overflow-y:auto;overflow-wrap:anywhere}@container qz-app (max-width: 900px){.qz-note-split[data-side]{grid-template-columns:minmax(0,1fr)}}@container qz-app (max-width: 680px){.qz-notes-layout,.qz-note-create{grid-template-columns:minmax(0,1fr)}.qz-notes-layout:has(.qz-note-source){grid-template-rows:auto 1fr}.qz-note-browser{max-height:none}.qz-notes-layout[data-note-open]>.qz-note-browser{display:none}.qz-notes-layout[data-note-open]>.qz-notes-back{display:inline-flex}}", ym = '.qz-settings{display:grid;grid-template-columns:minmax(150px,190px) minmax(0,1fr);align-items:start;align-content:start;gap:var(--qz-space-4) var(--qz-space-5);width:100%;max-width:var(--qz-reading-width);min-width:0}.qz-settings-header{grid-column:1 / -1}.qz-settings .qz-settings-nav{position:sticky;inset-block-start:56px;flex-direction:column;align-items:stretch;gap:2px}.qz-settings .qz-settings-nav .qz-button{justify-content:start;border-color:transparent;background:none;text-align:start}.qz-settings-body{display:grid;align-content:start;gap:var(--qz-space-4);min-width:0;container:qz-settings / inline-size}@container qz-app (max-width: 640px){.qz-settings{grid-template-columns:minmax(0,1fr)}.qz-settings .qz-settings-nav{position:static;flex-direction:row;flex-wrap:wrap}}.qz-settings .qz-settings-grid,.qz-settings-fields{display:grid;align-items:start;gap:var(--qz-space-4)}.qz-settings-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}.qz-settings-grid[data-empty]{align-items:start}.qz-settings-header{position:sticky;inset-block-start:0;z-index:2;padding-block:var(--qz-space-2);background:var(--qz-canvas)}.qz-settings-header,.qz-settings-nav{display:flex;flex-wrap:wrap;align-items:center;gap:var(--qz-space-2)}.qz-settings-header{justify-content:space-between}.qz-settings-saved{font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-settings .qz-settings-nav .qz-button[aria-current=true]{background:var(--qz-accent-soft);color:var(--qz-text);font-weight:600}.qz-onboarding{display:grid;gap:var(--qz-space-2);padding-inline-start:var(--qz-space-4);margin-block:0;list-style:decimal}.qz-settings-panel{display:grid;gap:var(--qz-space-3);padding:var(--qz-space-4)}.qz-settings-panel .qz-settings-heading{justify-content:space-between}.qz-settings-panel .qz-settings-heading .qz-button{min-height:32px}.qz-settings-color-field{display:grid;gap:var(--qz-space-2);min-width:0;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-settings-color-mode{display:flex;align-items:end;gap:var(--qz-space-2);min-width:0}.qz-settings-color-mode .qz-field{flex:1}.qz-settings-color-field input[type=color]{flex:none;width:40px;padding:var(--qz-space-1);cursor:pointer}.qz-color-swatches{display:flex;flex-wrap:wrap;gap:var(--qz-space-2)}.qz-color-swatches button{width:32px;height:32px;padding:0;border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);cursor:pointer}.qz-color-swatches button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3px #000}.qz-settings-panel-preview{display:grid;gap:var(--qz-space-2);min-width:0;padding:var(--qz-space-4) var(--qz-space-4);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);color:var(--qz-preview-text);background:var(--qz-preview-background);font-family:var(--qz-note-font, var(--font-body, sans-serif));font-size:var(--qz-note-text-size);line-height:var(--qz-note-line-height)}.qz-settings-panel-preview[data-preview-theme=light]{--qz-preview-background: #fff;--qz-preview-text: #20232a}.qz-settings-panel-preview[data-preview-theme=dark]{--qz-preview-background: #17191e;--qz-preview-text: #ececf0}.qz-settings-panel-preview>span{font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}@container qz-settings (min-width: 760px){.qz-settings .qz-settings-grid{grid-template-columns:minmax(0,1fr) minmax(260px,330px)}.qz-settings .qz-settings-grid[data-empty]{grid-template-columns:repeat(2,minmax(0,1fr))}}.qz-settings .qz-settings-folders,.qz-settings .qz-settings-add,.qz-settings .qz-settings-folder,.qz-settings .qz-settings-migration,.qz-settings .qz-settings-notice{display:grid;min-width:0;gap:var(--qz-space-3)}.qz-settings .qz-settings-add,.qz-settings .qz-settings-folder{padding:var(--qz-space-4)}.qz-settings .qz-settings-add p{margin-block-start:var(--qz-space-1)}.qz-settings .qz-settings-add .qz-input{width:100%}.qz-settings .qz-settings-add>.qz-button{justify-self:start}.qz-settings .qz-settings-heading,.qz-settings .qz-settings-folder-identity,.qz-settings .qz-settings-folder-controls,.qz-settings .qz-settings-actions,.qz-settings .qz-settings-check{display:flex;align-items:center}.qz-settings .qz-settings-heading,.qz-settings .qz-settings-folder-identity,.qz-settings .qz-settings-check{gap:var(--qz-space-3)}.qz-settings .qz-settings-heading h3,.qz-settings .qz-settings-add h3,.qz-settings .qz-settings-folder h4{margin:0;color:var(--qz-text);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));font-weight:650}.qz-settings .qz-settings-count{padding:1px var(--qz-space-2);border:1px solid var(--qz-border);border-radius:var(--qz-radius-pill);color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-settings .qz-settings-folder-icon{display:grid;flex:none;width:36px;height:36px;place-items:center;border-radius:var(--qz-radius-card);background:var(--qz-accent-soft);color:var(--qz-accent)}.qz-settings .qz-settings-folder-identity>div{display:grid;min-width:0;gap:var(--qz-space-1);overflow-wrap:anywhere}.qz-settings .qz-settings-folder-controls{justify-content:space-between;flex-wrap:wrap;gap:var(--qz-space-2) var(--qz-space-3);padding-block-start:var(--qz-space-3);border-top:1px solid var(--qz-border)}.qz-settings .qz-settings-actions{flex-wrap:wrap;gap:var(--qz-space-1)}.qz-settings .qz-settings-check{min-height:32px;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));cursor:pointer}.qz-settings .qz-settings-check input{flex:none;accent-color:var(--qz-accent)}.qz-settings .qz-settings-toggle{display:inline-grid;align-items:center;justify-items:start;-webkit-appearance:none;-moz-appearance:none;appearance:none;width:34px;height:20px;padding:2px;margin:0;border:1px solid var(--qz-muted);border-radius:var(--qz-radius-pill);background:var(--qz-elevated);cursor:inherit}.qz-settings .qz-settings-toggle:before{width:12px;height:12px;border-radius:50%;background:var(--qz-muted);content:""}.qz-settings .qz-settings-toggle:checked{justify-items:end;border-color:var(--qz-accent);background:var(--qz-accent-soft)}.qz-settings .qz-settings-toggle:checked:before{background:var(--qz-accent)}.qz-settings .qz-settings-toggle:disabled{opacity:.6;cursor:default}@media (forced-colors: active){.qz-settings .qz-settings-toggle{display:inline-block;-webkit-appearance:auto;-moz-appearance:auto;appearance:auto;width:16px;height:16px}}.qz-settings .qz-settings-migration,.qz-settings .qz-settings-result{padding:var(--qz-space-3);border:1px solid var(--qz-border);border-radius:var(--qz-radius-card);background:var(--qz-canvas);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-settings .qz-settings-migration{gap:var(--qz-space-2)}.qz-settings .qz-settings-notice{gap:var(--qz-space-2);overflow-wrap:anywhere}.qz-settings .qz-settings-migration-files{max-height:200px;margin:0;padding-inline-start:var(--qz-space-4);overflow-y:auto;list-style:disc}.qz-settings .qz-button[data-destructive]{color:var(--qz-danger)}.qz-settings-disclosure{border-top:1px solid var(--qz-border);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-settings-disclosure>summary{padding-block:var(--qz-space-2);font-weight:650;cursor:pointer}.qz-column-list{display:grid;gap:var(--qz-space-2);padding:0;list-style:none}.qz-column-row{display:flex;flex-wrap:wrap;align-items:end;gap:var(--qz-space-2) var(--qz-space-3)}.qz-column-row .qz-field{flex:1 1 140px}.qz-column-row .qz-field>span{overflow-wrap:anywhere}.qz-column-row .qz-input,.qz-agent-prompt{width:100%}.qz-column-row .qz-settings-actions{align-items:end}.qz-column-row>.qz-stack{flex:1 1 160px;gap:var(--qz-space-1)}.qz-settings-board-folder h4{margin-block:0 var(--qz-space-2)}.qz-settings-panel h4{margin-block:var(--qz-space-2) 0}.qz-skills-list{display:grid;gap:var(--qz-space-3);margin:0;padding:0;list-style:none}.qz-skills-item{display:flex;flex-wrap:wrap;align-items:start;justify-content:space-between;gap:var(--qz-space-2) var(--qz-space-4);padding-block:var(--qz-space-3);border-top:1px solid var(--qz-border)}.qz-skills-item:first-child{border-top:0;padding-top:0}.qz-skills-item>[role=alertdialog]{flex-basis:100%}.qz-skills-text{flex:1 1 280px;min-width:0;overflow-wrap:anywhere}.qz-skills-text p{margin-block:var(--qz-space-1) 0}.qz-skills-editor .qz-field,.qz-skills-field{display:grid;gap:var(--qz-space-1)}.qz-skills-editor .qz-input{width:100%}.qz-skills-body{min-height:12em;resize:vertical}.qz-skills-editor [data-over]{color:var(--qz-danger)}', Et = [
+const gm = '.qz-app{--qz-canvas: var(--bg, Canvas);--qz-surface: var(--card, Canvas);--qz-elevated: var(--bg-elevated, Canvas);--qz-border: var(--border, color-mix(in srgb, CanvasText 18%, Canvas));--qz-text: var(--text-strong, CanvasText);--qz-muted: color-mix(in srgb, var(--muted, CanvasText) 78%, var(--qz-text));--qz-scale: 1;--qz-action-size: 32px;--qz-accent: var(--qz-accent-override, var(--accent, LinkText));--qz-accent-soft: var(--accent-subtle, color-mix(in srgb, var(--qz-accent) 13%, transparent));--qz-link: color-mix(in srgb, var(--qz-accent) 70%, var(--qz-text));--qz-ok: var(--ok, #4e9a6b);--qz-warning: var(--warn, #ad7628);--qz-danger: var(--danger, #c7465d);--qz-info: var(--info, #3d7fd9);--qz-progress: #8a6bd1;--qz-font-caption: .6875rem;--qz-font-footnote: .75rem;--qz-font-body: .8125rem;--qz-font-title: 1.0625rem;--qz-font-large-title: 1.5rem;--qz-space-1: 4px;--qz-space-2: 8px;--qz-space-3: 12px;--qz-space-4: 16px;--qz-space-5: 24px;--qz-space-6: 32px;--qz-radius-control: 6px;--qz-radius-card: 10px;--qz-radius-pill: 999px;--qz-reading-width: 1100px;container:qz-app / inline-size;width:100%;max-width:1560px;min-width:0;margin-inline:auto;padding:var(--qz-space-5) clamp(var(--qz-space-4),3%,40px) var(--qz-space-6);color:var(--qz-text)}.qz-app,.qz-app *{box-sizing:border-box}.qz-app [hidden]{display:none!important}.qz-app[data-contrast=high]{--qz-border: var(--qz-text);--qz-muted: var(--qz-text)}.qz-app[data-accent=custom]{--qz-accent-soft: color-mix(in srgb, var(--qz-accent) 13%, transparent)}.qz-app[data-motion=reduced] :where(*,*:before,*:after){animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}@media (prefers-reduced-motion: reduce){.qz-app :where(*,*:before,*:after){animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}.qz-app :where(h1,h2,h3,p,ul){margin:0}.qz-app :where(button,input,textarea,select){font:inherit}.qz-app :is(button,summary,input,textarea,select,.qz-board):focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-app :is(button,input,textarea,select):disabled{opacity:.55;cursor:default}.qz-app input[type=checkbox]{accent-color:var(--qz-accent)}.qz-icon{width:1rem;height:1rem;flex:none}.qz-header,.qz-brand,.qz-tabs,.qz-view-heading,.qz-toolbar,.qz-actions,.qz-inline-field{display:flex;align-items:center;min-width:0}.qz-header,.qz-view-heading,.qz-toolbar{justify-content:space-between;flex-wrap:wrap;gap:var(--qz-space-3) var(--qz-space-4)}.qz-header{padding:0 0 var(--qz-space-3);border-bottom:1px solid var(--qz-border)}.qz-brand{gap:var(--qz-space-2)}.qz-mark{display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid color-mix(in srgb,var(--qz-accent) 34%,var(--qz-border));border-radius:var(--qz-radius-card);background:linear-gradient(145deg,var(--qz-accent-soft),var(--qz-surface));color:var(--qz-accent)}.qz-mark .qz-icon{width:21px;height:21px}.qz-brand h1{font-size:calc(var(--qz-font-title) * var(--qz-scale, 1));font-weight:700;letter-spacing:-.035em;line-height:1.1}.qz-workspace-slot{display:grid;flex:0 1 auto;align-items:center;max-width:100%}.qz-workspace-slot>*{grid-area:1 / 1}.qz-workspace{max-width:100%}.qz-workspace-note{justify-self:end;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-workspace[data-hidden]{visibility:hidden}.qz-workspace .qz-input{width:min(260px,65vw)}.qz-folder-dot{width:12px;height:12px;flex:none;border:1px solid var(--qz-border);border-radius:50%}.qz-return{justify-self:start;margin-block-end:var(--qz-space-2)}.qz-preference-notice{margin-block-end:var(--qz-space-3)}.qz-tabs{max-width:100%;gap:var(--qz-space-1);padding:var(--qz-space-1);border:1px solid var(--qz-border);border-radius:var(--qz-radius-card);background:var(--qz-surface)}.qz-tabs button{display:flex;align-items:center;justify-content:center;gap:var(--qz-space-2);min-height:36px;padding:var(--qz-space-2) var(--qz-space-3);border:1px solid transparent;border-radius:var(--qz-radius-control);background:transparent;color:var(--qz-muted);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));font-weight:600;cursor:pointer}.qz-tabs button:hover{color:var(--qz-text);background:var(--qz-elevated)}.qz-tabs button[aria-selected=true]{border-color:color-mix(in srgb,var(--qz-accent) 25%,var(--qz-border));background:var(--qz-accent-soft);color:var(--qz-text)}.qz-tabs button[aria-selected=true] .qz-icon{color:var(--qz-accent)}.qz-content{padding-top:var(--qz-space-5)}.qz-stack{display:grid;gap:var(--qz-space-3);min-width:0}.qz-section-title{font-size:calc(var(--qz-font-large-title) * var(--qz-scale, 1));font-weight:700;letter-spacing:-.032em;line-height:1.17}.qz-section-description{margin-top:var(--qz-space-1);color:var(--qz-muted)}.qz-muted{color:var(--qz-muted);font-weight:400}.qz-mono{font:400 calc(var(--qz-font-footnote) * var(--qz-scale, 1))/1.5 var(--mono, ui-monospace, monospace)}.qz-path{display:block;min-width:0;overflow:hidden;color:var(--qz-muted);text-overflow:ellipsis;white-space:nowrap}.qz-note-headings :is(h1,h2,h3,h4,h5,h6){color:var(--qz-note-heading-color, var(--qz-preview-text, var(--qz-text)));line-height:1.25;font-weight:600}.qz-note-headings h1{font-size:1.802em;font-weight:700}.qz-note-headings h2{font-size:1.602em}.qz-note-headings h3{font-size:1.422em}.qz-note-headings h4{font-size:1.278em}.qz-note-headings h5{font-size:1.121em}.qz-note-headings h6{font-size:1em}.qz-app[data-note-heading-lines=theme] .qz-note-headings :is(h1,h2),.qz-app[data-note-heading-lines=all] .qz-note-headings :is(h1,h2,h3,h4,h5,h6){padding-block-end:.25em;border-block-end:1px solid var(--qz-note-line-color, var(--mdnb-heading-rule-soft, var(--qz-border)))}.qz-app[data-note-heading-lines=theme] .qz-note-headings :is(h3,h4,h5,h6){padding-inline-start:var(--qz-space-2);margin-inline-start:-10px;border-inline-start:2px solid var(--qz-note-line-color, var(--mdnb-heading-rail, var(--qz-border)))}.qz-actions{gap:var(--qz-space-2);flex-wrap:wrap}.qz-button{display:inline-flex;align-items:center;justify-content:center;gap:var(--qz-space-2);max-width:100%;min-height:36px;padding:var(--qz-space-1) var(--qz-space-3);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);background:var(--qz-surface);color:var(--qz-text);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));font-weight:600;text-align:center;cursor:pointer}.qz-button:not(:disabled):hover{background:var(--qz-elevated);border-color:var(--border-strong, var(--qz-muted))}.qz-button[data-variant=primary]{border-color:var(--qz-accent);background:var(--qz-accent);color:var(--accent-fg, var(--qz-canvas))}.qz-button[data-variant=primary]:not(:disabled):hover{border-color:var(--accent-hover, var(--qz-accent));background:var(--accent-hover, var(--qz-accent))}.qz-app[data-accent=custom] .qz-button[data-variant=primary]{color:var(--qz-accent-foreground, var(--qz-canvas))}.qz-app[data-accent=custom] .qz-button[data-variant=primary]:not(:disabled):hover{border-color:var(--qz-accent);background:color-mix(in srgb,var(--qz-accent) 90%,var(--qz-canvas))}.qz-button[data-variant=quiet]{border-color:transparent;background:transparent;color:var(--qz-muted)}.qz-button[data-variant=quiet]:not(:disabled):hover{color:var(--qz-text)}.qz-icon-button{min-width:36px;padding-inline:var(--qz-space-2)}.qz-input{min-width:0;max-width:100%;min-height:36px;padding:var(--qz-space-2) var(--qz-space-2);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);background:var(--qz-elevated);color:var(--qz-text);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-input::placeholder{color:var(--qz-muted);opacity:1}.qz-field{display:grid;gap:var(--qz-space-1);min-width:0;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));font-weight:600}.qz-field .qz-input{width:100%;font-weight:400}.qz-inline-field{gap:var(--qz-space-2);color:var(--qz-muted);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-inline-field .qz-input{max-width:min(36ch,52%);font-weight:600}.qz-check-label{display:flex;align-items:center;gap:var(--qz-space-2)}.qz-panel-surface{min-width:0;border:1px solid var(--qz-border);border-radius:var(--qz-radius-card);background:var(--qz-surface)}.qz-notice{padding:var(--qz-space-3) var(--qz-space-3);border:1px solid color-mix(in srgb,var(--qz-warning) 42%,var(--qz-border));border-radius:var(--qz-radius-card);background:color-mix(in srgb,var(--qz-warning) 7%,var(--qz-surface));font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-notice[data-variant=neutral]{border-color:var(--qz-border);background:var(--qz-surface)}.qz-notice.qz-error{border-color:color-mix(in srgb,var(--qz-danger) 53%,var(--qz-border));background:color-mix(in srgb,var(--qz-danger) 9%,var(--qz-surface))}.qz-empty{display:grid;place-items:center;gap:var(--qz-space-2);padding:var(--qz-space-5) var(--qz-space-4);border:1px dashed var(--qz-border);border-radius:var(--qz-radius-card);color:var(--qz-muted);text-align:center}.qz-empty :is(h2,h3){color:var(--qz-text);font-size:calc(var(--qz-font-title) * var(--qz-scale, 1));font-weight:650}.qz-empty .qz-button{margin-top:var(--qz-space-1)}.qz-empty-icon,.qz-note-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:var(--qz-radius-card);background:var(--qz-accent-soft);color:var(--qz-accent)}.qz-visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.qz-board-meta{gap:2px var(--qz-space-3);padding-block:2px}.qz-board-meta>.qz-actions{margin-inline-start:auto}.qz-result-count{color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));font-weight:600}.qz-index{display:inline-flex;align-items:baseline;gap:var(--qz-space-2);color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-index:empty{display:none}.qz-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(172px,1fr);gap:var(--qz-space-3);min-width:0;padding:2px 2px var(--qz-space-3);overflow-x:auto;overscroll-behavior-inline:contain}.qz-lane{--qz-status: var(--qz-muted);min-width:0;min-height:308px;padding:var(--qz-space-2);border:1px solid color-mix(in srgb,var(--qz-status) 20%,var(--qz-border));border-radius:var(--qz-radius-card);background:linear-gradient(180deg,color-mix(in srgb,var(--qz-status) 7%,var(--qz-surface)),var(--qz-surface) 105px)}.qz-app [data-lane-status=ready]{--qz-status: var(--qz-info)}.qz-app [data-lane-status=in_progress]{--qz-status: var(--qz-progress)}.qz-app [data-lane-status=review]{--qz-status: var(--qz-warning)}.qz-app [data-lane-status=done]{--qz-status: var(--qz-ok)}.qz-app [data-lane-status=repair]{--qz-status: var(--qz-danger)}.qz-lane-heading{display:flex;align-items:center;gap:var(--qz-space-2);padding:var(--qz-space-1) 2px var(--qz-space-3);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));font-weight:650;overflow-wrap:anywhere}.qz-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--qz-status, var(--qz-ok))}.qz-dot[data-attention=true]{background:var(--qz-warning)}.qz-count{margin-inline-start:auto;padding:1px var(--qz-space-2);border:1px solid var(--qz-border);border-radius:var(--qz-radius-pill);color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-lane-empty{padding:var(--qz-space-3);border:1px dashed var(--qz-border);border-radius:var(--qz-radius-control);color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));text-align:center}.qz-cards,.qz-todo-list{list-style:none;padding:0}.qz-cards{display:grid;gap:var(--qz-space-2)}.qz-cards li{min-width:0}.qz-cards li[draggable=true]{cursor:grab}.qz-cards li[draggable=true]:active{cursor:grabbing}.qz-ticket{border:1px solid var(--qz-border);border-radius:var(--qz-radius-card);background:var(--qz-elevated);box-shadow:var(--shadow-sm, none)}.qz-ticket:hover,.qz-ticket:focus-within{border-color:var(--border-strong, var(--qz-muted))}.qz-ticket-content{display:grid;gap:var(--qz-space-1);padding:var(--qz-space-3) var(--qz-space-3) var(--qz-space-2)}.qz-note-link{display:flex;align-items:start;justify-content:space-between;gap:var(--qz-space-2);min-height:28px;padding:var(--qz-space-1) 0;border:0;background:transparent;color:var(--qz-text);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));font-weight:650;line-height:1.4;text-align:start;overflow-wrap:anywhere;cursor:pointer}.qz-note-link .qz-icon{width:13px;height:13px;margin-top:var(--qz-space-1);color:var(--qz-muted)}.qz-note-link:hover{text-decoration:underline}.qz-ticket-progress{display:flex;align-items:center;gap:var(--qz-space-2);margin-top:var(--qz-space-1);color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-ticket-progress progress{width:min(54px,40%);height:5px;accent-color:var(--qz-ok);border:0;border-radius:var(--qz-radius-control);overflow:hidden}.qz-ticket-progress progress::-webkit-progress-bar{background:var(--qz-border)}.qz-ticket-progress progress::-webkit-progress-value{border-radius:var(--qz-radius-control);background:var(--qz-ok)}.qz-badge{padding:2px var(--qz-space-1);border-radius:var(--qz-radius-control);background:color-mix(in srgb,var(--qz-warning) 17%,var(--qz-surface));font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-ticket-footer{position:relative;padding:var(--qz-space-1);border-top:1px solid var(--qz-border)}.qz-ticket-status{padding-inline-end:calc(var(--qz-action-size) + var(--qz-space-2))}.qz-ticket-status .qz-input{width:100%;min-height:var(--qz-action-size);padding:var(--qz-space-1) var(--qz-space-2);border-color:var(--qz-border);background:var(--qz-surface);color:var(--qz-text)}.qz-ticket-status .qz-input:not(:disabled):hover{background:var(--qz-elevated);border-color:var(--border-strong, var(--qz-muted))}.qz-ticket-actions summary{position:absolute;inset-block-start:5px;inset-inline-end:5px;min-height:var(--qz-action-size);min-width:var(--qz-action-size);list-style:none}.qz-ticket-actions summary::-webkit-details-marker{display:none}.qz-ticket-action-list{display:grid;gap:1px;margin-top:var(--qz-space-1);padding-top:var(--qz-space-1);border-top:1px solid var(--qz-border)}.qz-ticket-action-list .qz-button{justify-content:start;min-height:32px;text-align:start}.qz-app .qz-destructive:not(:disabled),.qz-app .qz-destructive:not(:disabled):hover{color:var(--qz-danger)}.qz-app [role=alertdialog]:focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-app dialog.qz-dialog{margin:auto;width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 48px);padding:var(--qz-space-4);border:1px solid var(--qz-border);border-radius:var(--qz-radius-card);background:var(--qz-elevated, var(--qz-surface));color:var(--qz-text);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));overflow-wrap:anywhere;overflow-y:auto;box-shadow:0 12px 40px #00000040}.qz-app dialog.qz-dialog::backdrop{background:#00000059}.qz-app dialog.qz-dialog>p{margin:0}.qz-lane[data-drop-target]{border-color:var(--qz-accent);box-shadow:0 0 0 2px var(--qz-accent-soft),inset 0 0 0 1px var(--qz-accent)}.qz-cards li[data-drop-before]{box-shadow:0 -3px 0 -1px var(--qz-accent)}.qz-cards li[data-drop-before]{position:relative}.qz-cards li[data-drop-before]:before{content:"";position:absolute;inset-inline:0;inset-block-start:-6px;height:3px;border-radius:2px;background:var(--qz-accent)}.qz-ticket-form{display:grid;gap:var(--qz-space-3);max-width:630px;padding:var(--qz-space-4)}.qz-ticket-form h3{font-size:calc(var(--qz-font-title) * var(--qz-scale, 1));font-weight:650}.qz-note-preview{max-height:180px;margin:0;padding:var(--qz-space-3);overflow:auto;background:var(--qz-canvas);white-space:pre-wrap;overflow-wrap:anywhere}.qz-todos{width:100%;max-width:var(--qz-reading-width)}.qz-todo-search-row{display:flex;align-items:center;gap:var(--qz-space-2)}.qz-todo-search{flex:1}.qz-todo-search-row .qz-count{margin-inline-start:var(--qz-space-1)}.qz-todo-filters{display:flex;flex-wrap:wrap;gap:var(--qz-space-3);padding:var(--qz-space-3)}.qz-todo-filters .qz-field{flex:1 1 160px}.qz-search{position:relative;display:block}.qz-search .qz-icon{position:absolute;inset-block-start:10px;inset-inline-start:9px;color:var(--qz-muted);pointer-events:none}.qz-search .qz-input{padding-inline-start:var(--qz-space-6)}.qz-todo-header{display:flex;align-items:center;gap:var(--qz-space-3);min-width:0;padding:var(--qz-space-3) var(--qz-space-3)}.qz-todo-identity{flex:1;min-width:0}.qz-todo-identity h3{display:flex;align-items:center;flex-wrap:wrap;gap:var(--qz-space-1) var(--qz-space-2);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));font-weight:650;overflow-wrap:anywhere}.qz-todo-meta{display:flex;align-items:baseline;gap:var(--qz-space-2);color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-todo-meta>span:first-child{min-width:0;overflow-wrap:anywhere}.qz-status-pill{--qz-status: var(--qz-muted);display:inline-flex;align-items:center;gap:var(--qz-space-1);padding:1px var(--qz-space-2);border-radius:var(--qz-radius-pill);background:color-mix(in srgb,var(--qz-status) 13%,var(--qz-surface));font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));font-weight:500}.qz-status-pill .qz-dot{width:6px;height:6px}.qz-todo-row{display:flex;align-items:center;border-top:1px solid var(--qz-border)}.qz-todo-row:hover,.qz-todo-row:focus-within{background:var(--qz-elevated)}.qz-todo-row:last-child{border-radius:0 0 var(--qz-radius-card) var(--qz-radius-card)}.qz-todo-check{display:flex;flex:none;align-self:stretch;align-items:start;padding:var(--qz-space-3) 0 var(--qz-space-3) var(--qz-space-3);cursor:pointer}.qz-todo-check input{flex:none;-webkit-appearance:none;-moz-appearance:none;appearance:none;display:grid;place-content:center;width:18px;height:18px;margin:1px 0 0;border:1.5px solid var(--qz-muted);border-radius:50%;background:transparent;cursor:inherit}.qz-todo-check input:checked{border-color:var(--qz-accent);background:var(--qz-accent)}.qz-todo-check input:checked:after{content:"";width:8px;height:8px;border-radius:50%;background:var(--qz-surface)}.qz-todo-check input:focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-todo-check:has(input:disabled){cursor:default;opacity:.6}.qz-todo-open{display:grid;flex:1;gap:2px;min-width:0;padding:var(--qz-space-3);border:0;background:none;color:inherit;font:inherit;text-align:start;overflow-wrap:anywhere;cursor:pointer}.qz-todo-open:focus-visible{outline:2px solid var(--qz-accent);outline-offset:-2px;border-radius:var(--qz-radius-control)}.qz-todo-where{color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-todo-row[data-checked=true] .qz-todo-text{color:var(--qz-muted);text-decoration:line-through}@container qz-app (max-width: 650px){.qz-board{grid-auto-columns:clamp(170px,65cqi,244px)}}@container qz-app (max-width: 820px){.qz-header{gap:var(--qz-space-3)}.qz-brand h1,.qz-workspace-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.qz-tabs{flex:1 1 auto;justify-content:center}.qz-header .qz-workspace .qz-input{width:min(200px,30cqi);max-width:100%}}@container qz-app (max-width: 1200px){.qz-app[data-interface-text] .qz-header{display:flex}.qz-app[data-interface-text] .qz-tabs{width:100%;order:1;flex-wrap:wrap;justify-content:center}.qz-app[data-interface-text] .qz-tabs button{padding-inline:var(--qz-space-1)}}@container qz-app (max-width: 520px){.qz-header{flex-wrap:wrap;gap:var(--qz-space-3);padding-bottom:var(--qz-space-3)}.qz-header .qz-workspace .qz-input{width:auto}.qz-tabs{width:100%;order:1}.qz-tabs button{flex:1;gap:var(--qz-space-1);padding-inline:var(--qz-space-1)}.qz-content{padding-top:var(--qz-space-4)}.qz-inline-field{width:100%}.qz-inline-field .qz-input{flex:1;max-width:none}.qz-board-meta>.qz-actions{margin-inline-start:0}.qz-todo-header{padding-inline:var(--qz-space-3)}.qz-todo-header .qz-note-icon{display:none}}@media (pointer: coarse){.qz-app{--qz-action-size: 44px}.qz-app :is(.qz-button,.qz-tabs button,.qz-input,.qz-ticket-status .qz-input,.qz-ticket-actions summary,.qz-note-tree :is(summary,button),.qz-todo-check,.qz-settings-check,.qz-note-link){min-height:44px}.qz-app :is(.qz-icon-button,.qz-color-swatches button){min-width:44px}.qz-color-swatches button{min-height:44px}.qz-todo-check input{width:22px;height:22px}.qz-todo-open{min-height:44px}.qz-note-link{align-items:center}}@media (hover: none){.qz-note-block .qz-note-edit-block{opacity:1}}@container qz-app (max-width: 440px){.qz-tabs .qz-icon{display:none}}@container qz-app (max-width: 360px){.qz-tabs{gap:0;padding-inline:1px;flex-wrap:wrap}.qz-tabs button{padding-inline:1px}.qz-header .qz-workspace .qz-input{max-width:min(190px,60vw)}}.qz-app[data-interface-text=large]{--qz-scale: 1.25}.qz-app[data-interface-text=largest]{--qz-scale: 1.5}.qz-loading{padding:var(--qz-space-2) 2px}.qz-skeleton{display:grid;gap:var(--qz-space-2)}.qz-skeleton-bar{display:block;height:12px;border-radius:var(--qz-radius-control);background:color-mix(in srgb,var(--qz-muted) 16%,transparent);animation:qz-pulse 1.4s ease-in-out infinite}.qz-skeleton-bar:nth-child(2){width:82%}.qz-skeleton-bar:nth-child(3){width:64%}@keyframes qz-pulse{50%{opacity:.45}}.qz-board-hint{font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-menu{position:relative}.qz-menu-list{position:absolute;inset-block-start:calc(100% + 4px);inset-inline-end:0;z-index:5;display:grid;gap:2px;min-width:200px;padding:var(--qz-space-1);background:var(--qz-elevated);box-shadow:var(--shadow-md, 0 6px 20px rgb(0 0 0 / .18))}.qz-menu-list .qz-button{justify-content:start;width:100%;text-align:start}.qz-menu-list .qz-button[aria-pressed=true]:after{content:"";flex:none;width:.55em;height:.3em;margin-inline-start:auto;border-inline-start:2px solid currentColor;border-block-end:2px solid currentColor;transform:translateY(-.1em) rotate(-45deg)}.qz-menu-list .qz-button[aria-disabled=true]{opacity:.55;cursor:default}.qz-menu-list hr{width:100%;margin:var(--qz-space-1) 0;border:0;border-top:1px solid var(--qz-border)}.qz-board-wrap{position:relative;min-width:0}.qz-board-wrap:before,.qz-board-wrap:after{content:"";position:absolute;inset-block:0;z-index:1;width:28px;opacity:0;pointer-events:none;transition:opacity .15s}.qz-board-wrap:before{inset-inline-start:0;background:linear-gradient(to right,var(--qz-canvas),transparent)}.qz-board-wrap:after{inset-inline-end:0;background:linear-gradient(to left,var(--qz-canvas),transparent)}.qz-board-wrap[data-more-start]:before,.qz-board-wrap[data-more-end]:after{opacity:.9}', mm = ".qz-chat{width:100%;max-width:var(--qz-reading-width)}.qz-chat-heading{position:relative}.qz-chat-heading>div:first-child{min-width:0;max-width:100%}.qz-chat-workspace{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--qz-space-2);min-width:0;margin:var(--qz-space-1) 0 0;color:var(--qz-muted);overflow-wrap:anywhere}.qz-chat-workspace strong{color:var(--qz-text)}.qz-chat-workspace-path{font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-chat-composer-controls{display:contents}.qz-chat-controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--qz-space-2)}.qz-chat-embed{height:max(380px,calc(100dvh - 264px));overflow:hidden}.qz-chat-embed [data-role=user] .message-bubble.user-bubble{max-width:min(78%,680px);border:1px solid color-mix(in srgb,var(--qz-accent) 38%,var(--qz-border));border-end-end-radius:4px;background:color-mix(in srgb,var(--qz-accent) 16%,var(--qz-surface));color:var(--qz-text)}.qz-chat-embed [data-role=assistant] .message-bubble:not(.user-bubble){padding-inline-start:var(--qz-space-3);border-inline-start:3px solid color-mix(in srgb,var(--qz-muted) 45%,transparent)}@media (forced-colors: active){.qz-chat-embed [data-role=user] .message-bubble.user-bubble{border-color:Highlight}.qz-chat-embed [data-role=assistant] .message-bubble:not(.user-bubble){border-inline-start-color:CanvasText}.qz-picker-trigger[aria-expanded=true]{outline:1px solid Highlight;outline-offset:-1px}.qz-picker-list{border:1px solid CanvasText}.qz-picker-option:disabled{color:GrayText;opacity:1}.qz-picker-option[aria-checked=true]{color:Highlight}}.qz-picker{position:relative;display:inline-flex;flex:none}.qz-picker-trigger{display:inline-flex;align-items:center;gap:var(--qz-space-1);height:28px;padding:0 var(--qz-space-2);border:0;border-radius:var(--qz-radius-control);background:transparent;color:var(--qz-muted);font:inherit;font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));white-space:nowrap;cursor:pointer}.qz-picker-trigger:hover,.qz-picker-trigger[aria-expanded=true]{background:var(--qz-accent-soft);color:var(--qz-text)}.qz-picker-trigger:focus-visible{outline:2px solid var(--qz-accent);outline-offset:-2px}.qz-picker-trigger .qz-icon{flex:none;width:13px;height:13px}.qz-picker-label{overflow:hidden;max-width:16ch;text-overflow:ellipsis}.qz-picker-list{position:fixed;z-index:30;display:grid;gap:2px;width:min(280px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto;padding:var(--qz-space-1);background:var(--qz-elevated, var(--qz-surface));box-shadow:0 8px 24px #00000038}.qz-picker-choices{display:grid;gap:2px}.qz-picker-option{display:flex;align-items:flex-start;gap:var(--qz-space-2);width:100%;padding:var(--qz-space-2) var(--qz-space-2);border:0;border-radius:var(--qz-radius-control);background:transparent;color:var(--qz-text);font:inherit;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));text-align:start;cursor:pointer}.qz-picker-option:hover:not(:disabled),.qz-picker-option:focus-visible{background:var(--qz-accent-soft)}.qz-picker-option:focus-visible{outline:2px solid var(--qz-accent);outline-offset:-2px}.qz-picker-option:disabled{cursor:default;opacity:.55}.qz-picker-option[aria-checked=true]{color:var(--qz-link)}.qz-picker-option .qz-icon{flex:none;width:13px;height:13px;margin-block-start:var(--qz-space-1)}.qz-picker-text{display:grid;flex:1;min-width:0}.qz-picker-text strong{font-weight:600;overflow-wrap:anywhere}.qz-picker-text small{color:var(--qz-muted);font-size:calc(var(--qz-font-caption) * var(--qz-scale, 1));line-height:1.35}.qz-picker-error,.qz-picker-note{margin:0;padding:var(--qz-space-1) var(--qz-space-2);font-size:calc(var(--qz-font-caption) * var(--qz-scale, 1))}.qz-picker-error{color:var(--qz-danger)}.qz-picker-note{color:var(--qz-muted)}.qz-approval [data-mode=reads]{color:var(--qz-accent)}.qz-approval [data-mode=trust]{color:var(--qz-ok)}.qz-approval [data-mode=yolo]{color:var(--qz-danger)}.qz-chat-start{display:grid;gap:var(--qz-space-3);min-width:0}.qz-chat-suggestions{justify-content:center}.qz-chat-above{display:grid;gap:var(--qz-space-2);min-width:0;max-height:40dvh;overflow-y:auto}.qz-chat-above:empty{display:none}.qz-chat-embed .qz-chat-above{padding:var(--qz-space-2) var(--qz-space-3)}.qz-chat-embed .qz-chat-above:empty{padding:0}.qz-chat-message{display:flex;align-items:center;justify-content:space-between;gap:var(--qz-space-2)}.qz-chat-failed{max-height:120px;margin:0;padding-inline-start:var(--qz-space-3);border-inline-start:3px solid var(--qz-border);overflow-y:auto;white-space:pre-wrap}.qz-chat-chip{display:flex;align-items:center;justify-self:start;gap:var(--qz-space-2);max-width:100%;padding-inline-start:var(--qz-space-3);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);background:var(--qz-accent-soft)}.qz-chat-chip .qz-icon-button{flex:none}.qz-chat-note,.qz-chat-skill{gap:var(--qz-space-2)}.qz-chat-composer{display:grid;gap:var(--qz-space-2);padding:var(--qz-space-3)}.qz-chat-composer textarea{width:100%;min-height:76px;resize:vertical}.qz-chat-composer .qz-actions{justify-content:flex-end}.qz-link-button{padding:0;border:0;background:none;color:var(--qz-link, var(--qz-accent));font:inherit;text-decoration:underline;cursor:pointer}.qz-link-button:focus-visible{outline:2px solid var(--qz-accent);outline-offset:2px}.qz-changes-dialog{margin:auto;width:min(960px,calc(100vw - 32px));max-height:calc(100dvh - 48px);padding:var(--qz-space-4);border:1px solid var(--qz-border);border-radius:var(--qz-radius-card);background:var(--qz-elevated, var(--qz-surface));color:var(--qz-text);overflow-y:auto}.qz-changes-dialog::backdrop{background:#00000059}.qz-changes-dialog h2,.qz-changes-dialog h3{margin:0}.qz-changes-heading,.qz-changes-group{display:flex;align-items:center;justify-content:space-between;gap:var(--qz-space-2)}.qz-change-list{display:grid;gap:var(--qz-space-2);margin:0;padding:0;list-style:none}.qz-change{display:grid;gap:var(--qz-space-2);min-width:0;padding:var(--qz-space-2);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control)}.qz-change-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--qz-space-2);min-width:0}.qz-change-path{min-width:0;overflow-wrap:anywhere}.qz-change-counts{color:var(--qz-muted)}.qz-change-lint{color:var(--qz-warning)}.qz-change-actions{display:flex;gap:var(--qz-space-2);margin-inline-start:auto}.qz-change-summary,.qz-change-outcome{margin:0}.qz-change-outcome[data-status=restored]{color:var(--qz-ok)}.qz-change-outcome[data-status=conflict],.qz-change-outcome[data-status=failed]{color:var(--qz-danger)}.qz-change-findings{margin:0;padding-inline-start:var(--qz-space-4)}.qz-change-findings [data-severity=error]{color:var(--qz-danger)}.qz-diff{overflow:auto;border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);background:var(--qz-surface)}.qz-diff-row{display:flex;box-sizing:border-box;min-width:max-content;line-height:18px;white-space:pre}.qz-diff-row[data-kind=add]{background:color-mix(in srgb,var(--qz-ok) 16%,transparent)}.qz-diff-row[data-kind=del]{background:color-mix(in srgb,var(--qz-danger) 16%,transparent)}.qz-diff-row[data-kind=hunk]{color:var(--qz-muted);background:var(--qz-accent-soft)}.qz-diff-num{flex:none;width:4.5ch;padding-inline-end:1ch;color:var(--qz-muted);text-align:end;-webkit-user-select:none;user-select:none}.qz-diff-sign{flex:none;width:2ch;-webkit-user-select:none;user-select:none}.qz-diff-text{padding-inline-end:var(--qz-space-2)}.qz-diff-notes{margin:0;padding-inline-start:var(--qz-space-4)}.qz-diff-both{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:var(--qz-space-2)}", bm = '.qz-board-view-panel{padding:var(--qz-space-3)}.qz-board-view-settings{display:flex;flex-wrap:wrap;align-items:start;gap:var(--qz-space-4) var(--qz-space-5);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-board-view-settings>.qz-check-label{align-self:center}.qz-board-setting-group{display:grid;gap:var(--qz-space-2);min-inline-size:0;margin:0;padding:0;border:0}.qz-board-setting-group legend{margin-bottom:var(--qz-space-2);padding:0;font-weight:600}.qz-board-order-group{flex-basis:100%}.qz-board-order-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:var(--qz-space-2) var(--qz-space-3)}.qz-board[data-density=compact]{gap:var(--qz-space-2)}.qz-board[data-density=compact] .qz-lane{padding:var(--qz-space-2)}.qz-board[data-density=compact] .qz-lane-heading{padding-block-end:var(--qz-space-2)}.qz-board[data-density=compact] .qz-cards{gap:var(--qz-space-1)}.qz-board[data-density=compact] .qz-ticket-content{gap:2px;padding:var(--qz-space-2)}.qz-board[data-density=compact] .qz-ticket-footer{padding-block:2px}.qz-board[data-density=compact] .qz-ticket{--qz-ticket-inset: var(--qz-space-1)}.qz-board[data-density=compact] .qz-ticket-status+.qz-ticket-actions summary{inset-block-start:2px}.qz-lane-help{margin:0 2px var(--qz-space-2);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-folder-label{display:inline-flex;align-items:center;gap:var(--qz-space-1);overflow-wrap:anywhere}.qz-folder-label-dot{flex:none;width:.55em;height:.55em;border-radius:50%;background:var(--qz-folder-label-color)}.qz-ticket-badges{flex-wrap:wrap}.qz-ticket-badges .qz-folder-label{padding:2px var(--qz-space-1);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-todo-saved-filters{flex-basis:100%}.qz-todo-saved-filters summary{display:inline-flex;width:fit-content;list-style:none}.qz-todo-saved-filters summary::-webkit-details-marker{display:none}.qz-todo-saved-filters summary:after{content:"▾";color:var(--qz-muted)}.qz-todo-saved-filters[open] summary:after{content:"▴"}.qz-todo-saved-controls{display:grid;gap:var(--qz-space-2);padding-block-start:var(--qz-space-3)}.qz-todo-saved-row{display:flex;flex-wrap:wrap;align-items:end;gap:var(--qz-space-2)}.qz-todo-filters .qz-todo-saved-row .qz-field{flex:0 1 240px}.qz-todo-saved-row>p{flex-basis:100%;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}.qz-header>.qz-workspace{justify-self:end}@container qz-app (max-width: 860px){.qz-header{display:flex}}.qz-success{display:flex;align-items:center;gap:var(--qz-space-2);padding:var(--qz-space-2) var(--qz-space-3);border:1px solid color-mix(in srgb,var(--qz-ok) 45%,var(--qz-border));border-radius:var(--qz-radius-card);background:color-mix(in srgb,var(--qz-ok) 9%,var(--qz-surface));font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-success .qz-icon{color:var(--qz-ok)}.qz-notice-action{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--qz-space-2) var(--qz-space-3)}.qz-form-hint,.qz-field-hint{font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));font-weight:400}.qz-todo-heading{color:var(--qz-muted);font-size:.9em}@media (pointer: coarse){.qz-board-hint{display:none}}@media (max-width: 640px){.qz-tasks-view .qz-section-description,.qz-narrow-hide{display:none}.qz-board-meta{margin-block:-4px}}.qz-ticket{position:relative;--qz-ticket-inset: var(--qz-space-2)}.qz-ticket-footer:not(:has(.qz-ticket-status)){position:static;padding:0;border-top:0}.qz-ticket:not(:has(.qz-ticket-status)) .qz-ticket-content{padding-block-start:var(--qz-ticket-inset);padding-inline-end:calc(var(--qz-action-size) + var(--qz-space-4))}.qz-ticket:not(:has(.qz-ticket-status)) .qz-note-link{min-height:var(--qz-action-size);align-items:center;padding-block:0}.qz-ticket:not(:has(.qz-ticket-status)) .qz-note-link .qz-icon{width:16px;height:16px;align-self:flex-start;margin-top:calc((var(--qz-action-size) - 16px) / 2)}.qz-ticket-footer:not(:has(.qz-ticket-status)) .qz-ticket-actions summary{inset-block-start:var(--qz-ticket-inset);inset-inline-end:var(--qz-space-2);width:var(--qz-action-size);padding:0;color:var(--qz-muted)}.qz-ticket-footer:not(:has(.qz-ticket-status)) .qz-ticket-actions[open] .qz-ticket-action-list{margin:0 var(--qz-space-1) var(--qz-space-1)}.qz-ticket-move{display:grid;gap:1px;padding-bottom:var(--qz-space-1);border-bottom:1px solid var(--qz-border)}.qz-ticket-move-label{padding:var(--qz-space-1) var(--qz-space-2) 0;font-size:calc(var(--qz-font-caption) * var(--qz-scale, 1))}.qz-ticket-move .qz-button{justify-content:start;gap:var(--qz-space-2);min-height:32px;text-align:start}.qz-board-view-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--qz-space-2);margin-bottom:var(--qz-space-2)}.qz-board-view-heading h3,.qz-notice-title{margin:0;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}', vm = ".qz-notes-layout{display:grid;grid-template-columns:minmax(190px,1fr) minmax(0,3fr);gap:var(--qz-space-3);align-items:start}.qz-note-browser,.qz-note-editor,.qz-note-create{display:grid;gap:var(--qz-space-3);padding:var(--qz-space-3)}.qz-note-browser{max-height:72vh;overflow:auto}.qz-note-browser-heading{display:flex;align-items:center;gap:var(--qz-space-2);min-width:0;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-note-browser-icon{display:inline-flex;flex:none;color:var(--qz-accent)}.qz-note-pins{display:grid;gap:var(--qz-space-1)}.qz-note-create{grid-template-columns:minmax(0,1fr) auto;align-items:end}.qz-note-create .qz-error,.qz-note-create>p{grid-column:1 / -1;margin:0}.qz-note-tree{display:grid;gap:var(--qz-space-1);padding:0;list-style:none}.qz-note-tree .qz-note-tree{margin-inline-start:var(--qz-space-3)}.qz-note-tree :is(summary,button){width:100%;min-height:32px;padding:var(--qz-space-1) var(--qz-space-2);border:1px solid transparent;border-radius:var(--qz-radius-control);background:transparent;color:var(--qz-text);text-align:start;overflow-wrap:anywhere;cursor:pointer}.qz-note-tree :is(summary,button){display:flex;align-items:center;gap:var(--qz-space-2)}.qz-note-tree summary{list-style:none}.qz-note-tree summary::-webkit-details-marker{display:none}.qz-note-tree-arrow{display:flex;flex:none;transform:rotate(-90deg)}.qz-note-tree details[open]>summary>.qz-note-tree-arrow{transform:none}.qz-note-tree-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qz-note-tree :is(summary,button):hover{background:var(--qz-elevated)}.qz-note-tree button[aria-current=true]{border-color:color-mix(in srgb,var(--qz-accent) 26%,var(--qz-border));background:var(--qz-accent-soft)}.qz-note-toolbar{gap:var(--qz-space-2)}.qz-note-toolbar-file{display:flex;flex:1 1 18ch;align-items:center;gap:var(--qz-space-2);min-width:0}.qz-note-toolbar-file .qz-path{min-width:0}.qz-note-pinned-mark{display:inline-flex;flex:none;color:var(--qz-muted)}.qz-menu-shortcut{margin-inline-start:auto;padding-inline-start:var(--qz-space-3);color:var(--qz-muted)}.qz-note-column{width:100%;max-width:800px;margin-inline:auto;padding-inline:var(--qz-space-4)}.qz-note-column-narrow{max-width:620px}.qz-note-column-wide{max-width:1000px}.qz-note-column-full{max-width:none}.qz-note-text,.qz-note-block-text{resize:vertical;font:400 var(--qz-note-raw-size, 1rem)/var(--qz-note-line-height, 1.55) var(--mono, ui-monospace, monospace)}.qz-app:has(.qz-notes-tab:not([hidden]) .qz-note-source),.qz-content:has(>.qz-notes-tab:not([hidden]) .qz-note-source),.qz-notes-tab:has(.qz-note-source),.qz-notes-view:has(.qz-note-source),.qz-note-editor:has(.qz-note-source),.qz-note-source{display:flex;flex:1;flex-direction:column}.qz-notes-layout:has(.qz-note-source){flex:1}.qz-note-split:has(.qz-note-source){flex:1}.qz-note-main:has(.qz-note-source){display:flex;flex-direction:column;gap:var(--qz-space-3)}.qz-note-editor:has(.qz-note-source){align-self:stretch}.qz-note-text{flex:1 0 auto;min-height:360px}.qz-app .qz-note-source textarea.qz-note-text{min-height:360px}.qz-note-message{font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-note-message:empty{display:none}.qz-note-save-status{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qz-notes-rendered{min-width:0;min-height:360px;padding-block:var(--qz-space-3) var(--qz-space-6);font:400 var(--qz-note-text-size, 1rem)/var(--qz-note-line-height, 1.55) var(--qz-note-font, var(--font-body, sans-serif));overflow-wrap:anywhere}.qz-notes-rendered :is(p,ul,ol,pre,blockquote,table,h1,h2,h3,h4,h5,h6){margin:0 0 .9em}.qz-notes-rendered :is(ul,ol){padding-inline-start:1.5em}.qz-notes-rendered :is(code,pre){font-family:var(--mono, ui-monospace, monospace);font-size:.9em}.qz-notes-rendered pre code{font-size:inherit}.qz-notes-rendered pre{overflow-x:auto;padding:var(--qz-space-3);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);background:var(--qz-elevated)}.qz-notes-rendered blockquote{padding:var(--qz-space-2) var(--qz-space-3);border-inline-start:3px solid var(--qz-border)}.qz-notes-rendered blockquote>:last-child{margin-block-end:0}.qz-notes-rendered :not(pre)>code{padding:.1em .3em;border-radius:var(--qz-radius-control);background:var(--qz-elevated)}.qz-notes-rendered :is(.hljs-keyword,.hljs-selector-tag,.hljs-meta){color:color-mix(in srgb,var(--qz-accent) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-string,.hljs-regexp){color:color-mix(in srgb,var(--qz-ok) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-number,.hljs-literal,.hljs-variable){color:color-mix(in srgb,var(--qz-warning) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-title,.hljs-attr,.hljs-built_in,.hljs-attribute){color:color-mix(in srgb,var(--qz-info) 65%,var(--qz-text))}.qz-notes-rendered :is(.hljs-comment,.hljs-quote){color:var(--qz-muted);font-style:italic}.qz-notes-rendered table{display:block;border-collapse:collapse;overflow-x:auto}.qz-notes-rendered :is(th,td){padding:var(--qz-space-1) var(--qz-space-2);border:1px solid var(--qz-border)}.qz-notes-rendered a{color:var(--qz-link)}.qz-note-task{list-style:none}.qz-note-task-checkbox{accent-color:var(--qz-accent);margin-inline:0 .25em}.qz-note-task-completed>.qz-note-task-text,.qz-note-task-completed>p>.qz-note-task-text{color:var(--qz-muted);text-decoration:line-through}.qz-note-block{position:relative;display:flow-root}.qz-note-block:has(.qz-note-edit-block){padding-inline-end:28px}.qz-note-block .qz-note-edit-block{position:absolute;inset-block-start:0;inset-inline-end:0;min-height:24px;width:24px;padding:2px;color:var(--qz-muted);opacity:0}.qz-note-block:hover .qz-note-edit-block,.qz-note-block:focus-within .qz-note-edit-block,.qz-note-edit-block:focus-visible{opacity:1}.qz-note-block-editor{display:grid;gap:var(--qz-space-2);margin-block-end:.9em}.qz-note-block-editor .qz-actions{justify-content:end}.qz-block-hint{margin-inline-end:auto}.qz-wikilink{max-width:100%;padding:0;border:0;background:transparent;color:var(--qz-link);font:inherit;text-align:start;text-decoration:underline;overflow-wrap:anywhere;cursor:pointer}.qz-note-backlinks{border-top:1px solid var(--qz-border);padding-top:var(--qz-space-3)}.qz-note-backlinks h3{margin:0 0 var(--qz-space-2);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-note-backlinks ul{display:grid;gap:var(--qz-space-1);margin:0;padding-inline-start:1.25em}.qz-note-image{color:var(--qz-muted)}.qz-note-deleted{display:flex;flex-wrap:wrap;align-items:center;gap:var(--qz-space-2)}.qz-note-deleted>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.qz-note-deleted .qz-error{flex-basis:100%}.qz-notes-back{display:none;justify-self:start}.qz-note-split{display:grid;gap:var(--qz-space-3);min-width:0}.qz-note-split[data-side]{grid-template-columns:minmax(0,1fr) minmax(240px,340px)}.qz-note-main{display:grid;gap:var(--qz-space-3);align-content:start;min-width:0}.qz-tag{display:inline;padding:0 .35em;border:0;border-radius:var(--qz-radius-pill);background:var(--qz-accent-soft);color:color-mix(in srgb,var(--qz-accent) 55%,var(--qz-text));font:inherit;font-size:.92em;white-space:nowrap}button.qz-tag{cursor:pointer}button.qz-tag:hover{background:color-mix(in srgb,var(--qz-accent) 22%,transparent)}button.qz-tag:focus-visible{outline:2px solid var(--qz-accent);outline-offset:1px}a .qz-tag{background:transparent;color:inherit;padding:0}.qz-note-tag-filter{display:grid;gap:var(--qz-space-1)}.qz-note-tag-row{display:flex;align-items:end;gap:var(--qz-space-2)}.qz-note-tag-row .qz-field{flex:1}.qz-note-browser-section{margin:var(--qz-space-2) 0 0;color:var(--qz-muted);font-size:calc(var(--qz-font-caption) * var(--qz-scale, 1));font-weight:600;letter-spacing:.04em;text-transform:uppercase}.qz-suggest{position:fixed;z-index:50;min-width:220px;max-width:min(420px,calc(100vw - 16px));max-height:260px;margin:0;padding:var(--qz-space-1);overflow-y:auto;list-style:none;border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);background:var(--qz-elevated, var(--qz-surface));box-shadow:0 6px 20px #0000002e}.qz-suggest-option{display:flex;align-items:baseline;gap:var(--qz-space-2);min-width:0;padding:var(--qz-space-1) var(--qz-space-2);border-radius:var(--qz-radius-control);cursor:pointer}.qz-suggest-option[aria-selected=true]{background:var(--qz-accent-soft)}.qz-suggest-label{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qz-suggest-detail{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-find-bar{display:flex;flex-wrap:wrap;align-items:end;gap:var(--qz-space-2);padding:var(--qz-space-2);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);background:var(--qz-elevated)}.qz-find-field{flex:1 1 160px}.qz-find-count{align-self:center;min-width:7ch;font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-find-options{align-items:center}.qz-find-mark{position:fixed;z-index:5;border-radius:var(--qz-radius-control);background:color-mix(in srgb,var(--qz-warning, #e5a50a) 35%,transparent);outline:2px solid var(--qz-warning, #e5a50a);pointer-events:none}.qz-find-note{flex-basis:100%;margin:0;font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-note-history{display:grid;gap:var(--qz-space-3);align-content:start;align-self:start;min-width:0;padding:var(--qz-space-3)}.qz-note-history-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--qz-space-2)}.qz-note-history-heading h3{margin:0;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-version-list{display:grid;gap:var(--qz-space-1);max-height:40vh;margin:0;padding:0;overflow-y:auto;list-style:none}.qz-version{display:grid;gap:2px;width:100%;padding:var(--qz-space-2) var(--qz-space-2);border:1px solid transparent;border-radius:var(--qz-radius-control);background:transparent;color:var(--qz-text);font:inherit;text-align:start;cursor:pointer}.qz-version:hover{background:var(--qz-elevated)}.qz-version[aria-pressed=true]{border-color:color-mix(in srgb,var(--qz-accent) 26%,var(--qz-border));background:var(--qz-accent-soft)}.qz-version-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--qz-space-2)}.qz-version-source{font-weight:600}.qz-version-badge{padding:0 var(--qz-space-2);border:1px solid var(--qz-border);border-radius:var(--qz-radius-pill);color:var(--qz-muted);font-size:calc(var(--qz-font-caption) * var(--qz-scale, 1))}.qz-version-time,.qz-version-summary{font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));overflow-wrap:anywhere}.qz-version-caption{margin:0;font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1))}.qz-version-detail{min-width:0}.qz-properties{display:grid;gap:var(--qz-space-2);padding-block:var(--qz-space-2) 0;border-bottom:1px solid var(--qz-border)}.qz-properties-toggle{display:inline-flex;align-items:center;gap:var(--qz-space-2);justify-self:start;padding:2px var(--qz-space-1);border:0;background:transparent;color:var(--qz-text);font:inherit;font-weight:600;cursor:pointer}.qz-properties-toggle .qz-note-tree-arrow{transform:rotate(-90deg)}.qz-properties-toggle .qz-note-tree-arrow[data-open]{transform:none}.qz-properties-body{display:grid;gap:var(--qz-space-2);padding-block-end:var(--qz-space-3)}.qz-properties-table{width:100%;border-collapse:collapse}.qz-properties-table th,.qz-properties-table td{padding:var(--qz-space-1) var(--qz-space-2);vertical-align:middle;text-align:start}.qz-properties-table th{width:28%;color:var(--qz-muted);font-weight:400;overflow-wrap:anywhere}.qz-properties-actions{width:32px}.qz-property-value{width:100%;min-height:28px;padding:2px var(--qz-space-2);border:1px solid transparent;border-radius:var(--qz-radius-control);background:transparent;color:var(--qz-text);font:inherit;text-align:start;overflow-wrap:anywhere;cursor:text}.qz-property-value:hover{border-color:var(--qz-border)}.qz-property-text{padding-inline:var(--qz-space-2);overflow-wrap:anywhere}.qz-property-edit{display:flex;flex-wrap:wrap;align-items:center;gap:var(--qz-space-2)}.qz-property-edit>.qz-input{flex:1 1 140px}.qz-property-chips{display:inline-flex;flex-wrap:wrap;gap:var(--qz-space-1)}.qz-property-chip{display:inline-flex;align-items:center;gap:2px;padding:0 var(--qz-space-2);border-radius:var(--qz-radius-pill);background:var(--qz-elevated);border:1px solid var(--qz-border)}.qz-property-chip-remove{display:inline-flex;padding:0;border:0;background:transparent;color:var(--qz-muted);cursor:pointer}.qz-property-chip-remove .qz-icon{width:12px;height:12px}.qz-property-status{max-width:260px}.qz-property-add{display:flex;flex-wrap:wrap;align-items:end;gap:var(--qz-space-2)}.qz-property-add .qz-field{flex:1 1 120px}.qz-property-add [role=alert]{flex-basis:100%;margin:0}.qz-move-dialog{width:min(640px,calc(100vw - 32px))}.qz-move-dialog p{margin:0}.qz-move-preview{max-height:30vh;margin:0;padding-inline-start:var(--qz-space-4);overflow-y:auto;overflow-wrap:anywhere}@container qz-app (max-width: 900px){.qz-note-split[data-side]{grid-template-columns:minmax(0,1fr)}}@container qz-app (max-width: 680px){.qz-notes-layout,.qz-note-create{grid-template-columns:minmax(0,1fr)}.qz-notes-layout:has(.qz-note-source){grid-template-rows:auto 1fr}.qz-note-browser{max-height:none}.qz-notes-layout[data-note-open]>.qz-note-browser{display:none}.qz-notes-layout[data-note-open]>.qz-notes-back{display:inline-flex}}", zm = '.qz-settings{display:grid;grid-template-columns:minmax(150px,190px) minmax(0,1fr);align-items:start;align-content:start;gap:var(--qz-space-4) var(--qz-space-5);width:100%;max-width:var(--qz-reading-width);min-width:0}.qz-settings-header{grid-column:1 / -1}.qz-settings .qz-settings-nav{position:sticky;inset-block-start:56px;flex-direction:column;align-items:stretch;gap:2px}.qz-settings .qz-settings-nav .qz-button{justify-content:start;border-color:transparent;background:none;text-align:start}.qz-settings-body{display:grid;align-content:start;gap:var(--qz-space-4);min-width:0;container:qz-settings / inline-size}@container qz-app (max-width: 640px){.qz-settings{grid-template-columns:minmax(0,1fr)}.qz-settings .qz-settings-nav{position:static;flex-direction:row;flex-wrap:wrap}}.qz-settings .qz-settings-grid,.qz-settings-fields{display:grid;align-items:start;gap:var(--qz-space-4)}.qz-settings-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}.qz-settings-grid[data-empty]{align-items:start}.qz-settings-header{position:sticky;inset-block-start:0;z-index:2;padding-block:var(--qz-space-2);background:var(--qz-canvas)}.qz-settings-header,.qz-settings-nav{display:flex;flex-wrap:wrap;align-items:center;gap:var(--qz-space-2)}.qz-settings-header{justify-content:space-between}.qz-settings-saved{font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-settings .qz-settings-nav .qz-button[aria-current=true]{background:var(--qz-accent-soft);color:var(--qz-text);font-weight:600}.qz-onboarding{display:grid;gap:var(--qz-space-2);padding-inline-start:var(--qz-space-4);margin-block:0;list-style:decimal}.qz-settings-panel{display:grid;gap:var(--qz-space-3);padding:var(--qz-space-4)}.qz-settings-panel .qz-settings-heading{justify-content:space-between}.qz-settings-panel .qz-settings-heading .qz-button{min-height:32px}.qz-settings-color-field{display:grid;gap:var(--qz-space-2);min-width:0;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-settings-color-mode{display:flex;align-items:end;gap:var(--qz-space-2);min-width:0}.qz-settings-color-mode .qz-field{flex:1}.qz-settings-color-field input[type=color]{flex:none;width:40px;padding:var(--qz-space-1);cursor:pointer}.qz-color-swatches{display:flex;flex-wrap:wrap;gap:var(--qz-space-2)}.qz-color-swatches button{width:32px;height:32px;padding:0;border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);cursor:pointer}.qz-color-swatches button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3px #000}.qz-settings-panel-preview{display:grid;gap:var(--qz-space-2);min-width:0;padding:var(--qz-space-4) var(--qz-space-4);border:1px solid var(--qz-border);border-radius:var(--qz-radius-control);color:var(--qz-preview-text);background:var(--qz-preview-background);font-family:var(--qz-note-font, var(--font-body, sans-serif));font-size:var(--qz-note-text-size);line-height:var(--qz-note-line-height)}.qz-settings-panel-preview[data-preview-theme=light]{--qz-preview-background: #fff;--qz-preview-text: #20232a}.qz-settings-panel-preview[data-preview-theme=dark]{--qz-preview-background: #17191e;--qz-preview-text: #ececf0}.qz-settings-panel-preview>span{font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}@container qz-settings (min-width: 760px){.qz-settings .qz-settings-grid{grid-template-columns:minmax(0,1fr) minmax(260px,330px)}.qz-settings .qz-settings-grid[data-empty]{grid-template-columns:repeat(2,minmax(0,1fr))}}.qz-settings .qz-settings-folders,.qz-settings .qz-settings-add,.qz-settings .qz-settings-folder,.qz-settings .qz-settings-migration,.qz-settings .qz-settings-notice{display:grid;min-width:0;gap:var(--qz-space-3)}.qz-settings .qz-settings-add,.qz-settings .qz-settings-folder{padding:var(--qz-space-4)}.qz-settings .qz-settings-add p{margin-block-start:var(--qz-space-1)}.qz-settings .qz-settings-add .qz-input{width:100%}.qz-settings .qz-settings-add>.qz-button{justify-self:start}.qz-settings .qz-settings-heading,.qz-settings .qz-settings-folder-identity,.qz-settings .qz-settings-folder-controls,.qz-settings .qz-settings-actions,.qz-settings .qz-settings-check{display:flex;align-items:center}.qz-settings .qz-settings-heading,.qz-settings .qz-settings-folder-identity,.qz-settings .qz-settings-check{gap:var(--qz-space-3)}.qz-settings .qz-settings-heading h3,.qz-settings .qz-settings-add h3,.qz-settings .qz-settings-folder h4{margin:0;color:var(--qz-text);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));font-weight:650}.qz-settings .qz-settings-count{padding:1px var(--qz-space-2);border:1px solid var(--qz-border);border-radius:var(--qz-radius-pill);color:var(--qz-muted);font-size:calc(var(--qz-font-footnote) * var(--qz-scale, 1));font-variant-numeric:tabular-nums}.qz-settings .qz-settings-folder-icon{display:grid;flex:none;width:36px;height:36px;place-items:center;border-radius:var(--qz-radius-card);background:var(--qz-accent-soft);color:var(--qz-accent)}.qz-settings .qz-settings-folder-identity>div{display:grid;min-width:0;gap:var(--qz-space-1);overflow-wrap:anywhere}.qz-settings .qz-settings-folder-controls{justify-content:space-between;flex-wrap:wrap;gap:var(--qz-space-2) var(--qz-space-3);padding-block-start:var(--qz-space-3);border-top:1px solid var(--qz-border)}.qz-settings .qz-settings-actions{flex-wrap:wrap;gap:var(--qz-space-1)}.qz-settings .qz-settings-check{min-height:32px;font-size:calc(var(--qz-font-body) * var(--qz-scale, 1));cursor:pointer}.qz-settings .qz-settings-check input{flex:none;accent-color:var(--qz-accent)}.qz-settings .qz-settings-toggle{display:inline-grid;align-items:center;justify-items:start;-webkit-appearance:none;-moz-appearance:none;appearance:none;width:34px;height:20px;padding:2px;margin:0;border:1px solid var(--qz-muted);border-radius:var(--qz-radius-pill);background:var(--qz-elevated);cursor:inherit}.qz-settings .qz-settings-toggle:before{width:12px;height:12px;border-radius:50%;background:var(--qz-muted);content:""}.qz-settings .qz-settings-toggle:checked{justify-items:end;border-color:var(--qz-accent);background:var(--qz-accent-soft)}.qz-settings .qz-settings-toggle:checked:before{background:var(--qz-accent)}.qz-settings .qz-settings-toggle:disabled{opacity:.6;cursor:default}@media (forced-colors: active){.qz-settings .qz-settings-toggle{display:inline-block;-webkit-appearance:auto;-moz-appearance:auto;appearance:auto;width:16px;height:16px}}.qz-settings .qz-settings-migration,.qz-settings .qz-settings-result{padding:var(--qz-space-3);border:1px solid var(--qz-border);border-radius:var(--qz-radius-card);background:var(--qz-canvas);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-settings .qz-settings-migration{gap:var(--qz-space-2)}.qz-settings .qz-settings-notice{gap:var(--qz-space-2);overflow-wrap:anywhere}.qz-settings .qz-settings-migration-files{max-height:200px;margin:0;padding-inline-start:var(--qz-space-4);overflow-y:auto;list-style:disc}.qz-settings .qz-button[data-destructive]{color:var(--qz-danger)}.qz-settings-disclosure{border-top:1px solid var(--qz-border);font-size:calc(var(--qz-font-body) * var(--qz-scale, 1))}.qz-settings-disclosure>summary{padding-block:var(--qz-space-2);font-weight:650;cursor:pointer}.qz-column-list{display:grid;gap:var(--qz-space-2);padding:0;list-style:none}.qz-column-row{display:flex;flex-wrap:wrap;align-items:end;gap:var(--qz-space-2) var(--qz-space-3)}.qz-column-row .qz-field{flex:1 1 140px}.qz-column-row .qz-field>span{overflow-wrap:anywhere}.qz-column-row .qz-input,.qz-agent-prompt{width:100%}.qz-column-row .qz-settings-actions{align-items:end}.qz-column-row>.qz-stack{flex:1 1 160px;gap:var(--qz-space-1)}.qz-settings-board-folder h4{margin-block:0 var(--qz-space-2)}.qz-settings-panel h4{margin-block:var(--qz-space-2) 0}.qz-skills-list{display:grid;gap:var(--qz-space-3);margin:0;padding:0;list-style:none}.qz-skills-item{display:flex;flex-wrap:wrap;align-items:start;justify-content:space-between;gap:var(--qz-space-2) var(--qz-space-4);padding-block:var(--qz-space-3);border-top:1px solid var(--qz-border)}.qz-skills-item:first-child{border-top:0;padding-top:0}.qz-skills-item>[role=alertdialog]{flex-basis:100%}.qz-skills-text{flex:1 1 280px;min-width:0;overflow-wrap:anywhere}.qz-skills-text p{margin-block:var(--qz-space-1) 0}.qz-skills-editor .qz-field,.qz-skills-field{display:grid;gap:var(--qz-space-1)}.qz-skills-editor .qz-input{width:100%}.qz-skills-body{min-height:12em;resize:vertical}.qz-skills-editor [data-over]{color:var(--qz-danger)}', Et = [
   { id: "chat", label: "Chat", icon: "chat" },
   { id: "tasks", label: "Tasks", icon: "board" },
   { id: "todos", label: "TODOs", icon: "checklist" },
   { id: "notes", label: "Notes", icon: "note" },
   { id: "settings", label: "Settings", icon: "settings" }
-], Fs = { small: ".875rem", medium: "1rem", large: "1.1875rem" }, wm = { compact: 1.45, normal: 1.65, relaxed: 1.9 }, xm = { chat: "Back to Chat", tasks: "Back to board", todos: "Back to TODOs" };
-function Am() {
-  const e = Io(), { preferences: t, status: n, ready: a, update: r } = bm(e), [s, o] = E(null), [i, c] = E(null), d = i ?? t.settingsSection, h = (I) => {
+], Fs = { small: ".875rem", medium: "1rem", large: "1.1875rem" }, qm = { compact: 1.45, normal: 1.65, relaxed: 1.9 }, km = { chat: "Back to Chat", tasks: "Back to board", todos: "Back to TODOs" };
+function Nm() {
+  const e = Io(), { preferences: t, status: n, ready: a, update: r } = fm(e), [s, o] = E(null), [i, c] = E(null), d = i ?? t.settingsSection, h = (I) => {
     c(I), I !== t.settingsSection && r({ settingsSection: I });
   }, [p, f] = E(null), [m, g] = E(null), [q, z] = E(null), [x, w] = E(0), [y, v] = E({}), [N, b] = E(/* @__PURE__ */ new Set()), R = W(!1), D = W(null);
   X(() => {
@@ -15857,16 +15850,16 @@ function Am() {
   }, [e, x]);
   const _ = s ?? (t.startOn === "last" ? t.lastTab : t.startOn);
   _ === "chat" && (R.current = !0);
-  const k = (q == null ? void 0 : q.filter((I) => I.companion)) ?? [], S = k.find((I) => I.id === t.workspaceId) ?? k[0], B = _ === "notes" && p ? k.find((I) => I.id === p.workspaceId) ?? S : S, U = B ? t.folderAppearance[B.id] : void 0, F = (B == null ? void 0 : B.id) ?? null, M = t.appearance, C = {
+  const k = (q == null ? void 0 : q.filter((I) => I.companion)) ?? [], A = k.find((I) => I.id === t.workspaceId) ?? k[0], B = _ === "notes" && p ? k.find((I) => I.id === p.workspaceId) ?? A : A, U = B ? t.folderAppearance[B.id] : void 0, F = (B == null ? void 0 : B.id) ?? null, M = t.appearance, C = {
     "--qz-accent-override": Tt(t.accent),
     "--qz-accent-foreground": sd(t.accent),
     "--qz-note-heading-color": Tt(M.headingColor),
     "--qz-note-line-color": Tt(M.lineColor),
     "--qz-note-text-size": Fs[t.noteTextSize],
     "--qz-note-raw-size": Fs[t.rawTextSize],
-    "--qz-note-line-height": wm[t.noteLineHeight],
+    "--qz-note-line-height": qm[t.noteLineHeight],
     "--qz-note-font": t.noteFont === "mono" ? "var(--mono, ui-monospace, monospace)" : void 0
-  }, A = _ === "settings" ? d === "board" : !(_ === "todos" && t.todoScope === "all"), T = (I) => {
+  }, S = _ === "settings" ? d === "board" : !(_ === "todos" && t.todoScope === "all"), T = (I) => {
     o(I), I !== "notes" && (f(null), g(null)), r({ lastTab: I });
   }, O = (I) => {
     var V, oe;
@@ -15904,11 +15897,11 @@ function Am() {
       "data-interface-text": t.interfaceText === "default" ? void 0 : t.interfaceText,
       "data-accent": t.accent !== "theme" ? "custom" : void 0,
       children: [
+        /* @__PURE__ */ l("style", { children: gm }),
+        /* @__PURE__ */ l("style", { children: mm }),
+        /* @__PURE__ */ l("style", { children: bm }),
         /* @__PURE__ */ l("style", { children: vm }),
         /* @__PURE__ */ l("style", { children: zm }),
-        /* @__PURE__ */ l("style", { children: qm }),
-        /* @__PURE__ */ l("style", { children: km }),
-        /* @__PURE__ */ l("style", { children: ym }),
         /* @__PURE__ */ u("header", { className: "qz-header", children: [
           /* @__PURE__ */ u("div", { className: "qz-brand", children: [
             /* @__PURE__ */ l("span", { className: "qz-mark", children: /* @__PURE__ */ l(Y, { name: "gem" }) }),
@@ -15932,8 +15925,8 @@ function Am() {
             I.id
           )) }),
           /* @__PURE__ */ u("div", { className: "qz-workspace-slot", children: [
-            !A && _ === "todos" && /* @__PURE__ */ l("span", { className: "qz-muted qz-workspace-note", children: "Showing all Workspaces" }),
-            /* @__PURE__ */ u("label", { className: "qz-workspace qz-inline-field", "data-hidden": A ? void 0 : "", children: [
+            !S && _ === "todos" && /* @__PURE__ */ l("span", { className: "qz-muted qz-workspace-note", children: "Showing all Workspaces" }),
+            /* @__PURE__ */ u("label", { className: "qz-workspace qz-inline-field", "data-hidden": S ? void 0 : "", children: [
               (U == null ? void 0 : U.color) && U.color !== "theme" && /* @__PURE__ */ l(
                 "span",
                 {
@@ -15974,7 +15967,7 @@ function Am() {
                 active: _ === "chat",
                 ready: a,
                 workspaces: q && k,
-                workspaceId: (S == null ? void 0 : S.id) ?? null,
+                workspaceId: (A == null ? void 0 : A.id) ?? null,
                 conversations: t.conversations,
                 onPreferencesChange: r,
                 notes: y,
@@ -15991,7 +15984,7 @@ function Am() {
               {
                 api: e,
                 active: _ === "tasks",
-                workspaceId: (S == null ? void 0 : S.id) ?? null,
+                workspaceId: (A == null ? void 0 : A.id) ?? null,
                 preferences: t,
                 onPreferencesChange: r,
                 onSettings: Me,
@@ -16005,7 +15998,7 @@ function Am() {
               {
                 api: e,
                 active: _ === "todos",
-                workspaceId: (S == null ? void 0 : S.id) ?? null,
+                workspaceId: (A == null ? void 0 : A.id) ?? null,
                 preferences: t,
                 onPreferencesChange: r,
                 onSettings: Me,
@@ -16015,10 +16008,10 @@ function Am() {
             /* @__PURE__ */ u("div", { className: "qz-notes-tab", hidden: _ !== "notes", children: [
               m && /* @__PURE__ */ u("button", { className: "qz-button qz-return", type: "button", "data-variant": "quiet", onClick: fe, children: [
                 /* @__PURE__ */ l(Y, { name: "back" }),
-                xm[m.tab]
+                km[m.tab]
               ] }),
               /* @__PURE__ */ l(
-                Zg,
+                Hg,
                 {
                   api: e,
                   active: _ === "notes",
@@ -16034,7 +16027,7 @@ function Am() {
               )
             ] }),
             _ === "settings" && /* @__PURE__ */ l(
-              om,
+              rm,
               {
                 api: e,
                 preferences: t,
@@ -16054,5 +16047,5 @@ function Am() {
   );
 }
 export {
-  Am as default
+  Nm as default
 };

@@ -359,8 +359,10 @@ export function listBacklinks(api: AppApi, wsId: number, path: string): Promise<
 }
 
 /** A new note; refused (409 `exists`) if something is already at `path`. */
-export function createNote(api: AppApi, wsId: number, path: string, content?: string): Promise<MutationResult> {
-  return api.post(workspacePath(wsId, 'notes'), content === undefined ? { path } : { path, content })
+/** `plain`: a ticket's text is saved as a plain note (its ticket properties dropped), as for "Save as new note". */
+export function createNote(api: AppApi, wsId: number, path: string, content?: string, options?: { plain?: boolean }): Promise<MutationResult> {
+  const body = content === undefined ? { path } : { path, content }
+  return api.post(workspacePath(wsId, 'notes'), options?.plain ? { ...body, plain: true } : body)
 }
 
 export function saveNote(api: AppApi, wsId: number, path: string, content: string, expectedHash: string, signal?: AbortSignal): Promise<MutationResult> {

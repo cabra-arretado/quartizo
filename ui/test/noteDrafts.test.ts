@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { RequestTimeout, type SourceNote, toFailure, withTimeout } from '../src/companionApi'
 import {
-  copyPath, draftStorageKey, keysToSaveOnLeave, plainCopy, readDraft, recoverDraft, retryDelay, saveSnapshot, storeDraft,
+  copyPath, draftStorageKey, keysToSaveOnLeave, readDraft, recoverDraft, retryDelay, saveSnapshot, storeDraft,
 } from '../src/noteDrafts'
 import { openDocument } from '../src/notesModel'
 
@@ -142,19 +142,6 @@ describe('Save as new note', () => {
   it('picks a free name next to the note', () => {
     expect(copyPath('notes/plan.md', new Set())).toBe('notes/plan (my copy).md')
     expect(copyPath('plan.md', new Set(['plan (my copy).md', 'plan (my copy 2).md']))).toBe('plan (my copy 3).md')
-  })
-})
-
-describe('a ticket’s copy', () => {
-  it('becomes a plain note, so it can’t reuse the ticket ID', () => {
-    const ticket = '---\nid: "aaaa"\ntype: ticket # board\nstatus: ready\n---\n# T\n\ntype: ticket stays in the body\n'
-    expect(plainCopy(ticket)).toBe('---\nid: "aaaa"\nstatus: ready\n---\n# T\n\ntype: ticket stays in the body\n')
-    expect(plainCopy("---\ntype: 'ticket'\n...\nbody")).toBe('---\n...\nbody')
-  })
-
-  it('leaves other notes as they are', () => {
-    expect(plainCopy('# Plain\n\ntype: ticket\n')).toBe('# Plain\n\ntype: ticket\n')
-    expect(plainCopy('---\ntype: tickets\n---\nx')).toBe('---\ntype: tickets\n---\nx')
   })
 })
 

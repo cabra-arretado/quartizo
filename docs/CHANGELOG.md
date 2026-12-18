@@ -9,7 +9,7 @@
 - **Notes** keeps autosaving after a failed save: it shows *Not saved* with **Retry**,
   tries again on its own, and a save that times out is cancelled so it can't collide
   with the next one. A save conflict now offers **Compare**, where you can overwrite the
-  version you were shown, and **Save as new note** (a ticket's copy is a plain note).
+  version you were shown, and **Save as new note** (a ticket's copy is a plain note, without its ticket properties).
   Creating a note with a ticket ID that's already in use is refused.
 - **Tasks**: no note or ticket can be created deeper than 32 folders, the limit the scan
   reaches. Before, one such ticket paused ticket writes in every Workspace.

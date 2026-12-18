@@ -28,7 +28,7 @@ import HistoryPanel from './HistoryPanel'
 import { renderMarkdownBlocks } from './markdown'
 import MoveDialog from './MoveDialog'
 import { headingColorCss } from './noteAppearance'
-import { copyPath, plainCopy, retryDelay } from './noteDrafts'
+import { copyPath, retryDelay } from './noteDrafts'
 import type { NoteLocation } from './noteNav'
 import {
   type BlockEdit, type NoteDocument, type NoteTree, beginBlockEdit, blockEditText, blockIndexForLine, countTags,
@@ -719,7 +719,7 @@ function NoteEditor({ api, active, location, edits, onDraft, onLoaded, onRecover
     setConflictFailure(null)
     const target = copyPath(path, new Set(notes.map(note => note.path)))
     try {
-      await withTimeout(createNote(api, workspaceId, target, documentContent({ ...draft, text: plainCopy(draft.text) })))
+      await withTimeout(createNote(api, workspaceId, target, documentContent(draft), { plain: true }))
       onDraft(null, draft)
       onWritten()
       onOpen(target)
