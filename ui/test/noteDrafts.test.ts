@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { RequestTimeout, type SourceNote, toFailure, withTimeout } from '../src/companionApi'
 import {
-  copyPath, draftStorageKey, readDraft, recoverDraft, retryDelay, saveSnapshot, storeDraft,
+  copyPath, draftStorageKey, keysToSaveOnLeave, plainCopy, readDraft, recoverDraft, retryDelay, saveSnapshot, storeDraft,
 } from '../src/noteDrafts'
 import { openDocument } from '../src/notesModel'
 
@@ -142,5 +142,32 @@ describe('Save as new note', () => {
   it('picks a free name next to the note', () => {
     expect(copyPath('notes/plan.md', new Set())).toBe('notes/plan (my copy).md')
     expect(copyPath('plan.md', new Set(['plan (my copy).md', 'plan (my copy 2).md']))).toBe('plan (my copy 3).md')
+  })
+})
+
+describe('a ticket’s copy', () => {
+  it('becomes a plain note, so it can’t reuse the ticket ID', () => {
+    const ticket = '---\nid: "aaaa"\ntype: ticket # board\nstatus: ready\n---\n# T\n\ntype: ticket stays in the body\n'
+    expect(plainCopy(ticket)).toBe('---\nid: "aaaa"\nstatus: ready\n---\n# T\n\ntype: ticket stays in the body\n')
+    expect(plainCopy("---\ntype: 'ticket'\n...\nbody")).toBe('---\n...\nbody')
+  })
+
+  it('leaves other notes as they are', () => {
+    expect(plainCopy('# Plain\n\ntype: ticket\n')).toBe('# Plain\n\ntype: ticket\n')
+    expect(plainCopy('---\ntype: tickets\n---\nx')).toBe('---\ntype: tickets\n---\nx')
+  })
+})
+
+describe('leaving the page', () => {
+  it('writes every saveable draft except one with a block edit still open', () => {
+    const doc = openDocument(source('x'))
+    const entries: [string, { draft?: typeof doc; saving?: boolean }][] = [
+      ['1:a.md', { draft: { ...doc, text: 'a' } }],
+      ['1:block.md', { draft: { ...doc, text: 'b' } }],
+      ['1:conflict.md', { draft: { ...doc, text: 'c', conflict: true } }],
+      ['1:saving.md', { draft: { ...doc, text: 'd' }, saving: true }],
+      ['1:clean.md', {}],
+    ]
+    expect(keysToSaveOnLeave(entries, new Set(['1:block.md']))).toEqual(['1:a.md'])
   })
 })

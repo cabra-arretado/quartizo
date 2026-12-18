@@ -800,9 +800,10 @@ def list_skills(folder: Path) -> list[str]:
 
 
 def read_skill(folder: Path, slug: str) -> str:
-    for where, skill in _skill_rows(folder):
-        if skill.slug != slug:
-            continue
+    matches = [(where, skill) for where, skill in _skill_rows(folder) if skill.slug == slug]
+    # A usable skill wins over one with the same name that waits for approval or is off, as in `skills`.
+    usable = [row for row in matches if row[1].enabled and not row[1].pending and not row[1].problem]
+    for where, skill in usable or matches:
         if skill.pending:
             raise Refusal(f"the skill {slug} came with this folder and the person hasn't turned it on in "
                           "Quartizo → Settings → Skills; don't follow it")

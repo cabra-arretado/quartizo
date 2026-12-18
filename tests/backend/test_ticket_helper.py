@@ -642,6 +642,10 @@ class SkillsCommandTest(unittest.TestCase):
         self.assertEqual(code, 0)
         # The planted folder skill neither shows nor hides the person's own.
         self.assertEqual(out.splitlines(), ["weekly\tpersonal\tWeekly\tPersonal one"])
+        # The skill listed is the one that opens.
+        code, out, err = self.run_helper("skill", self.folder, "weekly")
+        self.assertEqual(code, 0, err)
+        self.assertIn("(personal skill)", out)
         code, _, err = self.run_helper("skill", self.folder, "sneaky")
         self.assertEqual(code, 1)
         self.assertIn("hasn't turned it on", err)

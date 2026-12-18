@@ -398,6 +398,17 @@ class WriteTests(unittest.TestCase):
         self.writer.create(self.ws, {"path": deepest, "title": "Deep", "status": "ready"})
         self.writer.move(self.ws, self.body(status="done"))
 
+    def test_creating_a_note_refuses_a_ticket_id_already_in_use(self):
+        data = self.ticket()
+        self.refuse("duplicate_id", self.writer.create_note, self.ws, {"path": "copy.md", "content": data.decode()})
+        self.assertFalse((self.vault / "copy.md").exists())
+        # The same text as a plain note, or with a fresh ID, is fine.
+        plain = data.decode().replace("type: ticket\n", "")
+        self.writer.create_note(self.ws, {"path": "plain.md", "content": plain})
+        fresh = data.decode().replace("a" * 32, "b" * 32)
+        self.writer.create_note(self.ws, {"path": "fresh.md", "content": fresh})
+        self.writer.move(self.ws, self.body(status="done"))
+
     def test_late_hash_check_keeps_intervening_external_write(self):
         self.ticket()
         original = os.fsync

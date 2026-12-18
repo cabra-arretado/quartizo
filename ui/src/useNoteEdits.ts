@@ -1,7 +1,7 @@
 import type { AppApi } from '@kirocrew/app-sdk'
 import { useEffect, useRef, useState } from 'react'
 import { type ApiFailure, type SourceNote, readSource, saveNote } from './companionApi'
-import { draftStorage, readDraft, recoverDraft, saveSnapshot, storeDraft } from './noteDrafts'
+import { draftStorage, keysToSaveOnLeave, readDraft, recoverDraft, saveSnapshot, storeDraft } from './noteDrafts'
 import type { NoteLocation } from './noteNav'
 import { type NoteDocument, isDirty } from './notesModel'
 
@@ -39,6 +39,8 @@ export function useNoteEdits(api: AppApi, onSaved: () => void) {
   const saves = useRef(new Map<string, { next?: NoteDocument }>())
   const storing = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const storage = useRef(draftStorage())
+  /** Notes with a block edit open: not written on leave, so its Cancel can still drop it. */
+  const held = useRef(new Set<string>())
 
   function writeStored(key: string) {
     const pending = storing.current.get(key)
@@ -150,12 +152,15 @@ export function useNoteEdits(api: AppApi, onSaved: () => void) {
     }
   }
 
+  function hold(key: string, open: boolean) {
+    if (open) held.current.add(key)
+    else held.current.delete(key)
+  }
+
   /** Save every draft that can be saved now (leaving the page or Notes). */
   function saveAll() {
-    for (const [key, entry] of latest.current) {
-      writeStored(key)
-      if (entry.draft && !entry.draft.conflict && !entry.saving) void save(locationOf(key))
-    }
+    for (const key of latest.current.keys()) writeStored(key)
+    for (const key of keysToSaveOnLeave(latest.current, held.current)) void save(locationOf(key))
   }
 
   const saveAllRef = useRef(saveAll)
@@ -182,5 +187,5 @@ export function useNoteEdits(api: AppApi, onSaved: () => void) {
     }
   }, [])
 
-  return { edits, edit, rebase, recover, loaded, save }
+  return { edits, edit, rebase, recover, hold, loaded, save }
 }

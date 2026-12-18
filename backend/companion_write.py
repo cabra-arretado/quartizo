@@ -612,7 +612,12 @@ class CompanionWriter:
         with self.lock:
             path = body.get("path")
             _path(path)
-            return self._write_source(ws, path, _note_data(body.get("content", "")), None)
+            data = _note_data(body.get("content", ""))
+            # A copy of a ticket (Notes' "Save as new note") must not reuse its ID.
+            ticket_id = mdsource.parse_metadata(data).ticket_id
+            if ticket_id and self._snapshot().identities[ticket_id]:
+                raise ApiError(409, "duplicate_id", "this ticket ID is already used by another note")
+            return self._write_source(ws, path, data, None)
 
     def save_note(self, ws: Workspace, body: dict) -> dict:
         with self.lock:
